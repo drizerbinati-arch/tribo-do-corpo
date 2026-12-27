@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS gym_entries(owner text NOT NULL,id text NOT NULL,payload text NOT NULL,version integer NOT NULL,PRIMARY KEY(owner,id));
+CREATE TABLE IF NOT EXISTS club_records(owner text NOT NULL,id text NOT NULL,payload text NOT NULL,PRIMARY KEY(owner,id));
+CREATE TABLE IF NOT EXISTS club_members(email text PRIMARY KEY,owner text NOT NULL,student_id text NOT NULL,enabled integer NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS equipment_use(owner text NOT NULL,id text NOT NULL,machine_id text NOT NULL,student_id text NOT NULL,started bigint NOT NULL,ended bigint,day text NOT NULL,payload text NOT NULL,PRIMARY KEY(owner,id));
+CREATE UNIQUE INDEX IF NOT EXISTS equipment_open_machine ON equipment_use(owner,machine_id) WHERE ended IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS equipment_open_student ON equipment_use(owner,student_id) WHERE ended IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS assessment_unique_day ON gym_entries(owner,(payload::jsonb->>'studentId'),(payload::jsonb->>'date')) WHERE payload::jsonb->>'kind'='assessment';
+CREATE TABLE IF NOT EXISTS auth_users(id text PRIMARY KEY,email text NOT NULL UNIQUE,password_hash text NOT NULL,role text NOT NULL CHECK(role IN('admin','student')),created_at timestamptz DEFAULT now());
+CREATE TABLE IF NOT EXISTS auth_sessions(token_hash text PRIMARY KEY,user_id text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
+CREATE TABLE IF NOT EXISTS auth_invites(token_hash text PRIMARY KEY,email text NOT NULL,owner text NOT NULL,expires_at timestamptz NOT NULL,used_at timestamptz);
+CREATE TABLE IF NOT EXISTS auth_attempts(subject text PRIMARY KEY,attempts integer NOT NULL,reset_at timestamptz NOT NULL);

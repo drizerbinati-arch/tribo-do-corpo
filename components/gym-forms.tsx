@@ -1,0 +1,522 @@
+"use client";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type FormEvent,
+} from "react";
+import { X, Plus, Trash2, Save, Check, Dumbbell, Timer, Play, RotateCcw, QrCode, Download } from "lucide-react";
+import {
+  today,
+  week,
+  prettyDate,
+  type Student,
+  type Machine,
+  type Plan,
+  type Session,
+  type Entry,
+} from "@/lib/gym";
+export type SaveEntry = (e: Entry) => Promise<boolean>;
+export function Modal({
+  title,
+  subtitle,
+  children,
+  onClose,
+}: {
+  title: string;
+  subtitle?: string;
+  children: ReactNode;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    el?.showModal();
+    return () => el?.close();
+  }, []);
+  return (
+    <dialog
+      ref={ref}
+      aria-label={title}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          const r = e.currentTarget.getBoundingClientRect();
+          if (
+            e.clientX < r.left ||
+            e.clientX > r.right ||
+            e.clientY < r.top ||
+            e.clientY > r.bottom
+          )
+            onClose();
+        }
+      }}
+    >
+      <div className="modalhead">
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        <button className="iconbtn" aria-label="Fechar" onClick={onClose}>
+          <X size={20} />
+        </button>
+      </div>
+      {children}
+    </dialog>
+  );
+}
+function Footer({ label = "Salvar", busy }: { label?: string; busy: boolean }) {
+  return (
+    <footer className="formfoot">
+      <button disabled={busy} className="btn lime" type="submit">
+        <Save size={16} />
+        {busy ? "Salvando…" : label}
+      </button>
+    </footer>
+  );
+}
+const fv = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+type Props = { save: SaveEntry; busy: boolean };
+export function StudentForm({
+  value,
+  save,
+  busy,
+}: { value?: Student } & Props) {
+  async function submit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    const f = new FormData(ev.currentTarget);
+    await save({
+      kind: "student",
+      id: value?.id || crypto.randomUUID(),
+      name: fv(f, "name"),
+      goal: fv(f, "goal"),
+      goalDate:fv(f,"goalDate")||null,
+      goalStatus:fv(f,"goalStatus") as "Em andamento"|"Atingida"|"A revisar",
+      notes: fv(f, "notes"),
+      demo: value?.demo || false,
+      instructor: fv(f,"instructor"),
+      unit: fv(f,"unit"),
+      membership: {plan:fv(f,"membershipPlan"),fee:Number(fv(f,"membershipFee")||0),status:fv(f,"membershipStatus") as "Ativo"|"Pendente"|"Pausado",due:fv(f,"membershipDue")||null},
+    });
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="formgrid">
+        <label className="wide">
+          Nome do aluno
+          <input
+            name="name"
+            required
+            maxLength={90}
+            defaultValue={value?.name}
+          />
+        </label>
+        <label className="wide">
+          Objetivo
+          <input
+            name="goal"
+            maxLength={240}
+            placeholder="Ex.: ganho de massa muscular"
+            defaultValue={value?.goal}
+          />
+        </label>
+        <label>Data-alvo do objetivo<input type="date" name="goalDate" defaultValue={value?.goalDate??""}/></label>
+        <label>Andamento do objetivo<select name="goalStatus" defaultValue={value?.goalStatus??"Em andamento"}><option>Em andamento</option><option>Atingida</option><option>A revisar</option></select></label>
+        <label>Professor responsável<input maxLength={90} name="instructor" defaultValue={value?.instructor} placeholder="Nome do profissional"/></label>
+        <label>Unidade<input maxLength={90} name="unit" defaultValue={value?.unit} placeholder="Ex.: Unidade Central"/></label>
+        <h3 className="wide sectionline">Plano e mensalidade</h3>
+        <label>Plano<input maxLength={90} name="membershipPlan" defaultValue={value?.membership?.plan} placeholder="Ex.: Mensal"/></label>
+        <label>Valor mensal (R$)<input name="membershipFee" type="number" min="0" max="100000" step=".01" defaultValue={value?.membership?.fee??0}/></label>
+        <label>Situação<select name="membershipStatus" defaultValue={value?.membership?.status??"Ativo"}><option>Ativo</option><option>Pendente</option><option>Pausado</option></select></label>
+        <label>Vencimento<input type="date" name="membershipDue" defaultValue={value?.membership?.due??""}/></label>
+        <label className="wide">
+          Observações
+          <textarea name="notes" maxLength={1500} defaultValue={value?.notes} />
+        </label>
+      </div>
+      <Footer busy={busy} label="Salvar aluno" />
+    </form>
+  );
+}
+export function MachineForm({
+  value,
+  save,
+  busy,
+}: { value?: Machine } & Props) {
+  const [qr,setQr]=useState(""),[qrError,setQrError]=useState("");
+  async function makeQr(){
+    if(!value)return;
+    try{const q=await import("qrcode");const url=new URL("/",window.location.origin);url.searchParams.set("machine",value.id);setQr(await q.default.toDataURL(url.toString(),{width:320,margin:3,errorCorrectionLevel:"M"}));setQrError("");}
+    catch{setQrError("Não foi possível gerar a etiqueta. Tente novamente.");}
+  }
+  async function submit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    const f = new FormData(ev.currentTarget);
+    const status = fv(f, "status") as Machine["status"];
+    const check = { date: today(), status, note: fv(f, "note") };
+    await save({
+      kind: "machine",
+      id: value?.id || crypto.randomUUID(),
+      name: fv(f, "name"),
+      area: fv(f, "area"),
+      status,
+      nextCheck: fv(f,"nextCheck")||null,
+      checks: [...(value?.checks || []), check],
+    });
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="formgrid">
+        <label className="wide">
+          Nome do aparelho
+          <input
+            name="name"
+            required
+            maxLength={90}
+            defaultValue={value?.name}
+          />
+        </label>
+        <label>
+          Grupo muscular / área
+          <input
+            name="area"
+            required
+            maxLength={90}
+            defaultValue={value?.area}
+          />
+        </label>
+        <label>
+          Condição
+          <select name="status" defaultValue={value?.status}>
+            {["Disponível", "Em revisão", "Em manutenção"].map((x) => (
+              <option key={x}>{x}</option>
+            ))}
+          </select>
+        </label>
+        <label className="wide">Próxima verificação<input name="nextCheck" type="date" defaultValue={value?.nextCheck??""}/></label>
+        <label className="wide">
+          Observações da verificação
+          <textarea name="note" maxLength={1500} />
+        </label>
+        {value&&<div className="wide equipment-qr"><button className="btn outline" type="button" onClick={makeQr}><QrCode size={17}/> Gerar etiqueta QR Code</button>{qrError&&<p className="formerror">{qrError}</p>}{qr&&<div className="qr-label"><span className="qr-brand"><img src="/tribo-do-corpo.webp" alt="" width={30} height={30}/> Tribo do Corpo Academia</span><img src={qr} alt={"QR Code de "+value.name}/><strong>{value.name}</strong><p className="helper">Aponte a câmera para abrir a verificação deste aparelho. O acesso continua protegido pelo login.</p><a className="btn outline compact" href={qr} download={"tribo-equipamento-"+value.id+".png"}><Download size={15}/> Salvar etiqueta</a></div>}</div>}
+        {!!value?.checks.length && (
+          <div className="wide">
+            <h3>Últimas verificações</h3>
+            {value.checks
+              .slice(-5)
+              .reverse()
+              .map((c, i) => (
+                <p key={i} className="muted">
+                  {prettyDate(c.date)} · {c.status}
+                  {c.note && " · " + c.note}
+                </p>
+              ))}
+          </div>
+        )}
+      </div>
+      <Footer
+        busy={busy}
+        label={value ? "Registrar verificação" : "Cadastrar aparelho"}
+      />
+    </form>
+  );
+}
+const exerciseLibrary = [
+  {name:"Supino reto",area:"Peitoral",guide:"Ajuste o banco e mantenha o movimento controlado. Siga a orientação do instrutor."},
+  {name:"Remada sentada",area:"Costas",guide:"Mantenha o tronco estável, puxe os cotovelos para trás e retorne de modo controlado."},
+  {name:"Puxada frontal",area:"Costas",guide:"Ajuste o apoio e conduza os cotovelos para baixo, mantendo o movimento controlado."},
+  {name:"Leg press",area:"Pernas",guide:"Ajuste o assento, apoie os pés de forma confortável e controle a volta."},
+  {name:"Cadeira extensora",area:"Quadríceps",guide:"Ajuste o aparelho com o instrutor e estenda os joelhos com controle."},
+  {name:"Mesa flexora",area:"Posteriores de coxa",guide:"Ajuste o apoio de pernas e flexione os joelhos sem impulso."},
+  {name:"Rosca direta",area:"Bíceps",guide:"Mantenha os cotovelos próximos ao tronco e controle as duas fases."},
+  {name:"Tríceps na polia",area:"Tríceps",guide:"Mantenha os cotovelos estáveis e controle a extensão."},
+  {name:"Elevação lateral",area:"Ombros",guide:"Use carga orientada pelo instrutor e eleve os braços de forma controlada."},
+  {name:"Panturrilha em pé",area:"Panturrilhas",guide:"Use apoio estável, suba e desça com controle."},
+  {name:"Agachamento",area:"Pernas",guide:"Realize a amplitude confortável orientada pelo profissional, mantendo controle do movimento."},
+  {name:"Abdominal no solo",area:"Abdômen",guide:"Execute o movimento com controle e sem puxar o pescoço."}
+];
+const newEx = () => ({
+  id: crypto.randomUUID(),
+  name: "",
+  machineId: "",
+  sets: 3,
+  reps: "12",
+  kg: 0,
+  rest: 60,
+});
+export function PlanForm({
+  value,
+  student,
+  machines,
+  save,
+  busy,
+}: { value?: Plan; student: Student; machines: Machine[] } & Props) {
+  const [ex, setEx] = useState<Plan["exercises"]>(
+    () => value?.exercises || [newEx()],
+  );
+  function update(i: number, p: Partial<Plan["exercises"][number]>) {
+    setEx((old) => old.map((e, j) => (i === j ? { ...e, ...p } : e)));
+  }
+  async function submit(ev: FormEvent<HTMLFormElement>) {
+    ev.preventDefault();
+    const f = new FormData(ev.currentTarget);
+    await save({
+      kind: "plan",
+      id: value?.id || crypto.randomUUID(),
+      studentId: student.id,
+      name: fv(f, "name"),
+      focus: fv(f, "focus"),
+      minutes: Number(fv(f, "minutes")),
+      days: f.getAll("day").map(Number),
+      exercises: ex,
+      notes: fv(f, "notes"),
+    });
+  }
+  return (
+    <form onSubmit={submit}>
+      <div className="formgrid">
+        <label>
+          Nome da ficha
+          <input
+            name="name"
+            required
+            maxLength={90}
+            placeholder="Treino A"
+            defaultValue={value?.name}
+          />
+        </label>
+        <label>
+          Foco do treino
+          <input
+            name="focus"
+            required
+            maxLength={90}
+            placeholder="Superiores"
+            defaultValue={value?.focus}
+          />
+        </label>
+        <label>
+          Duração (min)
+          <input
+            type="number"
+            min="1"
+            max="600"
+            name="minutes"
+            required
+            defaultValue={value?.minutes || 45}
+          />
+        </label>
+        <fieldset className="wide">
+          <legend>Dias da semana</legend>
+          <div className="daychecks">
+            {week.map((d, i) => (
+              <label key={d}>
+                <input
+                  name="day"
+                  type="checkbox"
+                  value={i}
+                  defaultChecked={value?.days.includes(i)}
+                />
+                {d}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <h3 className="wide sectionline">Exercícios</h3>
+        <label className="wide">Biblioteca de exercícios<select aria-label="Adicionar exercício da biblioteca" value="" onChange={a=>{
+          const item=exerciseLibrary.find(x=>x.name===a.target.value);if(!item||ex.length>=60)return;
+          const next={...newEx(),name:item.name,guide:item.guide};
+          setEx(old=>old.length===1&&!old[0].name?[next]:[...old,next]);
+        }}><option value="">Selecione um exercício para adicionar</option>{exerciseLibrary.map(e=><option key={e.name} value={e.name}>{e.name} · {e.area}</option>)}</select></label>
+        {ex.map((e, i) => (
+          <div className="exedit wide" key={e.id}>
+            <div className="row">
+              <b>Exercício {i + 1}</b>
+              <button
+                type="button"
+                className="iconbtn"
+                disabled={ex.length === 1}
+                aria-label={"Remover exercício " + (i + 1)}
+                onClick={() => setEx(ex.filter((_, j) => j !== i))}
+              >
+                <Trash2 size={16} />
+              </button>
+            </div>
+            <div className="formgrid">
+              <label>
+                Exercício
+                <input
+                  required
+                  maxLength={90}
+                  value={e.name}
+                  onChange={(a) => update(i, { name: a.target.value })}
+                />
+              </label>
+              <label>
+                Aparelho
+                <select
+                  value={e.machineId}
+                  onChange={(a) => update(i, { machineId: a.target.value })}
+                >
+                  <option value="">Peso livre</option>
+                  {machines.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.name}
+                      {m.status !== "Disponível" ? " · " + m.status : ""}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="wide">Orientação de execução<textarea rows={2} maxLength={500} value={e.guide??""} onChange={a=>update(i,{guide:a.target.value})} placeholder="Instruções do profissional"/></label>
+              <div className="fourfields wide">
+                {(
+                  [
+                    ["sets", "Séries", 1, 50],
+                    ["reps", "Repetições", 0, 0],
+                    ["kg", "Carga (kg)", 0, 2000],
+                    ["rest", "Pausa (s)", 0, 1800],
+                  ] as const
+                ).map(([k, l, min, max]) => (
+                  <label key={k}>
+                    {l}
+                    <input
+                      required
+                      type={k === "reps" ? "text" : "number"}
+                      min={min}
+                      max={max || undefined}
+                      step={k === "kg" ? ".1" : "1"}
+                      maxLength={90}
+                      value={e[k]}
+                      onChange={(a) =>
+                        update(i, {
+                          [k]:
+                            k === "reps"
+                              ? a.target.value
+                              : a.target.value === ""
+                                ? ""
+                                : Number(a.target.value),
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+          </div>
+        ))}
+        <button
+          type="button"
+          className="btn outline wide"
+          disabled={ex.length >= 60}
+          onClick={() => setEx([...ex, newEx()])}
+        >
+          <Plus size={15} />
+          Adicionar exercício
+        </button>
+        <label className="wide">
+          Orientações
+          <textarea maxLength={1500} name="notes" defaultValue={value?.notes} />
+        </label>
+      </div>
+      <Footer busy={busy} label="Salvar ficha de treino" />
+    </form>
+  );
+}
+export function SessionForm({
+  value,
+  machines,
+  save,
+  busy,
+}: { value: Session; machines: Machine[] } & Props) {
+  const [items, setItems] = useState(value.items);
+  const [timer,setTimer]=useState<{name:string;end:number}|null>(null);
+  const [clock,setClock]=useState(Date.now);
+  useEffect(()=>{if(!timer)return;const t=setInterval(()=>setClock(Date.now()),250);return()=>clearInterval(t)},[timer]);
+  const remaining=timer?Math.max(0,Math.ceil((timer.end-clock)/1000)):0;
+  const startRest=(name:string,seconds:number)=>{setClock(Date.now());setTimer({name,end:Date.now()+seconds*1000})};
+  function patch(i: number, p: Partial<Session["items"][number]>) {
+    setItems(items.map((e, j) => (i === j ? { ...e, ...p } : e)));
+  }
+  return (
+    <form
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        void save({ ...value, items });
+      }}
+    >
+      <div className="modalbody">
+        <p className="helper">
+          Marque os exercícios feitos e ajuste as séries, repetições e cargas
+          realizadas.
+        </p>
+        {timer&&<div className="rest-timer" role="status"><Timer size={20}/><div><strong>{remaining?Math.floor(remaining/60)+":"+String(remaining%60).padStart(2,"0"):"Descanso concluído"}</strong><small>{timer.name}</small></div><button className="btn outline compact" type="button" onClick={()=>setTimer(null)}><RotateCcw size={14}/> Encerrar</button></div>}
+        {items.map((e, i) => (
+          <div className="sessionitem" key={e.id}>
+            <div className="sessiontitle">
+              <label className="checklabel">
+                <input
+                  type="checkbox"
+                  checked={e.done}
+                  onChange={(a) => patch(i, { done: a.target.checked })}
+                />
+                <span className="checkbox">
+                  <Check size={14} />
+                </span>
+                <strong>{e.name}</strong>
+              </label>
+              <span className="muted">{e.machineName}</span>
+            </div>
+            {machines.some(
+              (m) => m.id === e.machineId && m.status !== "Disponível",
+            ) && (
+              <p className="formerror">
+                Aparelho indisponível. Consulte o instrutor.
+              </p>
+            )}
+            {e.guide&&<p className="helper">{e.guide}</p>}
+            <div className="threefields">
+              <label>
+                Séries
+                <input
+                  type="number"
+                  min="1"
+                  max="50"
+                  required
+                  value={e.sets}
+                  onChange={(a) => patch(i, { sets: Number(a.target.value) })}
+                />
+              </label>
+              <label>
+                Repetições
+                <input
+                  required
+                  maxLength={90}
+                  value={e.reps}
+                  onChange={(a) => patch(i, { reps: a.target.value })}
+                />
+              </label>
+              <label>
+                Carga (kg)
+                <input
+                  required
+                  type="number"
+                  step=".1"
+                  min="0"
+                  max="2000"
+                  value={e.kg}
+                  onChange={(a) => patch(i, { kg: Number(a.target.value) })}
+                />
+              </label>
+            </div>
+            <button type="button" className="btn outline compact session-rest" onClick={()=>startRest(e.name,e.rest)} disabled={e.rest===0}><Timer size={15}/> Descanso · {e.rest}s</button>
+          </div>
+        ))}
+      </div>
+      <Footer busy={busy} label="Salvar sessão" />
+    </form>
+  );
+}

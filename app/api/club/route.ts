@@ -1,0 +1,125 @@
+import {DB} from "@/db/portable";
+import {currentUser,sameOrigin} from "@/lib/portable-auth";
+import {z} from "zod";
+import {today, type Entry, type Student, type Machine, type Plan, type Session, sessionFor} from "@/lib/gym";
+import {defaultSettings, rank, monthNow, type ClubRecord, type Offer, type Subscription, type Usage, type Member, type Settings, type Award} from "@/lib/club";
+const respond=(v:unknown,status=200)=>Response.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
+const db=()=>DB;
+const id=z.string().min(1).max(160);
+const day=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(d=>!Number.isNaN(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d);
+const month=z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/);
+const txt=z.string().trim().min(1).max(120);
+const money=z.number().finite().min(0).max(100000);
+const pts=z.number().int().min(0).max(1000);
+const recordSchema=z.discriminatedUnion("kind",[
+ z.object({kind:z.literal("offer"),id,name:txt,price:money,vip:z.boolean(),active:z.boolean(),benefits:z.string().max(2000),period:z.enum(["Mensal","Trimestral","Anual"]),evolution:z.boolean().optional(),equipment:z.boolean().optional(),ranking:z.boolean().optional()}),
+ z.object({kind:z.literal("subscription"),id,studentId:id,offerId:id,due:day,status:z.enum(["Ativo","Pendente","Pausado"]),price:money}),
+ z.object({kind:z.literal("payment"),id,studentId:id,amount:money.positive(),date:day,method:txt,reference:z.string().max(250)}),
+ z.object({kind:z.literal("settings"),id:z.literal("settings"),name:txt,prizes:z.array(z.string().max(160)).length(3),attendance:pts,workout:pts,equipment:pts,assessment:pts,weekly:pts,challenge:pts,dailyCap:pts,machineCap:z.number().int().min(1).max(20),minSeconds:z.number().int().min(15).max(600),autoClose:z.boolean().optional()}),
+ z.object({kind:z.literal("challenge"),id,name:txt,description:z.string().max(1000),start:day,end:day,target:z.number().int().min(1).max(90),metric:z.enum(["Presenças","Treinos"]),active:z.boolean()})
+]);
+async function entries(owner:string){return (await db().prepare("SELECT payload,version FROM gym_entries WHERE owner=?").bind(owner).all<{payload:string;version:number}>()).results.map(x=>({data:JSON.parse(x.payload) as Entry,version:x.version}));}
+async function records(owner:string){return (await db().prepare("SELECT payload FROM club_records WHERE owner=?").bind(owner).all<{payload:string}>()).results.map(x=>JSON.parse(x.payload, (key,value)=>key==="name"&&value==="Pulso Academia"?"Tribo do Corpo Academia":value) as ClubRecord);}
+async function uses(owner:string){return (await db().prepare("SELECT id,machine_id,student_id,started,ended,day,payload FROM equipment_use WHERE owner=? ORDER BY started DESC").bind(owner).all<any>()).results.map(x=>({id:x.id,machineId:x.machine_id,studentId:x.student_id,started:x.started,ended:x.ended,day:x.day,...JSON.parse(x.payload)}) as Usage);}
+async function scope(req:Request,student?:string){const u=await currentUser(req);if(!u)return null;if(u.role==="admin")return {owner:u.id,studentId:student||"",admin:true,email:u.email};const m=await db().prepare("SELECT owner,student_id,enabled FROM club_members WHERE email=?").bind(u.email).first<{owner:string;student_id:string;enabled:number}>();return m?.enabled?{owner:m.owner,studentId:m.student_id,admin:false,email:u.email}:null;}
+async function save(owner:string,r:ClubRecord){await db().prepare("INSERT INTO club_records(owner,id,payload) VALUES(?,?,?) ON CONFLICT(owner,id) DO UPDATE SET payload=excluded.payload WHERE json_extract(club_records.payload,'$.kind')=json_extract(excluded.payload,'$.kind')").bind(owner,r.id,JSON.stringify(r)).run();}
+export async function GET(req:Request){
+ const url=new URL(req.url),s=await scope(req,url.searchParams.get("student")||undefined);if(!s)return respond({error:"Acesso não autorizado."},403);
+ const [rows,rs,usage]=await Promise.all([entries(s.owner),records(s.owner),uses(s.owner)]);
+ const data=rows.map(r=>r.data);
+ const settings=rs.find((r):r is Settings=>r.kind==="settings")||defaultSettings;
+ // Finalize the previous month on the first authenticated admin visit, idempotently.
+ if(s.admin&&url.searchParams.get("portal")!=="1"&&settings.autoClose!==false){
+   const prev=new Date(today().slice(0,7)+"-01T12:00:00Z");prev.setUTCMonth(prev.getUTCMonth()-1);const m=prev.toISOString().slice(0,7);
+   if(!rs.some(r=>r.id==="award:"+m)){
+      const winners=rank(data,usage,rs,m).filter(r=>r.points>0).slice(0,3);
+      if(winners.length){const a:Award={kind:"award",id:"award:"+m,month:m,closedAt:new Date().toISOString(),delivered:[],winners:winners.map((r,i)=>({studentId:r.studentId,name:r.name,position:i+1,points:r.points,prize:settings.prizes[i]||"A definir"}))};
+      const result=await db().prepare("INSERT OR IGNORE INTO club_records(owner,id,payload) VALUES(?,?,?)").bind(s.owner,a.id,JSON.stringify(a)).run();if(result.meta.changes)rs.push(a);}
+   }
+ }
+ const portal=url.searchParams.get("portal")==="1"||!s.admin;
+ if(portal){
+   const student=data.find((e):e is Student=>e.kind==="student"&&e.id===s.studentId);if(!student)return respond({error:"Vincule o seu e-mail a um aluno com o administrador."},404);
+   const sub=rs.find((r):r is Subscription=>r.kind==="subscription"&&r.studentId===student.id);
+   const offer=rs.find((r):r is Offer=>r.kind==="offer"&&r.id===sub?.offerId);
+   const settings=rs.find((r):r is Settings=>r.kind==="settings")||defaultSettings;
+   const ranking=(offer?.ranking===false?[]:rank(data,usage,rs,monthNow())).filter(r=>r.points>0).map(r=>({position:r.position,name:r.studentId===student.id?student.name:r.name.split(" ")[0]+" "+(r.name.split(" ").at(-1)||"").slice(0,1)+".",points:r.points,isMe:r.studentId===student.id}));
+   return respond({portal:true,admin:s.admin,student,rows:rows.filter(r=>"studentId" in r.data&&r.data.studentId===student.id&&r.data.kind!=="assessment").concat(rows.filter(r=>r.data.kind==="assessment"&&r.data.studentId===student.id&&(s.admin||!offer||(offer.evolution??offer.vip)))),machines:data.filter((r):r is Machine=>r.kind==="machine").map(({id,name,area,status})=>({id,name,area,status})),usage:usage.filter(u=>u.studentId===student.id),occupied:usage.filter(u=>!u.ended).map(u=>u.machineId),sub,offer,settings,ranking,challenges:rs.filter(r=>r.kind==="challenge"&&r.active),awards:rs.filter((r):r is Award=>r.kind==="award").flatMap(r=>r.winners.filter(w=>w.studentId===student.id).map(w=>({...w,month:r.month,delivered:r.delivered.includes(w.studentId)})))});
+ }
+ const members=(await db().prepare("SELECT email,student_id AS studentId,enabled FROM club_members WHERE owner=?").bind(s.owner).all<Member>()).results;
+ return respond({admin:true,records:rs,usage,members});
+}
+export async function POST(req:Request){
+ if(!sameOrigin(req))return respond({error:"Origem inválida."},403);
+ let b:any;try{b=await req.json()}catch{return respond({error:"Dados inválidos."},400)}
+ const s=await scope(req,typeof b.studentId==="string"?b.studentId:undefined);if(!s)return respond({error:"Acesso não autorizado."},403);
+ const current=await entries(s.owner),data=current.map(x=>x.data),rs=await records(s.owner),cfg=rs.find((r):r is Settings=>r.kind==="settings")||defaultSettings;
+ const student=(sid:string)=>data.find((r):r is Student=>r.kind==="student"&&r.id===sid);
+ const action=b.action;
+ if(["start","end","presence","session"].includes(action)){
+   const st=student(s.studentId);if(!st)return respond({error:"Aluno não encontrado."},404);
+   const sub=rs.find((r):r is Subscription=>r.kind==="subscription"&&r.studentId===st.id);
+   if(action==="start"){
+     if(!s.admin && rs.some(r=>r.kind==="offer"&&r.id===sub?.offerId&&r.equipment===false))return respond({error:"O plano contratado não inclui aparelhos conectados."},403);
+     if(sub?.status==="Pausado")return respond({error:"Plano pausado. Procure a recepção."},409);
+     const machine=data.find((r):r is Machine=>r.kind==="machine"&&r.id===b.machineId);if(!machine||machine.status!=="Disponível")return respond({error:"Aparelho indisponível."},409);
+     const uid=crypto.randomUUID(),now=Date.now();
+     const result=await db().prepare("INSERT INTO equipment_use(owner,id,machine_id,student_id,started,ended,day,payload) SELECT ?,?,?,?,?,NULL,?,? WHERE NOT EXISTS (SELECT 1 FROM equipment_use WHERE owner=? AND ended IS NULL AND (machine_id=? OR student_id=?))").bind(s.owner,uid,machine.id,st.id,now,today(),JSON.stringify({exercise:"",sets:0,reps:"",kg:0,source:b.source==="Etiqueta"?"Etiqueta":"Manual"}),s.owner,machine.id,st.id).run();
+     if(!result.meta.changes)return respond({error:"Aparelho ocupado ou aluno com outra sessão aberta. Finalize o uso anterior."},409);
+     // A confirmed equipment session also records today's attendance once.
+     const presence={kind:"checkin",id:"checkin:"+st.id+":"+today(),studentId:st.id,date:today()};
+     await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,presence.id,JSON.stringify(presence)).run();
+     return respond({ok:true,id:uid});
+   }
+   if(action==="end"){
+     const valid=z.object({usageId:id,exercise:z.string().trim().max(90),sets:z.number().int().min(0).max(50),reps:z.string().max(30),kg:z.number().finite().min(0).max(2000),cancel:z.boolean().optional()}).safeParse(b);
+     if(!valid.success)return respond({error:"Revise carga, séries e repetições."},400);
+     const u=(await uses(s.owner)).find(u=>u.id===valid.data.usageId&&u.studentId===st.id&&!u.ended);
+     if(!u)return respond({error:"Uso não está aberto."},409);
+     const v=valid.data,now=Date.now();if(!v.cancel&&(now-u.started<cfg.minSeconds*1000||v.sets<1||!v.exercise||!v.reps.trim()))return respond({error:"Aguarde o tempo mínimo e confirme exercício, séries e repetições, ou cancele sem pontuar."},422);
+     const result=await db().prepare("UPDATE equipment_use SET ended=?,payload=? WHERE owner=? AND id=? AND student_id=? AND ended IS NULL").bind(now,JSON.stringify({source:u.source,exercise:v.exercise,sets:v.sets,reps:v.reps,kg:v.kg,cancelled:!!v.cancel}),s.owner,u.id,st.id).run();
+     if(!result.meta.changes)return respond({error:"Uso já finalizado."},409);
+     return respond({ok:true});
+   }
+   if(action==="presence"){const p={kind:"checkin",id:"checkin:"+st.id+":"+today(),studentId:st.id,date:today()};await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,p.id,JSON.stringify(p)).run();return respond({ok:true});}
+   const plan=data.find((r):r is Plan=>r.kind==="plan"&&r.id===b.planId&&r.studentId===st.id);if(!plan)return respond({error:"Ficha não encontrada."},404);
+   const item=z.object({exerciseId:id,kg:z.number().finite().min(0).max(2000),done:z.boolean()}).safeParse(b);if(!item.success||!plan.exercises.some(e=>e.id===item.data.exerciseId))return respond({error:"Exercício inválido."},400);
+   const sid="sess-"+plan.id+"-"+today(),row=current.find(r=>r.data.id===sid&&r.data.kind==="session"),session=row?row.data as Session:sessionFor(plan,today(),data.filter((r):r is Machine=>r.kind==="machine"));
+   session.items=session.items.map(i=>i.id===item.data.exerciseId?{...i,kg:item.data.kg,done:item.data.done}:i);
+   const result=row?await db().prepare("UPDATE gym_entries SET payload=?,version=version+1 WHERE owner=? AND id=? AND version=?").bind(JSON.stringify(session),s.owner,sid,row.version).run():await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,sid,JSON.stringify(session)).run();
+   return result.meta.changes?respond({ok:true}):respond({error:"Ficha alterada; atualize e tente novamente."},409);
+ }
+ if(!s.admin)return respond({error:"Apenas a administração pode realizar esta operação."},403);
+ if(action==="record"){
+   const p=recordSchema.safeParse(b.record);if(!p.success)return respond({error:"Revise os campos do cadastro."},400);
+   const r=p.data;if("studentId" in r&&!student(r.studentId))return respond({error:"Aluno não encontrado."},404);
+   if(r.kind==="offer"&&(!r.id.startsWith("offer:")))return respond({error:"Identificador inválido."},400);
+   if(r.kind==="subscription"&&(r.id!=="sub:"+r.studentId||!rs.some(x=>x.kind==="offer"&&x.id===r.offerId)))return respond({error:"Plano não encontrado."},400);
+   if(r.kind==="payment"){if(r.date>today()||!r.id.startsWith("payment:")||rs.some(x=>x.id===r.id))return respond({error:"Pagamento inválido ou já registrado."},400);const result=await db().prepare("INSERT OR IGNORE INTO club_records(owner,id,payload) VALUES(?,?,?)").bind(s.owner,r.id,JSON.stringify(r)).run();return result.meta.changes?respond({ok:true}):respond({error:"Pagamento duplicado."},409);}
+   if(r.kind==="challenge"&&(!r.id.startsWith("challenge:")||r.end<r.start))return respond({error:"Período inválido."},400);
+   await save(s.owner,r);
+   if(r.kind==="subscription"){
+     const offer=rs.find((x):x is Offer=>x.kind==="offer"&&x.id===r.offerId);
+     if(offer)await db().prepare("UPDATE gym_entries SET payload=json_set(payload,'$.membership',json(?)),version=version+1 WHERE owner=? AND id=? AND json_extract(payload,'$.kind')='student'").bind(JSON.stringify({plan:offer.name,fee:r.price,status:r.status,due:r.due}),s.owner,r.studentId).run();
+   }
+   return respond({ok:true});
+ }
+ if(action==="member"){
+   const p=z.object({email:z.string().email().max(254),studentId:id,enabled:z.boolean()}).safeParse(b);if(!p.success||!student(p.data.studentId)||p.data.email.toLowerCase()===s.email)return respond({error:"Informe outro e-mail válido e um aluno."},400);
+   const e=p.data.email.trim().toLowerCase();
+   const result=await db().prepare("INSERT INTO club_members(email,owner,student_id,enabled) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET student_id=excluded.student_id,enabled=excluded.enabled WHERE club_members.owner=excluded.owner").bind(e,s.owner,p.data.studentId,p.data.enabled?1:0).run();
+   return result.meta.changes?respond({ok:true}):respond({error:"E-mail já vinculado a outra academia."},409);
+ }
+ if(action==="close"){
+   const m=month.safeParse(b.month);if(!m.success||m.data>=monthNow())return respond({error:"Só é possível encerrar meses anteriores."},422);
+   const rankings=rank(data,await uses(s.owner),rs,m.data).filter(r=>r.points>0).slice(0,3);
+   if(!rankings.length)return respond({error:"Não há alunos reais pontuados neste mês."},422);
+   const award:Award={kind:"award",id:"award:"+m.data,month:m.data,closedAt:new Date().toISOString(),delivered:[],winners:rankings.map((r,i)=>({studentId:r.studentId,name:r.name,points:r.points,position:i+1,prize:cfg.prizes[i]||"A definir"}))};
+   const result=await db().prepare("INSERT OR IGNORE INTO club_records(owner,id,payload) VALUES(?,?,?)").bind(s.owner,award.id,JSON.stringify(award)).run();return result.meta.changes?respond({ok:true}):respond({error:"Este mês já foi encerrado."},409);
+ }
+ if(action==="deliver"){
+   const award=rs.find((r):r is Award=>r.kind==="award"&&r.id===b.awardId);if(!award||!award.winners.some(w=>w.studentId===b.studentId))return respond({error:"Premiação não encontrada."},404);
+   await db().prepare("UPDATE club_records SET payload=json_set(payload,'$.delivered',json_insert(json_extract(payload,'$.delivered'),'$[#]',?)) WHERE owner=? AND id=? AND NOT EXISTS(SELECT 1 FROM json_each(json_extract(payload,'$.delivered')) WHERE value=?)").bind(b.studentId,s.owner,award.id,b.studentId).run();return respond({ok:true});
+ }
+ return respond({error:"Operação inválida."},400);
+}
