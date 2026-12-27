@@ -105,9 +105,10 @@ export async function POST(req:Request){
    }
    if(action==="presence"){const p={kind:"checkin",id:"checkin:"+st.id+":"+today(),studentId:st.id,date:today()};await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,p.id,JSON.stringify(p)).run();return respond({ok:true});}
    const plan=data.find((r):r is Plan=>r.kind==="plan"&&r.id===b.planId&&r.studentId===st.id);if(!plan)return respond({error:"Ficha não encontrada."},404);
-   const item=z.object({exerciseId:id,kg:z.number().finite().min(0).max(2000),done:z.boolean()}).safeParse(b);if(!item.success||!plan.exercises.some(e=>e.id===item.data.exerciseId))return respond({error:"Exercício inválido."},400);
+   const item=z.object({exerciseId:id,kg:z.number().finite().min(0).max(2000),sets:z.number().int().min(1).max(50).optional(),reps:z.string().trim().min(1).max(90).optional(),done:z.boolean()}).safeParse(b);if(!item.success||!plan.exercises.some(e=>e.id===item.data.exerciseId))return respond({error:"Exercício inválido."},400);
    const sid="sess-"+plan.id+"-"+today(),row=current.find(r=>r.data.id===sid&&r.data.kind==="session"),session=row?row.data as Session:sessionFor(plan,today(),data.filter((r):r is Machine=>r.kind==="machine"));
-   session.items=session.items.map(i=>i.id===item.data.exerciseId?{...i,kg:item.data.kg,done:item.data.done}:i);
+   if(!session.items.some(i=>i.id===item.data.exerciseId))return respond({error:"A ficha foi modificada após o início da sessão. Peça ao professor para ajustar a sessão atual."},409);
+   session.items=session.items.map(i=>i.id===item.data.exerciseId?{...i,kg:item.data.kg,sets:item.data.sets??i.sets,reps:item.data.reps??i.reps,done:item.data.done}:i);
    const result=row?await db().prepare("UPDATE gym_entries SET payload=?,version=version+1 WHERE owner=? AND id=? AND version=?").bind(JSON.stringify(session),s.owner,sid,row.version).run():await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,sid,JSON.stringify(session)).run();
    return result.meta.changes?respond({ok:true}):respond({error:"Ficha alterada; atualize e tente novamente."},409);
  }
