@@ -36,6 +36,7 @@ import {
   TriangleAlert,
   Trophy,
   Crown,
+  Wallet,
   Radio,
 } from "lucide-react";
 import {
@@ -67,6 +68,7 @@ import {
   AssessmentReport,
 } from "@/components/assessment-sheet";
 import { previousAssessment } from "@/lib/assessment";
+import { Finance } from "@/components/gym-finance";
 import { Management, TrainingProgress } from "@/components/gym-insights";
 import { AssessmentPhotos, PhotoComparison } from "@/components/assessment-photos";
 import { Logout } from "@/components/logout";
@@ -80,6 +82,7 @@ const nav = [
   ["Treinos", Dumbbell],
   ["Aparelhos", Settings2],
   ["Gestão", CalendarDays],
+  ["Financeiro", Wallet],
   ["Clube VIP", Crown],
 ] as const;
 type Page = (typeof nav)[number][0];
@@ -109,7 +112,7 @@ export default function Home() {
     [modalErr, setModalErr] = useState(""),
     [query, setQuery] = useState(""),
     [planPick, setPlanPick] = useState(""),
-    [equipFilter, setEquipFilter] = useState("Todos"),
+
     [historyId, setHistoryId] = useState(""),
     [date, setDate] = useState(today),
     [printPlan, setPrintPlan] = useState<Plan | null>(null);
@@ -434,6 +437,7 @@ export default function Home() {
     Treinos: "Fichas de treino",
     Aparelhos: "Aparelhos",
     Gestão: "Gestão da academia",
+    Financeiro: "Financeiro",
     "Clube VIP": "Clube VIP",
   };
   const subs: Record<Page, string> = {
@@ -441,7 +445,8 @@ export default function Home() {
     Alunos: "Cadastre alunos e abra a ficha de acompanhamento.",
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
-    Gestão: "Reavaliações, frequência, unidades e mensalidades.",
+    Gestão: "Acompanhe vencimentos, recebimentos e a frequência dos alunos.",
+    Financeiro: "Controle contas, fornecedores, recebimentos e despesas.",
     "Clube VIP": "Planos, ranking, premiações, equipamentos conectados e acesso dos alunos.",
     Aparelhos:
       "Consulte as condições e registre a verificação dos equipamentos.",
@@ -522,6 +527,8 @@ export default function Home() {
                 Tentar novamente
               </button>
             </div>
+          ) : page === "Financeiro" ? (
+            <Finance openPlans={()=>go("Gestão")}/>
           ) : !student ? (
             <div className="card empty" aria-live="polite">
               Carregando fichas…
@@ -845,7 +852,7 @@ export default function Home() {
                     {buttonAdd("Nova ficha", "plan")}
                   </div>
                   {!!plans.length && (
-                    <div className="planbuttons">
+                    <div className="planbuttons fit-plans">
                       {plans.map((p) => (
                         <button
                           key={p.id}
@@ -904,38 +911,20 @@ export default function Home() {
                               </button>
                             </div>
                           </div>
-                          <div className="tablewrap">
-                            <table>
-                              <thead>
-                                <tr>
-                                  <th>Exercício / aparelho</th>
-                                  <th>Séries × rep.</th>
-                                  <th>Carga</th>
-                                  <th>Pausa</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {activePlan.exercises.map((e) => (
-                                  <tr key={e.id}>
-                                    <td>
-                                      <strong>{e.name}</strong>
-                                      <small>
-                                        {machines.find(
-                                          (m) => m.id === e.machineId,
-                                        )?.name || "Peso livre"}
-                                      </small>
-                                      {e.guide&&<small>{e.guide}</small>}
-                                    </td>
-                                    <td>
-                                      {e.sets} × {e.reps}
-                                    </td>
-                                    <td>{fmt(e.kg, 1)} kg</td>
-                                    <td>{e.rest} s</td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
-                          </div>
+                          <div className="fit-list">
+  <div className="fit-summary"><Clock3 size={17}/>{activePlan.minutes} min · {activePlan.exercises.length} exercícios <b>{finished} concluídos</b></div>
+  {activePlan.exercises.map((e,i)=>{
+    const m=machines.find(x=>x.id===e.machineId)
+    const item=activeSession?.items.find(x=>x.id===e.id)
+    return <article className={"fit-row "+(item?.done?"complete":"")} key={e.id}>
+      <span className="fit-index">{item?.done?"✓":i+1}</span>
+      <div><strong>{e.name}</strong><small>{m?.name||"Peso livre"}</small>
+      <div className="fit-meta"><span>{e.sets} × {e.reps}</span><span>{fmt(item?.kg??e.kg,1)} kg</span><span>{e.rest}s pausa</span></div>
+      {e.guide&&<p className="helper">{e.guide}</p>}</div>
+      {m&&<button className="iconbtn" title="Ver aparelho" aria-label={"Ver "+m.name} onClick={()=>open({kind:"machine",value:m})}><Dumbbell size={18}/></button>}
+    </article>
+  })}
+</div>
                           {activePlan.notes && (
                             <p className="inset">{activePlan.notes}</p>
                           )}
@@ -960,73 +949,9 @@ export default function Home() {
                 </>
               )}
               {page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
-              {page === "Gestão" && <Management data={data} students={students} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
+              {page === "Gestão" && <Management reload={reload} data={data} students={students} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
               {page === "Aparelhos" && (
-                <> <Club initial="Ocupação" data={data} students={students} machines={machines} reload={reload} studentId={student.id}/> <section className="card">
-                  <div className="cardhead">
-                    <h2>
-                      Equipamentos{" "}
-                      <span className="num">{machines.length}</span>
-                    </h2>
-                    <select
-                      aria-label="Filtrar condição"
-                      value={equipFilter}
-                      onChange={(e) => setEquipFilter(e.target.value)}
-                    >
-                      {[
-                        "Todos",
-                        "Disponível",
-                        "Em revisão",
-                        "Em manutenção",
-                      ].map((x) => (
-                        <option key={x}>{x}</option>
-                      ))}
-                    </select>
-                  </div>
-                  {machines
-                    .filter(
-                      (m) =>
-                        equipFilter === "Todos" || equipFilter === m.status,
-                    )
-                    .map((m) => (
-                      <div key={m.id} className="personrow">
-                        <span className="tile neutral">
-                          <Dumbbell size={19} />
-                        </span>
-                        <div className="grow">
-                          <strong>{m.name}</strong>
-                          <small>
-                            {m.area} ·{" "}
-                            {m.checks.length
-                              ? "Verificado em " +
-                                prettyDate(m.checks.at(-1)!.date)
-                              : "Sem verificação registrada"}{m.nextCheck?" · Próxima: "+prettyDate(m.nextCheck,true):""}
-                          </small>
-                        </div>
-                        {m.nextCheck && m.nextCheck<date && <span className="pill orange">Verificação atrasada</span>}
-                        <span
-                          className={
-                            "pill " +
-                            (m.status === "Disponível" ? "green" : "orange")
-                          }
-                        >
-                          {m.status}
-                        </span>
-                        <button
-                          className="btn outline compact"
-                          onClick={() => open({ kind: "machine", value: m })}
-                        >
-                          <ClipboardCheck size={15} />
-                          Verificar
-                        </button>
-                      </div>
-                    ))}
-                  {!machines.filter(
-                    (m) => equipFilter === "Todos" || equipFilter === m.status,
-                  ).length && (
-                    <div className="empty">Nenhum aparelho nesta condição.</div>
-                  )}
-                </section></>
+                <Club initial="Ocupação" inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>
               )}
             </>
           )}

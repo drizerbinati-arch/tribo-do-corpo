@@ -9,3 +9,30 @@ CREATE TABLE IF NOT EXISTS auth_users(id text PRIMARY KEY,email text NOT NULL UN
 CREATE TABLE IF NOT EXISTS auth_sessions(token_hash text PRIMARY KEY,user_id text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,expires_at timestamptz NOT NULL);
 CREATE TABLE IF NOT EXISTS auth_invites(token_hash text PRIMARY KEY,email text NOT NULL,owner text NOT NULL,expires_at timestamptz NOT NULL,used_at timestamptz);
 CREATE TABLE IF NOT EXISTS auth_attempts(subject text PRIMARY KEY,attempts integer NOT NULL,reset_at timestamptz NOT NULL);
+
+-- Financeiro: tabelas adicionais, sem alterar os dados existentes.
+CREATE TABLE IF NOT EXISTS finance_suppliers (
+ owner text NOT NULL, id text NOT NULL, name text NOT NULL, contact text NOT NULL DEFAULT '',
+ document text NOT NULL DEFAULT '', notes text NOT NULL DEFAULT '', version integer NOT NULL DEFAULT 1,
+ PRIMARY KEY(owner,id)
+);
+CREATE TABLE IF NOT EXISTS finance_entries (
+ owner text NOT NULL, id text NOT NULL, direction text NOT NULL CHECK(direction IN ('expense','income')),
+ description text NOT NULL, category text NOT NULL, supplier_id text, amount_cents integer NOT NULL CHECK(amount_cents BETWEEN 1 AND 100000000),
+ due date NOT NULL, settled_on date, method text, cancelled boolean NOT NULL DEFAULT false,
+ notes text NOT NULL DEFAULT '', series_id text NOT NULL, installment integer NOT NULL, installments integer NOT NULL,
+ version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id), UNIQUE(owner,series_id,installment),
+ FOREIGN KEY(owner,supplier_id) REFERENCES finance_suppliers(owner,id),
+ CHECK(installment BETWEEN 1 AND installments AND installments BETWEEN 1 AND 24),
+ CHECK((settled_on IS NULL AND method IS NULL) OR (settled_on IS NOT NULL AND method IS NOT NULL AND NOT cancelled)),
+ CHECK(direction='expense' OR supplier_id IS NULL)
+);
+CREATE INDEX IF NOT EXISTS finance_due ON finance_entries(owner,due);
+CREATE INDEX IF NOT EXISTS finance_settled ON finance_entries(owner,settled_on);
+CREATE TABLE IF NOT EXISTS finance_events (
+ owner text NOT NULL, entry_id text NOT NULL, event_id bigint GENERATED ALWAYS AS IDENTITY,
+ action text NOT NULL CHECK(action IN ('create','edit','settle','reverse','cancel')),
+ snapshot jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,event_id), FOREIGN KEY(owner,entry_id) REFERENCES finance_entries(owner,id)
+);

@@ -202,7 +202,7 @@ export function MachineForm({
           Observações da verificação
           <textarea name="note" maxLength={1500} />
         </label>
-        {value&&<div className="wide equipment-qr"><button className="btn outline" type="button" onClick={makeQr}><QrCode size={17}/> Gerar etiqueta QR Code</button>{qrError&&<p className="formerror">{qrError}</p>}{qr&&<div className="qr-label"><span className="qr-brand"><img src="/tribo-do-corpo.webp" alt="" width={30} height={30}/> Tribo do Corpo Academia</span><img src={qr} alt={"QR Code de "+value.name}/><strong>{value.name}</strong><p className="helper">Aponte a câmera para abrir a verificação deste aparelho. O acesso continua protegido pelo login.</p><a className="btn outline compact" href={qr} download={"tribo-equipamento-"+value.id+".png"}><Download size={15}/> Salvar etiqueta</a></div>}</div>}
+        {value&&<div className="wide equipment-qr"><button className="btn outline" type="button" onClick={makeQr}><QrCode size={17}/> QR de manutenção · equipe</button>{qrError&&<p className="formerror">{qrError}</p>}{qr&&<div className="qr-label"><span className="qr-brand"><img src="/tribo-do-corpo.webp" alt="" width={30} height={30}/> Tribo do Corpo Academia</span><img src={qr} alt={"QR Code de "+value.name}/><strong>{value.name}</strong><p className="helper">Exclusivo para verificação técnica. Para alunos, use QR e NFC na página Aparelhos. O acesso continua protegido pelo login.</p><a className="btn outline compact" href={qr} download={"tribo-equipamento-"+value.id+".png"}><Download size={15}/> Salvar etiqueta</a></div>}</div>}
         {!!value?.checks.length && (
           <div className="wide">
             <h3>Últimas verificações</h3>
