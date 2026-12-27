@@ -6,7 +6,7 @@ import {
   type ReactNode,
   type FormEvent,
 } from "react";
-import { X, Plus, Trash2, Save, Check, Dumbbell, Timer, Play, RotateCcw, QrCode, Download } from "lucide-react";
+import { X, Plus, Trash2, Save, Check, Dumbbell, Timer, Play, RotateCcw, QrCode, Download, Search, GraduationCap } from "lucide-react";
 import {
   today,
   week,
@@ -17,6 +17,7 @@ import {
   type Session,
   type Entry,
 } from "@/lib/gym";
+import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 export type SaveEntry = (e: Entry) => Promise<boolean>;
 export function Modal({
   title,
@@ -81,11 +82,24 @@ function Footer({ label = "Salvar", busy }: { label?: string; busy: boolean }) {
 }
 const fv = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
 type Props = { save: SaveEntry; busy: boolean };
+export function TeacherChoices({teachers,selected,onChange}:{teachers:TeacherLink[];selected:string[];onChange:(ids:string[])=>void}){
+ const [search,setSearch]=useState("");
+ const visible=teachers.filter(t=>t.name.toLocaleLowerCase("pt-BR").includes(search.toLocaleLowerCase("pt-BR")));
+ return <div className="team-choices teacher-choices">
+ <div className="team-between"><strong><GraduationCap size={18}/> Professores responsáveis</strong><span className="pill neutral">{selected.length} selecionados</span></div>
+ <p className="helper">O vínculo organiza o acompanhamento. Todos os professores habilitados podem atender qualquer aluno.</p>
+ {teachers.length>0&&<label className="search"><Search size={16}/><input aria-label="Buscar professor" placeholder="Buscar professor" value={search} onChange={e=>setSearch(e.target.value)}/></label>}
+ <div className="team-choice-list">{visible.map(t=><label key={t.id}><input type="checkbox" checked={selected.includes(t.id)} disabled={!t.enabled&&!selected.includes(t.id)} onChange={e=>onChange(e.target.checked?[...selected,t.id]:selected.filter(id=>id!==t.id))}/><span>{t.name}{!t.enabled?<small>Desativado</small>:!t.activated?<small>Convite pendente</small>:null}</span></label>)}{!visible.length&&<p className="helper">{teachers.length?"Nenhum professor encontrado.":"Nenhum professor cadastrado. Cadastre pela área Equipe."}</p>}</div>
+ </div>
+}
 export function StudentForm({
   value,
   save,
   busy,
-}: { value?: Student } & Props) {
+  teachers=[],
+}: { value?: Student;teachers?:TeacherLink[];save:(e:Entry,links?:LinkSelection)=>Promise<boolean>;busy:boolean }) {
+  const [expected]=useState(()=>teachers.filter(t=>value&&t.studentIds.includes(value.id)).map(t=>t.id));
+  const [selected,setSelected]=useState(expected);
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
@@ -98,10 +112,10 @@ export function StudentForm({
       goalStatus:fv(f,"goalStatus") as "Em andamento"|"Atingida"|"A revisar",
       notes: fv(f, "notes"),
       demo: value?.demo || false,
-      instructor: fv(f,"instructor"),
+      instructor: value?.instructor || "",
       unit: fv(f,"unit"),
       membership: {plan:fv(f,"membershipPlan"),fee:Number(fv(f,"membershipFee")||0),status:fv(f,"membershipStatus") as "Ativo"|"Pendente"|"Pausado",due:fv(f,"membershipDue")||null},
-    });
+    },value?.demo?undefined:{teacherIds:selected,expectedTeacherIds:expected});
   }
   return (
     <form onSubmit={submit}>
@@ -126,7 +140,7 @@ export function StudentForm({
         </label>
         <label>Data-alvo do objetivo<input type="date" name="goalDate" defaultValue={value?.goalDate??""}/></label>
         <label>Andamento do objetivo<select name="goalStatus" defaultValue={value?.goalStatus??"Em andamento"}><option>Em andamento</option><option>Atingida</option><option>A revisar</option></select></label>
-        <label>Professor responsável<input maxLength={90} name="instructor" defaultValue={value?.instructor} placeholder="Nome do profissional"/></label>
+        {!value?.demo&&<div className="wide"><TeacherChoices teachers={teachers} selected={selected} onChange={setSelected}/>{value?.instructor&&<p className="helper">Referência anterior (texto): {value.instructor}. Selecione as contas dos responsáveis acima.</p>}</div>}
         <label>Unidade<input maxLength={90} name="unit" defaultValue={value?.unit} placeholder="Ex.: Unidade Central"/></label>
         <h3 className="wide sectionline">Plano e mensalidade</h3>
         <label>Plano<input maxLength={90} name="membershipPlan" defaultValue={value?.membership?.plan} placeholder="Ex.: Mensal"/></label>

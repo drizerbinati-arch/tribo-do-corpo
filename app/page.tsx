@@ -42,6 +42,8 @@ import {
   ScanLine,
   X,
   Shield,
+  GraduationCap,
+  Link2,
 } from "lucide-react";
 import {
   type Entry,
@@ -82,6 +84,8 @@ import {MobileNav} from "@/components/mobile-nav";
 import {StudentCard,CardScanner} from "@/components/student-card";
 import { Comparison, PhysicalChart } from "@/components/gym-chart";
 import {StaffTeam,StaffProfile} from "@/components/staff-team";
+import {ResponsibilityDialog,ResponsibilityLabels,TeacherDirectory,responsibleTeachers} from "@/components/teacher-directory";
+import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 import type {User} from "@/lib/portable-auth";
 const nav = [
   ["Painel", LayoutDashboard],
@@ -133,6 +137,8 @@ export default function Home() {
   const [qrNote,setQrNote]=useState(""),[qrError,setQrError]=useState(false),[qrPending,setQrPending]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [profile,setProfile]=useState<User|null>(null);
+  const [teachers,setTeachers]=useState<TeacherLink[]>([]),[responsibilityStudent,setResponsibilityStudent]=useState<Student|null>(null);
+  const [studentView,setStudentView]=useState<"students"|"teachers">("students"),[responsibleFilter,setResponsibleFilter]=useState("all");
   const isAdmin=profile?.role==="admin",isOwner=!!profile?.isOwner;
   const allowed=(p:Page)=>p==="Equipe"?isOwner:["Painel","Alunos","Avaliações","Treinos","Perfil"].includes(p)||isAdmin;
   const visibleNav=nav.filter(([p])=>allowed(p));
@@ -148,9 +154,10 @@ export default function Home() {
         throw Error(
           "Não foi possível carregar as fichas. Confira sua conexão e sessão.",
         );
-      const v = (await res.json()) as { rows: Row[]; profile:User };
+      const v = (await res.json()) as { rows: Row[]; profile:User;teachers:TeacherLink[] };
       setProfile(v.profile);
       setRows(v.rows);
+      setTeachers(v.teachers||[]);
       setLoaded(true);
       setFailure("");
       return true;
@@ -215,6 +222,13 @@ export default function Home() {
           e.kind === "session" && e.studentId === student?.id,
       )
       .sort((a, b) => b.date.localeCompare(a.date));
+  const myStudents=teachers.find(t=>t.id===profile?.id)?.studentIds||[];
+  const filteredStudents=students.filter(s=>{
+    const linked=responsibleTeachers(teachers,s.id);
+    const q=query.trim().toLocaleLowerCase("pt-BR");
+    return (responsibleFilter==="all"||(!s.demo&&(responsibleFilter==="unassigned"?!linked.some(t=>t.enabled):linked.some(t=>t.id===responsibleFilter))))&&
+      [s.name,...linked.map(t=>t.name)].join(" ").toLocaleLowerCase("pt-BR").includes(q);
+  });
   const checkins = data.filter((e):e is Checkin=>e.kind==="checkin" && e.studentId===student?.id);
   const checkedIn = checkins.some(e=>e.date===date);
   const scheduled = plans.filter((p) => p.days.includes(weekdays(date))),
@@ -237,6 +251,7 @@ export default function Home() {
   function go(p: Page) {
     if(!allowed(p))return;
     setPage(p);
+    if(p==="Alunos"){setStudentView("students");setResponsibleFilter("all")}
     setQrNote("");
     setQuery("");
     setHistoryId("");
@@ -271,7 +286,7 @@ export default function Home() {
       if(chosen){
         selectStudent(chosen.id);go("Painel");setQrError(false);setQrNote("Ficha de "+chosen.name+" aberta pelo QR Code.");
       }else{
-        go("Alunos");setQrError(true);setQrNote(qr==="error"?"Não foi possível abrir a ficha. Tente ler o QR novamente.":"QR inválido, substituído ou sem permissão para esta ficha. Confira o vínculo com o aluno.");
+        go("Alunos");setQrError(true);setQrNote(qr==="error"?"Não foi possível abrir a ficha. Tente ler o QR novamente.":"QR inválido, substituído ou não pertencente à sua academia. Confira o cartão do aluno.");
       }
       setQrPending(false);return;
     }
@@ -283,7 +298,7 @@ export default function Home() {
     if(item){go("Aparelhos");open({kind:"machine",value:item});}
     else {go("Aparelhos");setNotice("Este equipamento não foi encontrado na sua academia.");}
   },[loaded,rows.length]);
-  async function persist(e: Entry, form = true) {
+  async function persist(e: Entry, form = true, links?:LinkSelection) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -295,7 +310,7 @@ export default function Home() {
       const res = await fetch("/api/gym", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, data: e }),
+        body: JSON.stringify({ version, data: e, links }),
       });
       const v = (await res.json()) as { version: number; error?: string };
       if (!res.ok) {
@@ -309,6 +324,10 @@ export default function Home() {
         ...prev.filter((r) => r.data.id !== e.id),
         { version: v.version, data: e },
       ]);
+      if(e.kind==="student"&&links){
+        setTeachers(prev=>prev.map(t=>({...t,studentIds:[...t.studentIds.filter(id=>id!==e.id),...(links.teacherIds.includes(t.id)?[e.id]:[])]})));
+        await reload();
+      }
       if (form) {
         setDlg(null);
         setNotice("Registro salvo.");
@@ -485,7 +504,7 @@ export default function Home() {
   };
   const subs: Record<Page, string> = {
     Painel: "Evolução física e rotina de treino em um só lugar.",
-    Alunos: isAdmin?"Cadastre alunos e abra a ficha de acompanhamento.":"Acompanhe os alunos vinculados a você.",
+    Alunos: "Acesse as fichas de todos os alunos e acompanhe os professores responsáveis.",
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
     Gestão: "Acompanhe vencimentos, recebimentos e a frequência dos alunos.",
@@ -562,6 +581,7 @@ export default function Home() {
             ) : null}
           </div>
           {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button></div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
+          {student&&!student.demo&&!qrPending&&!failure&&page==="Painel"&&<section className="card responsibility-summary"><span className="team-symbol"><GraduationCap size={21}/></span><div className="grow"><h2>Professores responsáveis</h2><ResponsibilityLabels teachers={teachers} student={student}/></div>{isAdmin&&<button className="btn outline compact" onClick={()=>setResponsibilityStudent(student)}><Link2 size={16}/> Alterar vínculos</button>}</section>}
           {student && !qrPending && !failure && page==="Painel" && <section className="card attendance-card"><div><h2>Presença de hoje</h2><p className="helper">{prettyDate(date,true)} · {checkins.filter(c=>c.date>=shift(date,-29)&&c.date<=date).length} dias de presença nos últimos 30 dias</p></div><button className={"btn "+(checkedIn?"outline":"lime")} disabled={busy||checkedIn} onClick={()=>void persist({kind:"checkin",id:"checkin:"+student.id+":"+date,studentId:student.id,date},false)}><Check size={17}/>{checkedIn?"Presença registrada":"Registrar check-in"}</button></section>}
           {student && !qrPending && !failure && page==="Painel" && student.goal && <section className="card goal-card"><div><small>Objetivo individual</small><h2>{student.goal}</h2><p className="helper">{student.goalDate?"Data-alvo: "+prettyDate(student.goalDate,true):"Sem data-alvo"} · {student.goalStatus??"Em andamento"}</p></div>{isAdmin&&<button className="btn outline compact" onClick={()=>open({kind:"student",value:student})}><Pencil size={14}/> Atualizar objetivo</button>}</section>}
           {failure ? (
@@ -578,73 +598,40 @@ export default function Home() {
           ) : !loaded ? (
             <div className="card empty">Carregando…</div>
           ) : page==="Equipe"&&isOwner&&profile ? (
-            <StaffTeam profile={profile}/>
+            <StaffTeam profile={profile} onChange={()=>void reload()}/>
           ) : page==="Perfil"&&profile ? (
             <StaffProfile profile={profile} onChange={setProfile}/>
           ) : page === "Financeiro"&&isAdmin ? (
             <Finance openPlans={()=>go("Gestão")}/>
           ) : page === "Alunos" ? (
-                <section className="card">
-                  <div className="cardhead">
-                    <h2>
-                      Alunos cadastrados{" "}
-                      <span className="num">{students.length}</span>
-                    </h2>
-                    <label className="search">
-                      <Search size={17} />
-                      <input
-                        aria-label="Buscar aluno"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Buscar por nome"
-                      />
-                    </label>
+            <div className="team-layout">
+              <div className="responsibility-tabs" role="group" aria-label="Modo de acompanhamento">
+                <button aria-pressed={studentView==="students"} className={studentView==="students"?"selected":""} onClick={()=>{setStudentView("students");setQuery("")}}><Users size={18}/> Alunos</button>
+                <button aria-pressed={studentView==="teachers"} className={studentView==="teachers"?"selected":""} onClick={()=>{setStudentView("teachers");setQuery("")}}><GraduationCap size={18}/> Professores</button>
+              </div>
+              {studentView==="teachers"?<TeacherDirectory teachers={teachers} students={students} admin={isAdmin} profileId={profile?.id||""} onSaved={reload} onViewStudents={id=>{setResponsibleFilter(id);setStudentView("students");setQuery("")}}/>:
+                <section className="card responsibility-list">
+                  <div className="responsibility-list-head">
+                    <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar aluno ou professor"/></label></div>
+                    <div className="responsibility-filters">
+                      <button type="button" className={"btn "+(responsibleFilter==="all"?"lime":"outline")} onClick={()=>setResponsibleFilter("all")}>Todos <span>{students.length}</span></button>
+                      {profile?.role==="teacher"&&<button type="button" className={"btn "+(responsibleFilter===profile.id?"lime":"outline")} onClick={()=>setResponsibleFilter(profile.id)}>Meus alunos <span>{myStudents.length}</span></button>}
+                      <label>Professor responsável<select value={responsibleFilter} onChange={e=>setResponsibleFilter(e.target.value)}><option value="all">Todos os professores</option><option value="unassigned">Sem responsável ativo</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}{!t.enabled?" (inativo)":""}</option>)}</select></label>
+                    </div>
                   </div>
-                  {students
-                    .filter((s) =>
-                      s.name
-                        .toLocaleLowerCase()
-                        .includes(query.toLocaleLowerCase()),
-                    )
-                    .map((s) => (
-                      <div className="personrow" key={s.id}>
-                        <span className="avatar">{initials(s.name)}</span>
-                        <div className="grow">
-                          <strong>
-                            {s.name}{" "}
-                            {s.demo && (
-                              <span className="pill neutral">Demonstração</span>
-                            )}
-                          </strong>
-                          <small>{s.goal || "Objetivo não informado"}{s.instructor?" · "+s.instructor:""}{s.unit?" · "+s.unit:""}</small>
-                        </div>
-                        <div className="student-row-actions"><button
-                          className="btn outline compact"
-                          onClick={() => {
-                            selectStudent(s.id);
-                            go("Painel");
-                          }}
-                        >
-                          Abrir ficha
-                        </button>
-                        {isAdmin&&<><button className="btn outline compact" aria-label={"Cartão QR de "+s.name} onClick={()=>setCardStudent(s)}><QrCode size={16}/> QR</button>
-                        <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a>
-                        <button
-                          className="iconbtn"
-                          aria-label={"Editar " + s.name}
-                          onClick={() => open({ kind: "student", value: s })}
-                        >
-                          <Pencil size={16} />
-                        </button></>}</div>
-                      </div>
-                    ))}
-                  {!students.some((s) =>
-                    s.name.toLowerCase().includes(query.toLowerCase()),
-                  ) && <div className="empty">Nenhum aluno encontrado.</div>}
-                </section>
+                  {filteredStudents.map(s=><div className="personrow" key={s.id}>
+                    <span className="avatar">{initials(s.name)}</span><div className="grow"><strong>{s.name} {s.demo&&<span className="pill neutral">Demonstração</span>}</strong>
+                    <small>{s.goal||"Objetivo não informado"}{s.unit?" · "+s.unit:""}</small><ResponsibilityLabels teachers={teachers} student={s}/></div>
+                    <div className="student-row-actions responsibility-row-actions"><button className="btn outline compact" onClick={()=>{selectStudent(s.id);go("Painel")}}>Abrir ficha</button>
+                    {isAdmin&&<>{!s.demo&&<button className="btn outline compact" aria-label={"Professores de "+s.name} onClick={()=>setResponsibilityStudent(s)}><GraduationCap size={16}/> Professores</button>}<button className="btn outline compact" aria-label={"Cartão QR de "+s.name} onClick={()=>setCardStudent(s)}><QrCode size={16}/> QR</button>
+                    <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a><button className="iconbtn" aria-label={"Editar "+s.name} onClick={()=>open({kind:"student",value:s})}><Pencil size={16}/></button></>}</div>
+                  </div>)}
+                  {!filteredStudents.length&&<div className="empty">Nenhum aluno encontrado para este filtro.</div>}
+                </section>}
+            </div>
           ) : !student ? (
             <div className="card empty" aria-live="polite">
-              {loaded?<><p>{isAdmin?"Nenhum aluno cadastrado.":"Nenhum aluno vinculado a você. Solicite à administração o vínculo das suas fichas."}</p>{isAdmin&&buttonAdd("Novo aluno","student")}</>:"Carregando fichas…"}
+              {loaded?<><p>{isAdmin?"Nenhum aluno cadastrado.":"Nenhum aluno real cadastrado na academia."}</p>{isAdmin&&buttonAdd("Novo aluno","student")}</>:"Carregando fichas…"}
             </div>
           ) : (
             <>
@@ -1003,7 +990,7 @@ export default function Home() {
                 </>
               )}
               {isAdmin&&page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
-              {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
+              {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students.map(s=>({...s,instructor:responsibleTeachers(teachers,s.id).map(t=>t.name+(!t.enabled?" (inativo)":!t.activated?" (pendente)":"")).join(", ")||(s.instructor?s.instructor+" (referência antiga)":"")}))} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
               {isAdmin&&page === "Aparelhos" && (
                 <Club initial="Ocupação" inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>
               )}
@@ -1016,9 +1003,10 @@ export default function Home() {
         </footer>
         <MobileNav items={mobileItems.filter(i=>allowed(i.key))} primary={["Painel","Alunos","Treinos","Avaliações"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",description:"Abrir ficha por câmera ou link",icon:ScanLine,onClick:()=>setScanner(true)}]}/>
       </div>
+      {isAdmin&&responsibilityStudent&&<ResponsibilityDialog student={responsibilityStudent} teachers={teachers} onClose={()=>setResponsibilityStudent(null)} onSaved={reload}/>}
       {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
       {cardStudent&&<Modal key={"card-"+cardStudent.id} title="Cartão digital do aluno" onClose={()=>setCardStudent(null)}><StudentCard key={cardStudent.id} studentId={cardStudent.id} name={cardStudent.name} admin/></Modal>}
-      {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} save={persist} busy={busy}/></Modal>}
+      {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy}/></Modal>}
       {dlg && student && (
         <Modal
           key={dlg.kind + "-" + (dlg.value?.id || "new")}
@@ -1058,7 +1046,7 @@ export default function Home() {
             </p>
           )}
           {dlg.kind === "student" ? (
-            <StudentForm value={dlg.value} save={persist} busy={busy} />
+            <StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy} />
           ) : dlg.kind === "report" ? (
             <>
               <AssessmentReport

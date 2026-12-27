@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {QrCode,ScanLine,ChevronRight,Activity,Crown,Radio,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw} from "lucide-react";
+import {QrCode,ScanLine,ChevronRight,Activity,Crown,Radio,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -20,7 +20,7 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
  {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
-type Portal={admin:boolean;student:Student;rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
+type Portal={admin:boolean;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 export default function StudentPortal(){
  const [info,setInfo]=useState<Portal|null>(null),[sid,setSid]=useState(""),[machine,setMachine]=useState(""),[tag,setTag]=useState(""),[tab,setTab]=useState<PortalTab>("Treino"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[clock,setClock]=useState(Date.now()),[loaded,setLoaded]=useState(false);
  const actionLock=useRef(false);
@@ -51,6 +51,7 @@ export default function StudentPortal(){
  <nav className="club-tabs portal-tabs desktop-portal-nav" aria-label="Menu do aluno">{portalNav.map(t=><button key={t.key} className={tab===t.key?"selected":""} aria-current={tab===t.key?"page":undefined} onClick={()=>navigateTab(t.key)}><t.icon size={17}/>{t.label}</button>)}</nav>
  {error&&<p className="formerror" role="alert">{error}</p>}{message&&<p className="club-success" role="status"><Check size={16}/>{message}</p>}
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Finalizar <ChevronRight size={18}/></button>}
+ {tab==="Treino"&&<section className="card portal-responsibilities"><span className="team-symbol"><GraduationCap size={21}/></span><div><h2>{info.teachers?.length===1?"Meu professor":"Professores responsáveis"}</h2><p>{info.teachers?.length?info.teachers.join(" · "):"Você pode contar com a equipe de professores da academia."}</p></div></section>}
  {tab==="Treino"&&<StudentWorkout date={today()} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
  checkIn={()=>void act({action:"presence"},"Presença confirmada.")}

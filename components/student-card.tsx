@@ -49,7 +49,7 @@ export function StudentCard({studentId,name,admin=false}:{studentId:string;name:
    <div className="digital-card-person"><span className="digital-avatar">{initials}</span><div><small>Aluno</small><h3>{name}</h3></div></div>
    <div className="digital-qr-box">{qr?<img src={qr} width={276} height={276} alt={"QR Code para abrir a ficha de "+name}/>:<div className="digital-qr-placeholder"><QrCode size={68}/><small>{busy?"Preparando QR…":"QR indisponível"}</small></div>}</div>
    <p className="digital-card-caption"><ScanLine size={18}/> Aponte a câmera para o código</p>
-   <div className="digital-card-security"><ShieldCheck size={16}/> Somente administradores e professores vinculados podem abrir a ficha.</div>
+   <div className="digital-card-security"><ShieldCheck size={16}/> Somente administradores e professores autorizados da academia podem abrir a ficha.</div>
   </section>
   {error&&<p className="formerror" role="alert">{error}</p>}{notice&&<p className="club-success" role="status"><Check size={16}/>{notice}</p>}
   {url&&<div className="digital-card-actions"><button className="btn lime" disabled={busy||sharing} onClick={()=>void share()}><Share2 size={19}/>{sharing?"Compartilhando…":"Compartilhar cartão"}</button><button className="btn outline" disabled={busy} onClick={()=>void copy()}><Copy size={17}/> Copiar link</button>{qr&&<a href={qr} download="Tribo-Cartao-Aluno.png" className="btn outline"><Download size={17}/> Baixar QR</a>}{admin&&<a className="btn outline" href={url}><ExternalLink size={17}/> Abrir ficha</a>}</div>}

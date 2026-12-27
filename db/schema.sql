@@ -71,3 +71,6 @@ CREATE TABLE IF NOT EXISTS staff_invites (
  user_id text NOT NULL REFERENCES staff_accounts(user_id) ON DELETE CASCADE,
  expires_at timestamptz NOT NULL, used_at timestamptz
 );
+
+-- Vínculos pedagógicos: consulta inversa aluno -> professores, sem alterar os vínculos existentes.
+CREATE INDEX IF NOT EXISTS staff_student_access_student ON staff_student_access(owner,student_id,teacher_id);
