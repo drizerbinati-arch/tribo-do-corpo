@@ -38,6 +38,10 @@ import {
   Crown,
   Wallet,
   Radio,
+  QrCode,
+  ScanLine,
+  X,
+  Shield,
 } from "lucide-react";
 import {
   type Entry,
@@ -74,7 +78,11 @@ import { AssessmentPhotos, PhotoComparison } from "@/components/assessment-photo
 import { Logout } from "@/components/logout";
 import { Brand } from "@/components/brand";
 import { Club } from "@/components/club";
+import {MobileNav} from "@/components/mobile-nav";
+import {StudentCard,CardScanner} from "@/components/student-card";
 import { Comparison, PhysicalChart } from "@/components/gym-chart";
+import {StaffTeam,StaffProfile} from "@/components/staff-team";
+import type {User} from "@/lib/portable-auth";
 const nav = [
   ["Painel", LayoutDashboard],
   ["Alunos", Users],
@@ -84,8 +92,13 @@ const nav = [
   ["Gestão", CalendarDays],
   ["Financeiro", Wallet],
   ["Clube VIP", Crown],
+  ["Equipe", Shield],
+  ["Perfil", UserRound],
 ] as const;
 type Page = (typeof nav)[number][0];
+const mobileDescriptions:Partial<Record<Page,string>>={Aparelhos:"Ocupação, QR e manutenção",Gestão:"Mensalidades, presença e reavaliações",Financeiro:"Recebimentos, despesas e fornecedores","Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas, permissões e vínculos",Perfil:"Minha conta e senha"};
+const mobileItems=nav.map(([key,icon])=>({key,label:key,icon,description:mobileDescriptions[key]}));
+
 type Dialog =
   | { kind: "student"; value?: Student }
   | { kind: "assessment"; value?: Assessment }
@@ -116,6 +129,13 @@ export default function Home() {
     [historyId, setHistoryId] = useState(""),
     [date, setDate] = useState(today),
     [printPlan, setPrintPlan] = useState<Plan | null>(null);
+  const [cardStudent,setCardStudent]=useState<Student|null>(null),[scanner,setScanner]=useState(false);
+  const [qrNote,setQrNote]=useState(""),[qrError,setQrError]=useState(false),[qrPending,setQrPending]=useState(false);
+  const [loaded,setLoaded]=useState(false);
+  const [profile,setProfile]=useState<User|null>(null);
+  const isAdmin=profile?.role==="admin",isOwner=!!profile?.isOwner;
+  const allowed=(p:Page)=>p==="Equipe"?isOwner:["Painel","Alunos","Avaliações","Treinos","Perfil"].includes(p)||isAdmin;
+  const visibleNav=nav.filter(([p])=>allowed(p));
   const qrOpened = useRef(false);
   const lock = useRef(false),
     baseVersion = useRef(0);
@@ -128,8 +148,10 @@ export default function Home() {
         throw Error(
           "Não foi possível carregar as fichas. Confira sua conexão e sessão.",
         );
-      const v = (await res.json()) as { rows: Row[] };
+      const v = (await res.json()) as { rows: Row[]; profile:User };
+      setProfile(v.profile);
       setRows(v.rows);
+      setLoaded(true);
       setFailure("");
       return true;
     } catch (e) {
@@ -139,15 +161,18 @@ export default function Home() {
   }
   useEffect(() => {
     try {
-      setSid(localStorage.getItem("pulso-aluno") || "");
+      const params=new URL(window.location.href).searchParams;
+      if(params.has("qr")){setQrPending(true);setSid(params.get("student")||"");}
+      else setSid(localStorage.getItem("pulso-aluno") || "");
     } catch {}
     void reload();
     const check = () => setDate(today());
-    window.addEventListener("focus", check);
+    const onFocus=()=>{check();void reload()};
+    window.addEventListener("focus", onFocus);
     const t = setInterval(check, 60000);
     return () => {
       clearInterval(t);
-      window.removeEventListener("focus", check);
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
   useEffect(() => {
@@ -210,12 +235,15 @@ export default function Home() {
         s.date <= date,
     ).length;
   function go(p: Page) {
+    if(!allowed(p))return;
     setPage(p);
+    setQrNote("");
     setQuery("");
     setHistoryId("");
     window.scrollTo({ top: 0, behavior: "instant" });
   }
   function selectStudent(id: string) {
+    setQrNote("");
     try {
       localStorage.setItem("pulso-aluno", id);
     } catch {}
@@ -225,23 +253,36 @@ export default function Home() {
     setQuery("");
   }
   function open(d: Dialog) {
+    if(!isAdmin&&(d.kind==="student"||d.kind==="machine"))return;
     baseVersion.current =
       rows.find((r) => r.data.id === d.value?.id)?.version || 0;
     setModalErr("");
     setDlg(d);
   }
   useEffect(()=>{
-    if(qrOpened.current || !rows.length)return;
+    if(qrOpened.current || !loaded)return;
     qrOpened.current=true;
     const url=new URL(window.location.href);
+    const qr=url.searchParams.get("qr");
+    if(qr){
+      const chosen=qr==="student"?students.find(s=>s.id===url.searchParams.get("student")):undefined;
+      url.searchParams.delete("qr");url.searchParams.delete("student");
+      window.history.replaceState(null,"",url.pathname+url.search+url.hash);
+      if(chosen){
+        selectStudent(chosen.id);go("Painel");setQrError(false);setQrNote("Ficha de "+chosen.name+" aberta pelo QR Code.");
+      }else{
+        go("Alunos");setQrError(true);setQrNote(qr==="error"?"Não foi possível abrir a ficha. Tente ler o QR novamente.":"QR inválido, substituído ou sem permissão para esta ficha. Confira o vínculo com o aluno.");
+      }
+      setQrPending(false);return;
+    }
     const id=url.searchParams.get("machine");
-    if(!id)return;
+    if(!id||!isAdmin)return;
     url.searchParams.delete("machine");
     window.history.replaceState(null,"",url.pathname+url.search+url.hash);
     const item=machines.find(m=>m.id===id);
     if(item){go("Aparelhos");open({kind:"machine",value:item});}
     else {go("Aparelhos");setNotice("Este equipamento não foi encontrado na sua academia.");}
-  },[rows.length]);
+  },[loaded,rows.length]);
   async function persist(e: Entry, form = true) {
     if (lock.current) return false;
     lock.current = true;
@@ -439,15 +480,19 @@ export default function Home() {
     Gestão: "Gestão da academia",
     Financeiro: "Financeiro",
     "Clube VIP": "Clube VIP",
+    Equipe:"Equipe da academia",
+    Perfil:"Meu perfil",
   };
   const subs: Record<Page, string> = {
     Painel: "Evolução física e rotina de treino em um só lugar.",
-    Alunos: "Cadastre alunos e abra a ficha de acompanhamento.",
+    Alunos: isAdmin?"Cadastre alunos e abra a ficha de acompanhamento.":"Acompanhe os alunos vinculados a você.",
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
     Gestão: "Acompanhe vencimentos, recebimentos e a frequência dos alunos.",
     Financeiro: "Controle contas, fornecedores, recebimentos e despesas.",
     "Clube VIP": "Planos, ranking, premiações, equipamentos conectados e acesso dos alunos.",
+    Equipe:"Gerencie contas, permissões e vínculos com os alunos.",
+    Perfil:"Gerencie sua conta e senha pessoal.",
     Aparelhos:
       "Consulte as condições e registre a verificação dos equipamentos.",
   };
@@ -463,8 +508,8 @@ export default function Home() {
             >
               <Brand />
             </button>
-            <nav aria-label="Navegação principal">
-              {nav.map(([n, I]) => (
+            <nav className="desktop-main-nav" aria-label="Navegação principal">
+              {visibleNav.filter(([n])=>n!=="Perfil").map(([n, I]) => (
                 <button
                   key={n}
                   className={n === page ? "current" : ""}
@@ -480,7 +525,7 @@ export default function Home() {
               <span className="coachicon">
                 <UserRound size={17} />
               </span>
-              <span>Área administrativa</span><Logout/>
+              <button className="coach-profile" onClick={()=>go("Perfil")} title="Meu perfil" aria-label="Meu perfil"><UserRound size={19}/><span>{profile?.name||"Minha conta"}</span><small>{profile?(isAdmin?"Administrador":"Professor"):""}</small></button><button className="mobile-header-scan iconbtn" aria-label="Ler QR de aluno" onClick={()=>setScanner(true)}><ScanLine size={20}/></button><Logout/>
             </div>
           </div>
         </header>
@@ -490,8 +535,8 @@ export default function Home() {
               <h1>{titles[page]}</h1>
               <p>{subs[page]}</p>
             </div>
-            {student && ["Painel", "Treinos", "Avaliações"].includes(page) ? (
-              <div className="studentpicker">
+            {student && !qrPending && ["Painel", "Treinos", "Avaliações"].includes(page) ? (
+              <div className="student-page-actions"><div className="studentpicker">
                 <span className="avatar">{initials(student.name)}</span>
                 <div>
                   <small>Aluno selecionado</small>
@@ -509,15 +554,16 @@ export default function Home() {
                     </option>
                   ))}
                 </select>
-              </div>
+              </div>{isAdmin&&<button onClick={()=>setCardStudent(student)} className="btn outline student-card-shortcut" aria-label={"Cartão QR de "+student.name}><QrCode size={18}/> Cartão QR</button>}</div>
             ) : page === "Alunos" ? (
-              buttonAdd("Novo aluno", "student")
+              <div className="student-page-actions"><button className="btn outline" onClick={()=>setScanner(true)}><ScanLine size={18}/> Ler QR</button>{isAdmin&&buttonAdd("Novo aluno", "student")}</div>
             ) : page === "Aparelhos" ? (
               buttonAdd("Novo aparelho", "machine")
             ) : null}
           </div>
-          {student && !failure && page==="Painel" && <section className="card attendance-card"><div><h2>Presença de hoje</h2><p className="helper">{prettyDate(date,true)} · {checkins.filter(c=>c.date>=shift(date,-29)&&c.date<=date).length} dias de presença nos últimos 30 dias</p></div><button className={"btn "+(checkedIn?"outline":"lime")} disabled={busy||checkedIn} onClick={()=>void persist({kind:"checkin",id:"checkin:"+student.id+":"+date,studentId:student.id,date},false)}><Check size={17}/>{checkedIn?"Presença registrada":"Registrar check-in"}</button></section>}
-          {student && !failure && page==="Painel" && student.goal && <section className="card goal-card"><div><small>Objetivo individual</small><h2>{student.goal}</h2><p className="helper">{student.goalDate?"Data-alvo: "+prettyDate(student.goalDate,true):"Sem data-alvo"} · {student.goalStatus??"Em andamento"}</p></div><button className="btn outline compact" onClick={()=>open({kind:"student",value:student})}><Pencil size={14}/> Atualizar objetivo</button></section>}
+          {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button></div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
+          {student && !qrPending && !failure && page==="Painel" && <section className="card attendance-card"><div><h2>Presença de hoje</h2><p className="helper">{prettyDate(date,true)} · {checkins.filter(c=>c.date>=shift(date,-29)&&c.date<=date).length} dias de presença nos últimos 30 dias</p></div><button className={"btn "+(checkedIn?"outline":"lime")} disabled={busy||checkedIn} onClick={()=>void persist({kind:"checkin",id:"checkin:"+student.id+":"+date,studentId:student.id,date},false)}><Check size={17}/>{checkedIn?"Presença registrada":"Registrar check-in"}</button></section>}
+          {student && !qrPending && !failure && page==="Painel" && student.goal && <section className="card goal-card"><div><small>Objetivo individual</small><h2>{student.goal}</h2><p className="helper">{student.goalDate?"Data-alvo: "+prettyDate(student.goalDate,true):"Sem data-alvo"} · {student.goalStatus??"Em andamento"}</p></div>{isAdmin&&<button className="btn outline compact" onClick={()=>open({kind:"student",value:student})}><Pencil size={14}/> Atualizar objetivo</button>}</section>}
           {failure ? (
             <div className="card empty" role="alert">
               <TriangleAlert />
@@ -527,11 +573,78 @@ export default function Home() {
                 Tentar novamente
               </button>
             </div>
-          ) : page === "Financeiro" ? (
+          ) : qrPending ? (
+            <div className="card empty" aria-live="polite"><ScanLine/> Localizando ficha do aluno…</div>
+          ) : !loaded ? (
+            <div className="card empty">Carregando…</div>
+          ) : page==="Equipe"&&isOwner&&profile ? (
+            <StaffTeam profile={profile}/>
+          ) : page==="Perfil"&&profile ? (
+            <StaffProfile profile={profile} onChange={setProfile}/>
+          ) : page === "Financeiro"&&isAdmin ? (
             <Finance openPlans={()=>go("Gestão")}/>
+          ) : page === "Alunos" ? (
+                <section className="card">
+                  <div className="cardhead">
+                    <h2>
+                      Alunos cadastrados{" "}
+                      <span className="num">{students.length}</span>
+                    </h2>
+                    <label className="search">
+                      <Search size={17} />
+                      <input
+                        aria-label="Buscar aluno"
+                        value={query}
+                        onChange={(e) => setQuery(e.target.value)}
+                        placeholder="Buscar por nome"
+                      />
+                    </label>
+                  </div>
+                  {students
+                    .filter((s) =>
+                      s.name
+                        .toLocaleLowerCase()
+                        .includes(query.toLocaleLowerCase()),
+                    )
+                    .map((s) => (
+                      <div className="personrow" key={s.id}>
+                        <span className="avatar">{initials(s.name)}</span>
+                        <div className="grow">
+                          <strong>
+                            {s.name}{" "}
+                            {s.demo && (
+                              <span className="pill neutral">Demonstração</span>
+                            )}
+                          </strong>
+                          <small>{s.goal || "Objetivo não informado"}{s.instructor?" · "+s.instructor:""}{s.unit?" · "+s.unit:""}</small>
+                        </div>
+                        <div className="student-row-actions"><button
+                          className="btn outline compact"
+                          onClick={() => {
+                            selectStudent(s.id);
+                            go("Painel");
+                          }}
+                        >
+                          Abrir ficha
+                        </button>
+                        {isAdmin&&<><button className="btn outline compact" aria-label={"Cartão QR de "+s.name} onClick={()=>setCardStudent(s)}><QrCode size={16}/> QR</button>
+                        <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a>
+                        <button
+                          className="iconbtn"
+                          aria-label={"Editar " + s.name}
+                          onClick={() => open({ kind: "student", value: s })}
+                        >
+                          <Pencil size={16} />
+                        </button></>}</div>
+                      </div>
+                    ))}
+                  {!students.some((s) =>
+                    s.name.toLowerCase().includes(query.toLowerCase()),
+                  ) && <div className="empty">Nenhum aluno encontrado.</div>}
+                </section>
           ) : !student ? (
             <div className="card empty" aria-live="polite">
-              Carregando fichas…
+              {loaded?<><p>{isAdmin?"Nenhum aluno cadastrado.":"Nenhum aluno vinculado a você. Solicite à administração o vínculo das suas fichas."}</p>{isAdmin&&buttonAdd("Novo aluno","student")}</>:"Carregando fichas…"}
             </div>
           ) : (
             <>
@@ -710,65 +823,6 @@ export default function Home() {
                   </div>
                 </>
               )}
-              {page === "Alunos" && (
-                <section className="card">
-                  <div className="cardhead">
-                    <h2>
-                      Alunos cadastrados{" "}
-                      <span className="num">{students.length}</span>
-                    </h2>
-                    <label className="search">
-                      <Search size={17} />
-                      <input
-                        aria-label="Buscar aluno"
-                        value={query}
-                        onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Buscar por nome"
-                      />
-                    </label>
-                  </div>
-                  {students
-                    .filter((s) =>
-                      s.name
-                        .toLocaleLowerCase()
-                        .includes(query.toLocaleLowerCase()),
-                    )
-                    .map((s) => (
-                      <div className="personrow" key={s.id}>
-                        <span className="avatar">{initials(s.name)}</span>
-                        <div className="grow">
-                          <strong>
-                            {s.name}{" "}
-                            {s.demo && (
-                              <span className="pill neutral">Demonstração</span>
-                            )}
-                          </strong>
-                          <small>{s.goal || "Objetivo não informado"}{s.instructor?" · "+s.instructor:""}{s.unit?" · "+s.unit:""}</small>
-                        </div>
-                        <button
-                          className="btn outline compact"
-                          onClick={() => {
-                            selectStudent(s.id);
-                            go("Painel");
-                          }}
-                        >
-                          Abrir ficha
-                        </button>
-                        <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a>
-                        <button
-                          className="iconbtn"
-                          aria-label={"Editar " + s.name}
-                          onClick={() => open({ kind: "student", value: s })}
-                        >
-                          <Pencil size={16} />
-                        </button>
-                      </div>
-                    ))}
-                  {!students.some((s) =>
-                    s.name.toLowerCase().includes(query.toLowerCase()),
-                  ) && <div className="empty">Nenhum aluno encontrado.</div>}
-                </section>
-              )}
               {page === "Avaliações" && (
                 <>
                   <div className="sectionheading firstsection">
@@ -807,7 +861,7 @@ export default function Home() {
                   <div className="dashgrid">
                     <div className="stack">
                       <PhysicalChart list={assess} />
-                      <PhotoComparison key={student.id+"-photos-"+assess.length} list={assess}/>
+                      {isAdmin&&<PhotoComparison key={student.id+"-photos-"+assess.length} list={assess}/>}
                       <Comparison
                         key={student.id + "-" + assess.length}
                         list={assess}
@@ -921,7 +975,7 @@ export default function Home() {
       <div><strong>{e.name}</strong><small>{m?.name||"Peso livre"}</small>
       <div className="fit-meta"><span>{e.sets} × {e.reps}</span><span>{fmt(item?.kg??e.kg,1)} kg</span><span>{e.rest}s pausa</span></div>
       {e.guide&&<p className="helper">{e.guide}</p>}</div>
-      {m&&<button className="iconbtn" title="Ver aparelho" aria-label={"Ver "+m.name} onClick={()=>open({kind:"machine",value:m})}><Dumbbell size={18}/></button>}
+      {m&&isAdmin&&<button className="iconbtn" title="Ver aparelho" aria-label={"Ver "+m.name} onClick={()=>open({kind:"machine",value:m})}><Dumbbell size={18}/></button>}
     </article>
   })}
 </div>
@@ -948,9 +1002,9 @@ export default function Home() {
                   </div>
                 </>
               )}
-              {page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
-              {page === "Gestão" && <Management reload={reload} data={data} students={students} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
-              {page === "Aparelhos" && (
+              {isAdmin&&page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
+              {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
+              {isAdmin&&page === "Aparelhos" && (
                 <Club initial="Ocupação" inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>
               )}
             </>
@@ -960,7 +1014,11 @@ export default function Home() {
           <Brand />
           <span>Gestão de treino e desempenho</span>
         </footer>
+        <MobileNav items={mobileItems.filter(i=>allowed(i.key))} primary={["Painel","Alunos","Treinos","Avaliações"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",description:"Abrir ficha por câmera ou link",icon:ScanLine,onClick:()=>setScanner(true)}]}/>
       </div>
+      {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
+      {cardStudent&&<Modal key={"card-"+cardStudent.id} title="Cartão digital do aluno" onClose={()=>setCardStudent(null)}><StudentCard key={cardStudent.id} studentId={cardStudent.id} name={cardStudent.name} admin/></Modal>}
+      {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} save={persist} busy={busy}/></Modal>}
       {dlg && student && (
         <Modal
           key={dlg.kind + "-" + (dlg.value?.id || "new")}
@@ -1013,7 +1071,7 @@ export default function Home() {
                   dlg.value.id,
                 )}
               />
-              <AssessmentPhotos assessment={dlg.value}/>
+              {isAdmin&&<AssessmentPhotos assessment={dlg.value}/>}
               <footer className="formfoot report-actions">
                 <button className="btn outline" onClick={() => window.print()}>
                   <Printer size={16} />

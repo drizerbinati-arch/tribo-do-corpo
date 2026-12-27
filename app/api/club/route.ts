@@ -21,7 +21,7 @@ const recordSchema=z.discriminatedUnion("kind",[
 async function entries(owner:string){return (await db().prepare("SELECT payload,version FROM gym_entries WHERE owner=?").bind(owner).all<{payload:string;version:number}>()).results.map(x=>({data:JSON.parse(x.payload) as Entry,version:x.version}));}
 async function records(owner:string){return (await db().prepare("SELECT payload FROM club_records WHERE owner=?").bind(owner).all<{payload:string}>()).results.map(x=>JSON.parse(x.payload, (key,value)=>key==="name"&&value==="Pulso Academia"?"Tribo do Corpo Academia":value) as ClubRecord);}
 async function uses(owner:string){return (await db().prepare("SELECT id,machine_id,student_id,started,ended,day,payload FROM equipment_use WHERE owner=? ORDER BY started DESC").bind(owner).all<any>()).results.map(x=>({id:x.id,machineId:x.machine_id,studentId:x.student_id,started:x.started,ended:x.ended,day:x.day,...JSON.parse(x.payload)}) as Usage);}
-async function scope(req:Request,student?:string){const u=await currentUser(req);if(!u)return null;if(u.role==="admin")return {owner:u.id,studentId:student||"",admin:true,email:u.email};const m=await db().prepare("SELECT owner,student_id,enabled FROM club_members WHERE email=?").bind(u.email).first<{owner:string;student_id:string;enabled:number}>();return m?.enabled?{owner:m.owner,studentId:m.student_id,admin:false,email:u.email}:null;}
+async function scope(req:Request,student?:string){const u=await currentUser(req);if(!u)return null;if(u.role==="admin")return {owner:u.owner,studentId:student||"",admin:true,email:u.email};if(u.role!=="student")return null;const m=await db().prepare("SELECT owner,student_id,enabled FROM club_members WHERE email=?").bind(u.email).first<{owner:string;student_id:string;enabled:number}>();return m?.enabled?{owner:m.owner,studentId:m.student_id,admin:false,email:u.email}:null;}
 async function save(owner:string,r:ClubRecord){await db().prepare("INSERT INTO club_records(owner,id,payload) VALUES(?,?,?) ON CONFLICT(owner,id) DO UPDATE SET payload=excluded.payload WHERE json_extract(club_records.payload,'$.kind')=json_extract(excluded.payload,'$.kind')").bind(owner,r.id,JSON.stringify(r)).run();}
 export async function GET(req:Request){
  const url=new URL(req.url),s=await scope(req,url.searchParams.get("student")||undefined);if(!s)return respond({error:"Acesso não autorizado."},403);
@@ -159,6 +159,7 @@ export async function POST(req:Request){
  if(action==="member"){
    const p=z.object({email:z.string().email().max(254),studentId:id,enabled:z.boolean()}).safeParse(b);if(!p.success||!student(p.data.studentId)||p.data.email.toLowerCase()===s.email)return respond({error:"Informe outro e-mail válido e um aluno."},400);
    const e=p.data.email.trim().toLowerCase();
+   if(await db().prepare("SELECT id FROM auth_users WHERE email=? AND role IN ('admin','teacher')").bind(e).first())return respond({error:"Este e-mail pertence à equipe."},409);
    const result=await db().prepare("INSERT INTO club_members(email,owner,student_id,enabled) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET student_id=excluded.student_id,enabled=excluded.enabled WHERE club_members.owner=excluded.owner").bind(e,s.owner,p.data.studentId,p.data.enabled?1:0).run();
    return result.meta.changes?respond({ok:true}):respond({error:"E-mail já vinculado a outra academia."},409);
  }

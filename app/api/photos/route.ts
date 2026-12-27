@@ -5,7 +5,7 @@ const views = ["front","back","side"] as const;
 const respond = (v:unknown,status=200) => Response.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 async function scope(req:Request) {
   const identity = await currentUser(req);
-  const user = identity?.role==="admin"?identity.id:null;
+  const user = identity?.role==="admin"?identity.owner:null;
   if(!user) return {error:respond({error:"Sessão expirada."},401)} as const;
   const id = new URL(req.url).searchParams.get("assessment") ?? "";
   if(!id || id.length>160) return {error:respond({error:"Avaliação inválida."},400)} as const;

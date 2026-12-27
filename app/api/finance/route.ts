@@ -16,14 +16,14 @@ export async function GET(req:Request){
  try{
   const id=new URL(req.url).searchParams.get("history");
   if(id){
-   const rows=await database().query("SELECT action,created_at,snapshot FROM finance_events WHERE owner=$1 AND entry_id=$2 ORDER BY event_id DESC",[u.id,id]);
+   const rows=await database().query("SELECT action,created_at,snapshot FROM finance_events WHERE owner=$1 AND entry_id=$2 ORDER BY event_id DESC",[u.owner,id]);
    return respond({history:rows.rows});
   }
   const [entries,suppliers,receipts,members]=await Promise.all([
-   database().query("SELECT "+columns+" FROM finance_entries WHERE owner=$1 ORDER BY due,id",[u.id]),
-   database().query("SELECT id,name,contact,document,notes,version FROM finance_suppliers WHERE owner=$1 ORDER BY name,id",[u.id]),
-   database().query("SELECT payload FROM club_records WHERE owner=$1 AND payload::jsonb->>'kind'='payment'",[u.id]),
-   database().query("SELECT payload FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='student'",[u.id])
+   database().query("SELECT "+columns+" FROM finance_entries WHERE owner=$1 ORDER BY due,id",[u.owner]),
+   database().query("SELECT id,name,contact,document,notes,version FROM finance_suppliers WHERE owner=$1 ORDER BY name,id",[u.owner]),
+   database().query("SELECT payload FROM club_records WHERE owner=$1 AND payload::jsonb->>'kind'='payment'",[u.owner]),
+   database().query("SELECT payload FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='student'",[u.owner])
   ]);
   const students=members.rows.map(r=>JSON.parse(r.payload) as Student);
   const byStudent=new Map(students.map(s=>[s.id,s]));
@@ -36,7 +36,7 @@ export async function POST(req:Request){
  const u=await currentUser(req);if(u?.role!=="admin")return respond({error:"Acesso restrito à administração."},403);
  let raw:unknown;try{raw=await req.json()}catch{return respond({error:"Dados inválidos."},400)}
  const parsed=financeAction.safeParse(raw);if(!parsed.success)return respond({error:"Revise os campos, a categoria, a data e o valor."},400);
- const v=parsed.data,owner=u.id,c=await database().connect();
+ const v=parsed.data,owner=u.owner,c=await database().connect();
  try{
   await c.query("BEGIN");
   if(v.action==="supplierCreate"||v.action==="supplierEdit"){

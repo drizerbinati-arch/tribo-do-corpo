@@ -36,3 +36,38 @@ CREATE TABLE IF NOT EXISTS finance_events (
  snapshot jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(owner,event_id), FOREIGN KEY(owner,entry_id) REFERENCES finance_entries(owner,id)
 );
+
+-- Cartão do aluno: identificador opaco de navegação, não uma credencial de acesso.
+CREATE TABLE IF NOT EXISTS student_cards (
+ owner text NOT NULL, student_id text NOT NULL, code uuid NOT NULL UNIQUE,
+ created_at timestamptz NOT NULL DEFAULT now(), rotated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+
+-- Equipe: migração aditiva e compatível com contas e fichas já existentes.
+ALTER TABLE auth_users ADD COLUMN IF NOT EXISTS display_name text NOT NULL DEFAULT '';
+DO $$ BEGIN
+ IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='auth_users'::regclass AND conname='auth_users_role_check' AND pg_get_constraintdef(oid) NOT LIKE '%teacher%') THEN
+  ALTER TABLE auth_users DROP CONSTRAINT auth_users_role_check;
+  ALTER TABLE auth_users ADD CONSTRAINT auth_users_role_check CHECK(role IN('admin','student','teacher'));
+ END IF;
+END $$;
+CREATE TABLE IF NOT EXISTS staff_accounts (
+ user_id text PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+ owner text NOT NULL REFERENCES auth_users(id),
+ enabled boolean NOT NULL DEFAULT true,
+ activated_at timestamptz,
+ UNIQUE(owner,user_id), CHECK(owner<>user_id)
+);
+CREATE TABLE IF NOT EXISTS staff_student_access (
+ owner text NOT NULL, teacher_id text NOT NULL, student_id text NOT NULL,
+ PRIMARY KEY(owner,teacher_id,student_id),
+ FOREIGN KEY(owner,teacher_id) REFERENCES staff_accounts(owner,user_id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS staff_invites (
+ token_hash text PRIMARY KEY,
+ user_id text NOT NULL REFERENCES staff_accounts(user_id) ON DELETE CASCADE,
+ expires_at timestamptz NOT NULL, used_at timestamptz
+);
