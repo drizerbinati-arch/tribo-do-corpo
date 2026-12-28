@@ -5,7 +5,7 @@ import type {User} from "./portable-auth";
 export const areas=[
   ["Rotina",["Hoje","Monitor","Agenda","Frequência"]],
   ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos"]],
-  ["Academia",["Gestão","Financeiro","Relacionamento","Clube VIP","Equipe"]],
+  ["Academia",["Gestão","Financeiro","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
   ["Conta",["Perfil"]],
 ] as const;
 export type Page=(typeof areas)[number][1][number];

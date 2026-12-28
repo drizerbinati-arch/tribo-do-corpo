@@ -233,3 +233,53 @@ CREATE TABLE IF NOT EXISTS evolution_events (
  FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS evolution_event_recent ON evolution_events(owner,student_id,day DESC);
+
+-- Tribo Rewards: carteira de pontos não monetários; razão imutável e resgates auditáveis.
+CREATE TABLE IF NOT EXISTS rewards_config (
+ owner text PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+ rules jsonb NOT NULL, active boolean NOT NULL DEFAULT false, start_day date,
+ version integer NOT NULL DEFAULT 0 CHECK(version>=0),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ CHECK(NOT active OR start_day IS NOT NULL)
+);
+CREATE TABLE IF NOT EXISTS rewards_catalog (
+ owner text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+ id uuid NOT NULL, title text NOT NULL, description text NOT NULL,
+ category text NOT NULL CHECK(category IN ('gift','service','experience','benefit')),
+ cost integer NOT NULL CHECK(cost BETWEEN 1 AND 1000000),
+ stock integer CHECK(stock>=0), active boolean NOT NULL,
+ version integer NOT NULL DEFAULT 1 CHECK(version>0),
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id)
+);
+CREATE TABLE IF NOT EXISTS rewards_redemptions (
+ owner text NOT NULL, id uuid NOT NULL, student_id text NOT NULL, reward_id uuid NOT NULL,
+ request_id uuid NOT NULL, title text NOT NULL, cost integer NOT NULL CHECK(cost>0),
+ reserved_stock boolean NOT NULL, status text NOT NULL CHECK(status IN ('requested','approved','delivered','cancelled')),
+ version integer NOT NULL DEFAULT 1 CHECK(version>0), requested_day date NOT NULL, updated_day date NOT NULL,
+ requested_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id), UNIQUE(owner,student_id,request_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,reward_id) REFERENCES rewards_catalog(owner,id)
+);
+CREATE INDEX IF NOT EXISTS rewards_redemptions_status ON rewards_redemptions(owner,status,requested_at DESC);
+CREATE INDEX IF NOT EXISTS rewards_redemptions_student ON rewards_redemptions(owner,student_id,requested_at DESC);
+CREATE TABLE IF NOT EXISTS rewards_ledger (
+ owner text NOT NULL, student_id text NOT NULL, source_key text NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('attendance','workout','achievement','promotion','challenge','redeem','refund','adjustment')),
+ amount integer NOT NULL CHECK(amount<>0),
+ label text NOT NULL, day date NOT NULL, actor_id text REFERENCES auth_users(id),
+ recorded_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,source_key),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ CHECK((kind='redeem' AND amount<0) OR kind='adjustment' OR (kind<>'redeem' AND amount>0))
+);
+CREATE INDEX IF NOT EXISTS rewards_ledger_recent ON rewards_ledger(owner,student_id,recorded_at DESC);
+CREATE TABLE IF NOT EXISTS rewards_redemption_events (
+ owner text NOT NULL, redemption_id uuid NOT NULL, version integer NOT NULL CHECK(version>0),
+ status text NOT NULL CHECK(status IN ('requested','approved','delivered','cancelled')),
+ actor_id text NOT NULL REFERENCES auth_users(id), actor_name text NOT NULL,
+ reason text NOT NULL DEFAULT '', day date NOT NULL, recorded_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,redemption_id,version),
+ FOREIGN KEY(owner,redemption_id) REFERENCES rewards_redemptions(owner,id) ON DELETE CASCADE
+);

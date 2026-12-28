@@ -6,6 +6,7 @@ import "./treino.css";
 import "./acesso.css";
 import "./portal-pwa.css";
 import "./evolution.css";
+import "./rewards.css";
 export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#211c1d"};
 export const metadata: Metadata = {
   title: "Tribo do Corpo Academia | Gestão e desempenho",

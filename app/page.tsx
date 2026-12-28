@@ -83,6 +83,7 @@ import {ResponsibilityDialog,ResponsibilityLabels,TeacherDirectory,responsibleTe
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 import type {User} from "@/lib/portable-auth";
 import { WorkspaceNav } from "@/components/workspace-nav";
+import {RewardsManager} from "@/components/rewards";
 import {EvolutionManager} from "@/components/evolution";
 import { DailyOverview } from "@/components/daily-overview";
 import { canOpen, matchesSearch, initials, selectedStudent, type Page } from "@/lib/workspace";
@@ -119,6 +120,7 @@ export default function Home() {
   const [loaded,setLoaded]=useState(false);
   const [profile,setProfile]=useState<User|null>(null);
   const [evolutionSeed,setEvolutionSeed]=useState<string|undefined>();
+  const [rewardsSeed,setRewardsSeed]=useState<string|undefined>();
   const [relationshipSeed,setRelationshipSeed]=useState<string|undefined>();
   const [attendanceSeed,setAttendanceSeed]=useState<string|undefined>();
   const [agendaSeed,setAgendaSeed]=useState<AgendaSeed|undefined>();
@@ -242,6 +244,7 @@ export default function Home() {
     ).length;
   function go(p: Page) {
     if(p!=="Tribo Evolution")setEvolutionSeed(undefined);
+    if(p!=="Tribo Rewards")setRewardsSeed(undefined);
     if(!allowed(p))return;
     setPage(p);
     setView("Histórico");
@@ -509,6 +512,7 @@ export default function Home() {
     Frequência:"Frequência",
     Treinos: "Fichas de treino",
     "Tribo Evolution":"Tribo Evolution",
+    "Tribo Rewards":"Tribo Rewards",
     Aparelhos: "Aparelhos",
     Gestão: "Gestão da academia",
     Relacionamento:"Relacionamento com alunos",
@@ -527,6 +531,7 @@ export default function Home() {
     Frequência:"Confirme entradas e acompanhe a regularidade dos alunos.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
     "Tribo Evolution":"Classifique alunos, valide promoções e acompanhe conquistas.",
+    "Tribo Rewards":"Gerencie pontos, recompensas e fidelidade dos alunos.",
     Gestão: "Acompanhe vencimentos, recebimentos e a frequência dos alunos.",
     Relacionamento:"Lembretes de aniversários, renovações e preferências de contato.",
     Financeiro: "Controle contas, fornecedores, recebimentos e despesas.",
@@ -579,6 +584,8 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : page==="Tribo Rewards"&&isAdmin ? (
+            <RewardsManager seed={rewardsSeed}/>
           ) : page==="Tribo Evolution"&&profile ? (
             <EvolutionManager seed={evolutionSeed} onOpenStudent={id=>openPage(id,"Painel")}/>
           ) : page==="Monitor" ? (
@@ -645,6 +652,7 @@ export default function Home() {
                         <div className="ws-summary-actions">
                           <button className={"btn compact "+(checkedIn?"outline":"lime")} disabled={busy} onClick={()=>{setAttendanceSeed(student.id);go("Frequência")}}><ClipboardCheck size={16}/>{checkedIn?"Conferir":"Presença"}</button>
                           <button className="btn outline compact" onClick={()=>{setEvolutionSeed(student.id);go("Tribo Evolution")}}><Award size={16}/>Nível do aluno</button>
+                          {isAdmin&&!student.demo&&<button className="btn outline compact" onClick={()=>{setRewardsSeed(student.id);go("Tribo Rewards")}}>Carteira Rewards</button>}
                           <button className="btn outline compact" onClick={()=>schedule({studentId:student.id,kind:"orientation",day:date})}><CalendarCheck size={16}/>Agendar</button>
                           {isAdmin&&<button className="btn outline compact" onClick={()=>{setRelationshipSeed(student.id);go("Relacionamento")}}><MessageCircle size={16}/>Contato</button>}
                         </div>

@@ -96,7 +96,7 @@ export function usePortalPwa(enabled:boolean,scope?:string){
  return {installed,online,installNow,installAvailable:available,ios,notices,unread:notices.filter(n=>!n.read).length,mark,refresh,loading,status,push,pushBusy:busy,pushSupported:pushSupported&&!!ready,permission,togglePush};
 }
 export type PwaState=ReturnType<typeof usePortalPwa>;
-const icons={training:Dumbbell,assessment:ClipboardCheck,renewal:Wallet,appointment:CalendarDays,feedback:MessageCircle,evolution:Award};
+const icons={training:Dumbbell,assessment:ClipboardCheck,renewal:Wallet,appointment:CalendarDays,feedback:MessageCircle,evolution:Award,rewards:Wallet};
 export function PortalHome({pwa,checks,day,openNotices,openAttendance}:{pwa:PwaState;checks:Checkin[];day:string;openNotices:()=>void;openAttendance:()=>void}){
  const monday=shift(day,-((weekdays(day)+6)%7)),days=Array.from({length:7},(_,i)=>shift(monday,i)),present=new Set(checks.map(c=>c.date)),count=days.filter(d=>d<=day&&present.has(d)).length;
  const next=pwa.notices.find(n=>!n.read&&n.type!=="training");
