@@ -1,0 +1,89 @@
+.ma-start,.ma-dialog{
+ --ma-ink:#172336;--ma-red:#bb2032;--ma-muted:#54657a;--ma-border:#dbe3ed;
+ font:400 15px/1.42 Inter,Arial,sans-serif;color:var(--ma-ink);text-align:left;overflow-wrap:anywhere;
+}
+.ma-start *,.ma-dialog *{min-width:0;box-sizing:border-box}
+.ma-start{border:1px solid var(--ma-border);border-radius:19px;background:#fff;padding:12px 18px 17px;display:grid;gap:9px}
+.ma-start .ma-top strong{font-size:16px;font-weight:750;letter-spacing:-.03em}
+.ma-top,.ma-choices,.ma-pair{display:flex;align-items:center;gap:10px}
+.ma-top{justify-content:space-between}
+:is(.ma-start,.ma-dialog) :is(button,a){
+ display:inline-flex;justify-content:center;align-items:center;gap:7px;cursor:pointer;
+ min-height:46px;border-radius:12px;color:var(--ma-ink);background:#fff;border:1px solid var(--ma-border);
+ font:700 14px/1.3 Inter,Arial,sans-serif;letter-spacing:-.015em;padding:10px 12px;
+ text-decoration:none;touch-action:manipulation
+}
+:is(.ma-start,.ma-dialog) :is(button,a):hover{filter:brightness(.96)}
+:is(.ma-start,.ma-dialog) button:disabled{opacity:.54;cursor:default}
+:is(.ma-start,.ma-dialog) svg{flex:none}
+:is(.ma-start,.ma-dialog) :focus-visible{outline:3px solid #006cb5;outline-offset:2px}
+.ma-start .ma-top button{min-height:36px;font-size:13px;gap:4px;color:var(--ma-red);border:none;padding:4px 0;flex:none}
+.ma-choices{display:grid;grid-template-columns:1.12fr 1fr 1fr}
+.ma-start .ma-choices button{font-size:15px;min-height:50px}
+.ma-start .ma-choices button:first-child,.ma-dialog .ma-body .ma-action{
+ background:var(--ma-red);color:white;border-color:var(--ma-red);font-weight:700;
+}
+.ma-start .ma-choices button:not(:first-child){background:#f4f7fb}
+.ma-start .ma-choices button:not(:first-child) svg{color:#4e6078}
+dialog.ma-dialog{position:fixed;inset:0;width:min(448px,calc(100vw - 20px));margin:auto;background:white;padding:0;
+ border:none;border-radius:22px;max-width:none;max-height:calc(100dvh - 24px);overscroll-behavior:contain;overflow:auto;
+ box-shadow:0 18px 80px #06122347}
+dialog.ma-dialog:not([open]){display:none}
+.ma-dialog::backdrop{background:#0b1527b5;backdrop-filter:blur(4px)}
+.ma-dialog .ma-body,.ma-dialog form,.ma-dialog label{display:grid;gap:14px;grid-template-columns:minmax(0,1fr)}
+.ma-dialog .ma-body{padding:20px}
+.ma-dialog .ma-top{background:transparent;padding:0;margin:0;border:0;position:static}
+.ma-dialog .ma-top h2{font:750 21px/1.18 Inter,Arial,sans-serif;margin:0;letter-spacing:-.04em;text-transform:none;color:var(--ma-ink)}
+.ma-dialog .ma-close{width:41px;min-height:41px;padding:0;flex:none}
+.ma-dialog .ma-choices{border-radius:15px;padding:4px;gap:4px;background:#edf1f6}
+.ma-dialog .ma-choices button{background:transparent;border:none;font-size:14px;padding:6px 4px;min-height:42px}
+.ma-dialog .ma-choices button[aria-pressed=true]{background:white;box-shadow:0 1px 4px #15274122;color:var(--ma-red)}
+.ma-dialog .ma-view,.ma-nfc{border-radius:16px;display:grid;place-items:center;background:#152337;position:relative;color:white;overflow:hidden;height:clamp(176px,35dvh,318px)}
+.ma-dialog video{display:block;width:100%;height:100%;object-fit:cover;position:absolute;inset:0;opacity:0}
+.ma-dialog .ma-live video{opacity:1}
+.ma-frame{position:absolute;border-radius:20px;aspect-ratio:1;height:76%;max-width:94%;display:grid;place-items:center;color:#d4ddeb;border:2px solid #f5f9ffbe;box-shadow:0 0 0 90vmax #05102066}
+.ma-frame:before{content:"";position:absolute;inset:-3px;border-radius:20px;border:5px solid white;clip-path:polygon(0 0,19% 0,19% 6%,81% 6%,81% 0,100% 0,100% 19%,94% 19%,94% 81%,100% 81%,100% 100%,81% 100%,81% 94%,19% 94%,19% 100%,0 100%,0 81%,6% 81%,6% 19%,0 19%)}
+.ma-nfc{height:162px;grid-template-columns:auto auto;gap:14px;place-content:center}
+.ma-nfc strong{grid-column:1/-1;font-size:17px}
+.ma-dialog .ma-body p,.ma-dialog .ma-body small{font:500 14px/1.45 Inter,Arial,sans-serif;margin:0;color:#3f5067;text-align:center}
+.ma-dialog .ma-body small{font-size:12px;color:var(--ma-muted)}
+.ma-dialog .ma-body .ma-error{padding:12px;border-radius:13px;background:#ffeff1;color:#92182b}
+.ma-dialog .ma-list{color:var(--ma-red);border:0;min-height:40px;padding:6px}
+.ma-dialog form label{font-size:14px;gap:9px;font-weight:700}
+.ma-dialog .ma-body input[hidden]{display:none}
+.ma-dialog .ma-body input:not([type=file]){height:46px;border:1px solid var(--ma-border);border-radius:12px;padding:10px 12px;font-size:16px;background:#f6f9fc;color:var(--ma-ink);width:100%}
+.ma-dialog form label input[inputmode=numeric]:not([type=file]){font:700 32px/1.1 Inter,Arial,sans-serif;letter-spacing:.16em;text-align:center;height:72px}
+.ma-dialog .ma-body .ma-action{font-size:15px;min-height:50px}
+.ma-dialog .ma-admin{gap:10px}
+.ma-dialog .ma-print{display:block;width:min(100%,244px,33vh);margin:auto;border-radius:9px;border:1px solid #e1e7ee}
+.ma-pair>button,.ma-pair>a{flex:1;white-space:normal;text-align:center}
+.ma-dialog .ma-admin .ma-pair input+button{flex:none}
+.ma-count{font-size:14px;color:#506173}
+.ma-current{scroll-margin-top:12px}
+.ma-selected .ma-station{display:flex;gap:12px;justify-content:center;align-items:center;color:#566579;font-size:13px;font-weight:650}
+.ma-selected .ma-busy{display:grid;gap:12px;justify-items:center}
+.portal .ma-selected>.btn{min-height:52px;font-size:16px}
+.portal .ma-selected>small{font-size:13px;color:#515f73}
+.portal .ma-selected>h2{font-size:clamp(21px,6vw,28px);letter-spacing:-.035em}
+@media(max-width:520px){
+ .ma-start{padding:9px 12px 13px;gap:7px;border-radius:16px}
+ .ma-start .ma-choices{gap:7px}
+ .ma-start .ma-choices button{font-size:14px;gap:5px;padding:8px 4px}
+ .ma-dialog .ma-body{padding:16px;gap:12px}
+ .ma-dialog .ma-choices button{font-size:13px;gap:5px}
+ .ma-pair{gap:7px}.ma-pair :is(a,button){padding:7px 6px;font-size:13px}
+}
+@media(max-width:365px){
+ .ma-start .ma-top strong{font-size:14px}
+ .ma-start .ma-top button svg:first-child{display:none}
+ .ma-start .ma-choices button,.ma-dialog .ma-choices button{font-size:12px;gap:4px}
+ .ma-start .ma-choices button svg{width:17px}
+ .ma-dialog .ma-body{padding:12px}
+ .ma-dialog .ma-top h2{font-size:19px}
+ .ma-dialog .ma-pair button{font-size:12px;padding:7px 4px}
+}
+
+.ma-current .td-entry>div{align-items:end}
+.ma-current .td-entry label{align-content:end}
+.ma-dialog .ma-body .ma-view:has(.ma-frame svg){height:148px}
+@media(max-height:580px){.ma-dialog .ma-body{gap:9px;padding:11px}.ma-dialog .ma-body .ma-view{height:35dvh}}

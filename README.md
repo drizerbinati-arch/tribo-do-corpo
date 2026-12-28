@@ -1,9 +1,34 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Início rápido com câmera, NFC e código
+
+Esta atualização cumulativa inclui o Treino Inteligente e as simulações. Siga **Instalação no projeto existente** abaixo. O leitor usa a nova dependência `jsqr` fixada na versão 1.4.0. Envie também `package.json` e `package-lock.json`. O Dockerfile da academia instala o leitor no build. Em relação à versão de Treino Inteligente, esta mudança preserva o esquema do banco e as variáveis do Coolify.
+
+### Preparar o aparelho na academia
+
+1. Confirme que `APP_URL` usa a origem pública HTTPS do portal e que o navegador não mostra avisos de certificado. Para a instalação da Tribo do Corpo, o endereço configurado é `https://tribodocorpo.tech`. Abra a conta de administrador e entre em **Aparelhos**. Em cada aparelho escolha **QR e NFC**.
+2. Clique em **Baixar etiqueta para imprimir**. Imprima a etiqueta sem recortar o espaço branco em torno do QR. Confira o nome do aparelho e os seis números. Para a aproximação funcionar, é preciso instalar uma etiqueta NFC física gravada. O papel sozinho permite usar o QR e o código.
+3. Com NFC ligado e um navegador compatível, toque em **Gravar NFC**, confirme a substituição e aproxime apenas a etiqueta deste aparelho. Afaste-a e toque em **Conferir NFC**. Se o navegador não oferecer gravação, use **Copiar** e grave o endereço como primeiro registro de URL NDEF em um gravador NFC. Confira no local de instalação. Para superfície metálica, use etiqueta compatível com metal ou escolha um local adequado.
+4. O formato do aluno continua sendo `/aluno?machine=ID` no domínio do portal. Etiquetas antigas com esse formato, o domínio correto e o aparelho ainda cadastrado continuam válidas. Para exibir o novo código numérico, reimprima. O QR de manutenção da equipe e o cartão de identificação do aluno têm outras finalidades.
+
+### Usar no celular
+
+- Em **Treino**, toque em **Ler QR** e autorize a câmera. Enquadre o código inteiro. Também é possível usar **Abrir foto do QR** com uma imagem JPEG, PNG ou WebP. A leitura ocorre no dispositivo. O leitor não solicita microfone e interrompe a câmera ao reconhecer o código, fechar o leitor, trocar de opção ou ocultar a página.
+- Em **NFC**, permita a leitura e aproxime o celular desbloqueado. Se o navegador não tiver suporte à leitura direta, use o aviso de link do sistema em um aparelho compatível ou use a câmera nativa para abrir o QR. Ao precisar entrar, use sua conta de aluno para voltar ao aparelho.
+- Em **Código**, digite os seis números impressos. **Ver lista** permite procurar pelo nome ou exercício. Um código ambíguo não seleciona um aparelho. Se precisar de um treino sem etiqueta, **Começar treino** leva ao próximo exercício disponível, inclusive quando é feito com peso livre.
+- Confira o nome e a disponibilidade. Se houver somente um exercício pendente na ficha do dia para esse aparelho, o portal já o seleciona. Se houver mais de um, escolha. **Iniciar treino** confirma uso e presença juntos. Ler a etiqueta sozinho não inicia o uso. **Iniciar uso sem ficha** mantém esse uso separado da ficha, inclusive após recarregar.
+- No final, toque em **Finalizar exercício e liberar aparelho**. A releitura da etiqueta abre o uso em andamento e permite conferir as séries. O aluno confirma a conclusão. Se outro aparelho estiver em uso, a troca fica bloqueada. A etiqueta identifica a estação e não comprova presença física.
+
+### Conferência antes de liberar
+
+Use uma conta de teste e um aparelho disponível. Teste no celular a permissão concedida e negada, o código e a lista, a abertura após o login e a leitura física no local. Confira uma única presença no dia, a retomada e a liberação do aparelho. Em caso de falha de rede, reabra o portal e confira o uso atual antes de repetir.
+
+Referências técnicas disponíveis na documentação de [Web NFC no Chrome](https://developer.chrome.com/docs/capabilities/nfc), [leitura de etiquetas no iPhone](https://developer.apple.com/documentation/corenfc/adding-support-for-background-tag-reading) e [jsQR](https://github.com/cozmo/jsQR).
+
 ## Treino por série, evolução e monitor da equipe
 
-Consulte **Instalação no projeto existente** abaixo para atualizar pelo PowerShell e pelo Coolify. Este é um pacote cumulativo. As novidades a seguir usam os registros JSON das sessões e os volumes existentes. Para quem já instalou a versão de simulações, não há alteração de esquema, dependência ou configuração do Coolify.
+Consulte **Instalação no projeto existente** abaixo para atualizar pelo PowerShell e pelo Coolify. Este é um pacote cumulativo. As novidades a seguir usam os registros JSON das sessões e os volumes existentes. O registro por série usa as tabelas atuais. A atualização de acesso inclui o leitor de QR indicado acima.
 
 ### Portal do aluno
 
@@ -50,7 +75,7 @@ Esta atualização se aplica ao projeto independente Tribo do Corpo Academia que
 
 ### Instalação no projeto existente
 
-1. Salve o arquivo Tribo_Treino_Inteligente.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
+1. Salve o arquivo Tribo_Inicio_Rapido_QR_NFC.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
 2. Guarde uma cópia do PostgreSQL e do volume de fotos da academia antes da publicação. Não apague os volumes nem substitua as variáveis do Coolify.
 
 ```powershell
@@ -60,7 +85,7 @@ git -C "C:\Projetos\tribo-do-corpo" status --short --branch
 3. Na pasta correta e com os arquivos salvos, extraia o pacote. O parâmetro -Force substitui arquivos de mesmo nome. O pacote não inclui dados de alunos, senhas, .env, Dockerfile ou compose.yaml.
 
 ```powershell
-Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Treino_Inteligente.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Inicio_Rapido_QR_NFC.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
 ```
 
 4. Entre na pasta do projeto. Confira os arquivos modificados e os novos. Conserve a estrutura de diretórios do ZIP.
@@ -79,6 +104,7 @@ git status --short
 npm.cmd ci
 node tests/revisao.mjs
 node tests/series.mjs
+node tests/acesso.mjs
 node tests/movimento.mjs
 npm.cmd run check
 npm.cmd run build
@@ -87,14 +113,14 @@ npm.cmd run build
 6. Após conferir o resultado e confirmar que está na branch main do projeto, prepare as mudanças. Verifique o conteúdo selecionado antes de criar o commit. Se houver arquivos inesperados ou dados privados, interrompa antes de enviar.
 
 ```powershell
-git add -- app components lib db tests/revisao.mjs tests/movimento.mjs tests/series.mjs package.json package-lock.json README.md
+git add -- app components lib db tests/revisao.mjs tests/movimento.mjs tests/series.mjs tests/acesso.mjs package.json package-lock.json README.md
 git diff --cached --stat
 ```
 
 7. Execute o commit. Se for bem-sucedido, publique a versão no seu repositório.
 
 ```powershell
-git commit -m "Adiciona registro por serie, evolucao de cargas e monitor da equipe"
+git commit -m "Simplifica o inicio do treino com camera, NFC e codigo do aparelho"
 ```
 
 ```powershell

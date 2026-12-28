@@ -11,7 +11,7 @@ type Exercise=Plan["exercises"][number];
 type Station=Pick<Machine,"id"|"name"|"area"|"status">;
 export type RestTimer={label:string;seconds:number;end:number};
 type Props={
- controls?:PanelControls;
+ allowEquipment?:boolean;controls?:PanelControls;
  studentProfile?:IllustrationProfile;onPrint?:()=>void;
  date:string;plans:Plan[];plan?:Plan;sessions:Session[];machines:Station[];
  occupied:string[];activeMachine?:string;busy:boolean;checked:boolean;clock:number;rest:RestTimer|null;
@@ -19,7 +19,7 @@ type Props={
  record:(planId:string,exerciseId:string,kg:number,sets:number,reps:string,done:boolean)=>Promise<boolean>;
  startRest:(label:string,seconds:number)=>void;stopRest:()=>void
 };
-export function StudentWorkout({controls,studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
+export function StudentWorkout({allowEquipment=true,controls,studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
  const [filter,setFilter]=useState<"all"|"pending"|"done">("all"),[editing,setEditing]=useState("");
  const [logging,log]=useState("");
  const [motion,setMotion]=useState<Exercise|null>(null);
@@ -40,7 +40,15 @@ export function StudentWorkout({controls,studentProfile,onPrint,date,plans,plan,
  const restText=Math.floor(timeLeft/60)+":"+String(timeLeft%60).padStart(2,"0");
  const selected=exercises.find(e=>e.id===logging);
  function selectPlan(id:string){log("");if(weekly.current)weekly.current.open=false;choose(id);window.scrollTo(0,0);setFilter("all");setEditing("");setFormError("")}
- function jumpNext(){if(!next)return;setFilter("all");requestAnimationFrame(()=>{const item=refs.current[next.id];item?.focus({preventScroll:true});item?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"center"})})}
+ function jumpNext(){
+  if(!next||!plan||busy)return;
+  setFilter("all");
+  if(activeMachine){openMachine(activeMachine,plan.id,next.id);return}
+  if(allowEquipment&&next.machineId&&!occupied.includes(next.machineId)&&machines.some(x=>x.id===next.machineId&&x.status==="Disponível")){
+    openMachine(next.machineId,plan.id,next.id);return;
+  }
+  if(controls&&(!next.machineId||!allowEquipment)){setEditing("");log(next.id);return}
+  requestAnimationFrame(()=>{const item=refs.current[next.id];item?.focus({preventScroll:true});item?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"center"})})}
  async function submit(ev:FormEvent<HTMLFormElement>,e:Exercise,complete:boolean){
   ev.preventDefault();if(!plan||busy)return;
   const f=new FormData(ev.currentTarget),kg=Number(f.get("kg")),sets=Number(f.get("sets")),reps=String(f.get("reps")||"").trim();
@@ -54,7 +62,7 @@ export function StudentWorkout({controls,studentProfile,onPrint,date,plans,plan,
   {plan?<>
    <section className="workout-dashboard"><div className="workout-hero-model" aria-hidden="true"><MotionDrawing motion={motionFor("Elevação lateral")!} profile={visualProfile} progress={.85} decorative/></div>
     <div className="workout-dashboard-main"><span className="workout-overline">{scheduled.includes(plan)?"Programado para hoje":"Ficha selecionada"}</span><h2>{plan.name}</h2><p>{plan.focus}</p><div className="workout-hero-stats"><span><Clock3 size={18}/><b>{plan.minutes}</b> min previstos</span><span><Dumbbell size={18}/><b>{total}</b> exercícios</span></div>
-     {next?<button className="workout-primary" onClick={jumpNext}><Play size={17} fill="currentColor"/> {finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
+     {next?<button className="workout-primary" disabled={busy} onClick={jumpNext}><Play size={17} fill="currentColor"/> {finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
     </div>
     <div className="workout-progress-block"><div className="workout-ring" style={{background:`conic-gradient(#e8555a ${progress}%, rgba(255,255,255,.18) 0)`}} role="img" aria-label={progress+" por cento concluído"}><div><strong>{progress}%</strong><small>concluído</small></div></div><b>{finished} de {total} feitos</b><small>{next?total-finished+" restantes":"Ficha completa"}</small></div>
    </section>
@@ -84,9 +92,9 @@ export function StudentWorkout({controls,studentProfile,onPrint,date,plans,plan,
      {previous?.item&&<p className="exercise-previous"><History size={14}/> Última sessão · {kgText(previous.item.kg)} · {prettyDate(previous.date)}</p>}
      {e.guide&&<details className="exercise-guide"><summary>Orientação do professor <ChevronDown size={16}/></summary><p>{e.guide}</p></details>}
      <div className="exercise-buttons">
-      {controls&&!using&&<button type="button" className={"btn compact "+(completed||m&&!x?.rounds?"outline":"lime")} disabled={busy} onClick={()=>{setEditing("");log(e.id)}}><Dumbbell size={16}/>{completed?"Resultado e feedback":x?.rounds?"Continuar séries":"Série por série"}</button>}
+      {controls&&!using&&<button type="button" className={"btn compact "+(completed||allowEquipment&&m&&!x?.rounds?"outline":"lime")} disabled={busy} onClick={()=>{setEditing("");log(e.id)}}><Dumbbell size={16}/>{completed?"Resultado e feedback":x?.rounds?"Continuar séries":"Série por série"}</button>}
       {animation&&<button type="button" className="btn outline compact" onClick={()=>setMotion(e)}><Play size={15}/> Movimento</button>}
-      {m&&!completed&&<button type="button" className="btn lime compact" disabled={busy||(!activeMachine&&(occupied.includes(m.id)||m.status!=="Disponível"))} onClick={()=>openMachine(m.id,plan.id,e.id)}><QrCode size={17}/>{using?"Continuar no aparelho":activeMachine?"Encerrar uso atual":machineStatus==="Disponível"?"Usar aparelho":machineStatus}</button>}
+      {m&&!completed&&(allowEquipment||using)&&<button type="button" className="btn lime compact" disabled={busy||(!activeMachine&&(occupied.includes(m.id)||m.status!=="Disponível"))} onClick={()=>openMachine(m.id,plan.id,e.id)}><QrCode size={17}/>{using?"Continuar no aparelho":activeMachine?"Encerrar uso atual":machineStatus==="Disponível"?"Usar aparelho":machineStatus}</button>}
       {!using&&!x?.rounds&&<button type="button" className="btn compact outline" disabled={busy} aria-expanded={editing===e.id} onClick={()=>{setEditing(editing===e.id?"":e.id);setFormError("")}}>{completed?"Editar registro":m?"Registro manual":"Registrar execução"} <ChevronRight size={15}/></button>}
       {!completed&&e.rest>0&&<button className="btn outline compact" type="button" onClick={()=>startRest(e.name,e.rest)} aria-label={"Cronometrar descanso de "+e.name}><Timer size={16}/> Descanso</button>}
      </div>

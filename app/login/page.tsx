@@ -63,6 +63,8 @@ export default function Login(){
     if(!r.ok)throw Error(d.error||"Não foi possível entrar.");
     let dest="";
     try{dest=sessionStorage.getItem("tribo-return")||"";sessionStorage.removeItem("tribo-return")}catch{}
+    const machine=new URL(location.href).searchParams.get("machine");
+    if(machine&&machine.length<=160)dest="/aluno?machine="+encodeURIComponent(machine);
     location.replace(d.role==="admin"||d.role==="teacher"?(card?cardPath(card):"/"):dest.startsWith("/aluno?")?dest:"/aluno");
   }catch(e){
     setError(e instanceof TypeError||e instanceof SyntaxError?"Não foi possível conectar. Verifique a internet e tente novamente.":(e as Error).message);
