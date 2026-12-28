@@ -18,6 +18,7 @@ import {
   type Session,
   type Entry,
 } from "@/lib/gym";
+import {movements} from "../lib/movement-catalog";
 import {MotionDrawing, motionFor, ExerciseThumbnail, MotionDialog} from "./workout-motion";
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 export type SaveEntry = (e: Entry) => Promise<boolean>;
@@ -253,20 +254,8 @@ export function MachineForm({
     </form>
   );
 }
-const exerciseLibrary = [
-  {name:"Supino reto",area:"Peitoral",guide:"Ajuste o banco e mantenha o movimento controlado. Siga a orientação do instrutor."},
-  {name:"Remada sentada",area:"Costas",guide:"Mantenha o tronco estável, puxe os cotovelos para trás e retorne de modo controlado."},
-  {name:"Puxada frontal",area:"Costas",guide:"Ajuste o apoio e conduza os cotovelos para baixo, mantendo o movimento controlado."},
-  {name:"Leg press",area:"Pernas",guide:"Ajuste o assento, apoie os pés de forma confortável e controle a volta."},
-  {name:"Cadeira extensora",area:"Quadríceps",guide:"Ajuste o aparelho com o instrutor e estenda os joelhos com controle."},
-  {name:"Mesa flexora",area:"Posteriores de coxa",guide:"Ajuste o apoio de pernas e flexione os joelhos sem impulso."},
-  {name:"Rosca direta",area:"Bíceps",guide:"Mantenha os cotovelos próximos ao tronco e controle as duas fases."},
-  {name:"Tríceps na polia",area:"Tríceps",guide:"Mantenha os cotovelos estáveis e controle a extensão."},
-  {name:"Elevação lateral",area:"Ombros",guide:"Use carga orientada pelo instrutor e eleve os braços de forma controlada."},
-  {name:"Panturrilha em pé",area:"Panturrilhas",guide:"Use apoio estável, suba e desça com controle."},
-  {name:"Agachamento",area:"Pernas",guide:"Realize a amplitude confortável orientada pelo profissional, mantendo controle do movimento."},
-  {name:"Abdominal no solo",area:"Abdômen",guide:"Execute o movimento com controle e sem puxar o pescoço."}
-];
+const exerciseLibrary = movements.map(m=>({id:m.id,name:m.label,area:m.area}))
+  .sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
 const newEx = () => ({
   id: crypto.randomUUID(),
   name: "",
@@ -370,10 +359,14 @@ export function PlanForm({
         <h3 className="wide sectionline">Exercícios</h3>
         <label className="wide">Biblioteca de exercícios<select aria-label="Adicionar exercício da biblioteca" value="" onChange={a=>{
           const item=exerciseLibrary.find(x=>x.name===a.target.value);if(!item||ex.length>=60)return;
-          const next={...newEx(),name:item.name,guide:item.guide};
+          const next={...newEx(),name:item.name};
           setEx(old=>old.length===1&&!old[0].name?[next]:[...old,next]);
         }}><option value="">Selecione um exercício para adicionar</option>{exerciseLibrary.map(e=><option key={e.name} value={e.name}>{e.name} · {e.area}</option>)}</select></label>
-        {ex.map((e, i) => (
+        {ex.map((e, i) => {
+          const station=machines.find(m=>m.id===e.machineId)?.name;
+          const automatic=motionFor(e.name,station);
+          const chosen=motionFor(e.name,station,e.movementId);
+          return (
           <div className="exedit wide" key={e.id}>
             <div className="row">
               <b>Exercício {i + 1}</b>
@@ -387,7 +380,6 @@ export function PlanForm({
                 <Trash2 size={16} />
               </button>
             </div>
-            {motionFor(e.name)&&<div className="plan-exercise-preview"><ExerciseThumbnail name={e.name} profile={visualProfile} onClick={()=>setAnimation(e)}/><div><strong>{motionFor(e.name)?.area}</strong><small>Modelo {illustrationLabels[visualProfile].toLowerCase()}</small><button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button></div></div>}
             <div className="formgrid">
               <label>
                 Exercício
@@ -413,6 +405,21 @@ export function PlanForm({
                   ))}
                 </select>
               </label>
+              <label className="wide">Demonstração do movimento
+                <select value={e.movementId??""} onChange={a=>update(i,{movementId:a.target.value||undefined})}>
+                  <option value="">Automática · {automatic?.label||"sem correspondência"}</option>
+                  <option value="off">Sem demonstração</option>
+                  {exerciseLibrary.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>
+              {!chosen&&e.movementId!=="off"&&(e.movementId||motionFor(e.name))&&
+                <p className="wide kin-advice" role="status">A demonstração ficará oculta. Confira se o nome do exercício, o aparelho e o movimento escolhido correspondem.</p>}
+              {chosen&&<div className="wide plan-exercise-preview">
+                <ExerciseThumbnail movementId={e.movementId} station={station} name={e.name} profile={visualProfile} onClick={()=>setAnimation(e)}/>
+                <div><strong>{chosen.label}</strong><small>{chosen.variant} · Modelo {illustrationLabels[visualProfile].toLowerCase()}</small>
+                  <button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button>
+                </div>
+              </div>}
               <label className="wide">Orientação de execução<textarea rows={2} maxLength={500} value={e.guide??""} onChange={a=>update(i,{guide:a.target.value})} placeholder="Instruções do profissional"/></label>
               <div className="fourfields wide">
                 {(
@@ -449,7 +456,7 @@ export function PlanForm({
               </div>
             </div>
           </div>
-        ))}
+        )})}
         <button
           type="button"
           className="btn outline wide"
@@ -466,7 +473,7 @@ export function PlanForm({
       </div>
       <Footer busy={busy} label="Salvar ficha de treino" />
     </form>
-    {animation&&<MotionDialog key={animation.id} name={animation.name} guide={animation.guide} profile={visualProfile} onClose={()=>setAnimation(null)}/>}
+    {animation&&<MotionDialog movementId={animation.movementId} station={machines.find(m=>m.id===animation.machineId)?.name} key={animation.id} name={animation.name} guide={animation.guide} profile={visualProfile} onClose={()=>setAnimation(null)}/>}
   </>);
 }
 export function SessionForm({
@@ -515,7 +522,7 @@ export function SessionForm({
               </label>
               <span className="muted">{e.machineName}</span>
             </div>
-            {motionFor(e.name)&&<div className="plan-exercise-preview"><ExerciseThumbnail name={e.name} profile={profile} onClick={()=>setAnimation(e)}/><div><strong>{motionFor(e.name)?.area}</strong><small>Modelo {illustrationLabels[profile].toLowerCase()}</small><button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button></div></div>}
+            {motionFor(e.name,e.machineName,e.movementId)&&<div className="plan-exercise-preview"><ExerciseThumbnail movementId={e.movementId} station={e.machineName} name={e.name} profile={profile} onClick={()=>setAnimation(e)}/><div><strong>{motionFor(e.name,e.machineName,e.movementId)?.area}</strong><small>Modelo {illustrationLabels[profile].toLowerCase()}</small><button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button></div></div>}
             {machines.some(
               (m) => m.id === e.machineId && m.status !== "Disponível",
             ) && (
@@ -564,6 +571,6 @@ export function SessionForm({
       </div>
       <Footer busy={busy} label="Salvar sessão" />
     </form>
-    {animation&&<MotionDialog key={animation.id} name={animation.name} guide={animation.guide} profile={profile} onClose={()=>setAnimation(null)}/>}
+    {animation&&<MotionDialog movementId={animation.movementId} station={animation.machineName} key={animation.id} name={animation.name} guide={animation.guide} profile={profile} onClose={()=>setAnimation(null)}/>}
   </>);
 }

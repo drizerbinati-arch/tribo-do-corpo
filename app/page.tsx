@@ -931,7 +931,7 @@ export default function Home() {
     const m=machines.find(x=>x.id===e.machineId)
     const item=activeSession?.items.find(x=>x.id===e.id)
     return <article className={"fit-row fit-illustrated "+(item?.done?"complete":"")} key={e.id}>
-      <div className="fit-illustration"><ExerciseThumbnail name={e.name} profile={activeVisual} onClick={()=>setTrainerMotion({exercise:e,profile:activeVisual})}/><span className="fit-index">{item?.done?"✓":i+1}</span></div>
+      <div className="fit-illustration"><ExerciseThumbnail movementId={e.movementId} station={m?.name} name={e.name} profile={activeVisual} onClick={()=>setTrainerMotion({exercise:e,profile:activeVisual})}/><span className="fit-index">{item?.done?"✓":i+1}</span></div>
       <div><strong>{e.name}</strong><small>{m?.name||"Peso livre"}</small>
       <div className="fit-meta"><span>{e.sets} × {e.reps}</span><span>{fmt(item?.kg??e.kg,1)} kg</span><span>{e.rest}s pausa</span></div>
       {e.guide&&<p className="helper">{e.guide}</p>}</div>
@@ -1072,7 +1072,7 @@ export default function Home() {
           )}
         </Modal>
       )}
-      {trainerMotion&&<MotionDialog key={trainerMotion.exercise.id} profile={trainerMotion.profile} name={trainerMotion.exercise.name} guide={trainerMotion.exercise.guide} onClose={()=>setTrainerMotion(null)}/>}
+      {trainerMotion&&<MotionDialog movementId={trainerMotion.exercise.movementId} station={machines.find(m=>m.id===trainerMotion.exercise.machineId)?.name} key={trainerMotion.exercise.id} profile={trainerMotion.profile} name={trainerMotion.exercise.name} guide={trainerMotion.exercise.guide} onClose={()=>setTrainerMotion(null)}/>}
       {notice && (
         <div className="toast" role="status">
           {notice}

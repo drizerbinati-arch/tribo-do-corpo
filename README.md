@@ -1,13 +1,34 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Simulações de postura e movimento
+
+A atualização reúne 21 movimentos. Há duas versões de leg press, extensora, flexora sentada, flexora deitada, adutora, abdutora, supino na máquina, supino com barra, puxada, remada, dois desenvolvimentos, tríceps na polia, rosca direta, elevação lateral, três agachamentos, panturrilha e abdominal.
+
+### Como configurar e usar
+
+1. Em **Treinos → Editar ficha**, abra a **Biblioteca de exercícios** para incluir uma variação. Em exercícios já cadastrados, confira **Demonstração do movimento**. A opção automática considera o nome e, em casos específicos, o aparelho. Para uma estação personalizada, escolha o movimento exato ou **Sem demonstração**. O nome e a orientação da ficha são independentes dessa escolha. Se houver conflito reconhecido entre o nome específico, a estação e a demonstração, a figura ficará oculta e o editor mostrará um aviso. Confira novamente a escolha manual se mudar o aparelho ou o exercício.
+2. Clique em **Ver movimento** antes de salvar. Compare com o modelo real da academia, especialmente a inclinação do trilho, o encosto, a posição do rolo, o sentido da carga e os batentes. Escreva sua orientação individual no campo **Orientação de execução**. Quando o aparelho ou uma adaptação individual não corresponder ao desenho, desative a demonstração e explique a execução ao aluno.
+3. No portal do aluno, toque em **Movimento** na ficha ou abra a miniatura do exercício vinculado à estação após ler a etiqueta. A simulação é independente do registro das séries e do início ou fim do uso do aparelho. A ficha impressa conserva a primeira posição e o fim da ida.
+4. Escolha **Diagonal**, **Lateral** ou **Frente** entre as vistas oferecidas. Toque numa fase para pausar, arraste a barra ou use as setas do teclado com a barra em foco. **Reproduzir** continua do mesmo ponto. A velocidade da animação é só demonstrativa. Se a preferência do dispositivo reduzir movimento, a exibição começa pausada.
+5. **Percurso** mostra a trajetória de um ponto do modelo, como a mão, o tornozelo ou o quadril. **Eixos** exibe a linha do tronco, os segmentos destacados e o ângulo geométrico interno calculado antes da projeção da câmera. Na adutora e na abdutora, o ângulo usa as direções das duas coxas. Uma vista pode encurtar visualmente um segmento ou ocultar parte do percurso. Troque de vista para comparar.
+
+O desenho representa um corpo genérico e equipamentos de referência. Não usa câmera ou dados biométricos, não mede o aluno e não estabelece um ângulo clínico, uma meta de amplitude ou um ritmo individual. A equipe deve validar a correspondência antes de liberar as demonstrações para os alunos.
+
+### Manutenção
+
+- O catálogo está em `lib/movement-catalog.ts`. Para reduzir associações incorretas, os apelidos usam correspondência exata normalizada. A ficha aceita o campo opcional `movementId`, preservado na sessão. O valor `off` desativa a simulação. A atualização dos movimentos não exige uma nova tabela, serviço, dependência ou variável de ambiente.
+- A geometria em `lib/movement-rig.ts` preserva os comprimentos de tronco, braços e pernas no espaço do modelo. A câmera e o equipamento estão em `components/movement-scene.tsx`. O reprodutor compartilhado usa `components/workout-motion.tsx` e `app/movimento.css`.
+- O teste `node tests/movimento.mjs` confere proporções e apoios em 101 posições de cada exercício e renderiza os três modelos nas vistas disponíveis. Essas verificações são geométricas e de software.
+- Referências usadas nas orientações de apoio e execução incluem a [extensora](https://www.precor.com/en-US/products/VSL005BP), a [flexora sentada](https://files.precor.com/en-US/products/VSL007BP) e a [flexora deitada](https://www.precor.com/en-US/products/RSL0606) da Precor, além de [leg press](https://www.acefitness.org/resources/everyone/exercise-library/154/seated-leg-press/), [puxada](https://www.acefitness.org/resources/everyone/exercise-library/158/seated-lat-pulldown/) e [remada](https://www.acefitness.org/resources/everyone/exercise-library/48/seated-row/) da ACE. As ilustrações e dimensões são próprias.
+
 ## Atualização cumulativa do painel e do portal
 
 Esta atualização se aplica ao projeto independente Tribo do Corpo Academia que já contém o Dockerfile, o compose.yaml e a pasta public. Inclui as alterações anteriores de equipe, agenda, treinos, QR, financeiro, relacionamento, avaliações guiadas e evolução fotográfica. A interface mantém o logotipo, as fontes e as ilustrações do projeto. A atualização visual não acrescenta uma migração ao pacote de evolução fotográfica. Quem vier de versões anteriores receberá também o esquema cumulativo de banco.
 
 ### Instalação no projeto existente
 
-1. Salve o arquivo Tribo_Design_Gestao_Portal.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
+1. Salve o arquivo Tribo_Simulacoes_Postura_Movimento.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
 2. Guarde uma cópia do PostgreSQL e do volume de fotos da academia antes da publicação. Não apague os volumes nem substitua as variáveis do Coolify.
 
 ```powershell
@@ -17,7 +38,7 @@ git -C "C:\Projetos\tribo-do-corpo" status --short --branch
 3. Na pasta correta e com os arquivos salvos, extraia o pacote. O parâmetro -Force substitui arquivos de mesmo nome. O pacote não inclui dados de alunos, senhas, .env, Dockerfile ou compose.yaml.
 
 ```powershell
-Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Design_Gestao_Portal.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Simulacoes_Postura_Movimento.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
 ```
 
 4. Entre na pasta do projeto. Confira os arquivos modificados e os novos. Conserve a estrutura de diretórios do ZIP.
@@ -35,6 +56,7 @@ git status --short
 ```powershell
 npm.cmd ci
 node tests/revisao.mjs
+node tests/movimento.mjs
 npm.cmd run check
 npm.cmd run build
 ```
@@ -42,14 +64,14 @@ npm.cmd run build
 6. Após conferir o resultado e confirmar que está na branch main do projeto, prepare as mudanças. Verifique o conteúdo selecionado antes de criar o commit. Se houver arquivos inesperados ou dados privados, interrompa antes de enviar.
 
 ```powershell
-git add -- app components lib db tests/revisao.mjs package.json package-lock.json README.md
+git add -- app components lib db tests/revisao.mjs tests/movimento.mjs package.json package-lock.json README.md
 git diff --cached --stat
 ```
 
 7. Execute o commit. Se for bem-sucedido, publique a versão no seu repositório.
 
 ```powershell
-git commit -m "Atualiza painel da academia, portal, treinos e avaliacoes"
+git commit -m "Melhora as simulacoes de postura e movimento nas fichas e nos aparelhos"
 ```
 
 ```powershell

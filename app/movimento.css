@@ -1,0 +1,113 @@
+/* Compartilhado pela ficha e pelo portal. O desenho usa coordenadas próprias, sem zoom na animação. */
+.kin-drawing{display:block;width:100%;height:auto}
+dialog.kin-dialog{width:min(1000px,calc(100vw - 36px));max-width:none;max-height:calc(100dvh - 36px);padding:0;margin:auto;border:0;border-radius:22px;background:#fff;box-shadow:0 28px 95px #0f192938;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+dialog.kin-dialog::backdrop{background:rgba(12,19,30,.68);backdrop-filter:blur(5px)}
+.kin-player{--k-red:#bf2033;--k-ink:#172234;--k-muted:#586579;--k-line:#dce2e9;container-type:inline-size;box-sizing:border-box;min-width:0;background:#fff;color:var(--k-ink);font:inherit;text-align:left;position:relative;isolation:isolate}
+.kin-player *{box-sizing:border-box}
+.kin-player :is(p,h2,h3){padding:0;margin:0;text-transform:none;color:inherit;font-family:inherit}
+.kin-player button{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-size:13px;letter-spacing:-.012em;line-height:1.15;font-weight:700;color:var(--k-ink);min-height:40px;cursor:pointer;border:1px solid transparent;box-shadow:none;background:transparent;padding:0 12px;gap:6px;border-radius:10px;touch-action:manipulation;transition:background .14s,border-color .14s}
+.kin-player svg:not(.kin-drawing){flex:none}
+.kin-player :is(button,input):focus-visible{outline:3px solid #176dbb;outline-offset:2px}
+.kin-head,.kin-instructions>header,.kin-toolbar,.kin-cameras,.kin-stage .kin-keys,.kin-speed{display:flex;align-items:center;gap:8px}
+.kin-head{padding:22px 25px 18px;justify-content:space-between;background:white}
+.kin-head>div{min-width:0;overflow-wrap:anywhere}
+.kin-head span{display:block;color:var(--k-red);font-weight:700;font-size:12px;line-height:1.4}
+.kin-head i{display:inline-block;vertical-align:middle;background:#cf5362;width:4px;height:4px;border-radius:50%;margin:0 5px}
+.kin-head h2{font-size:clamp(21px,3.2cqi,30px);letter-spacing:-.044em;line-height:1.13;margin-top:5px;font-weight:750}
+.kin-head .kin-close,.kin-toolbar .kin-reset{width:42px;flex:none;border-color:var(--k-line);padding:0;background:white}
+.kin-layout{padding:0 25px;display:grid;grid-template-columns:1.34fr 1fr;gap:22px}
+.kin-main,.kin-instructions{min-width:0}
+.kin-main{display:flex;flex-direction:column}
+.kin-stage{position:relative;display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto;min-width:0;border:1px solid #e1e7ee;border-radius:18px;overflow:hidden;background:radial-gradient(ellipse at center,#fbfdfe 12%,transparent 80%),linear-gradient(0deg,#e9eef4,#f4f7fa)}
+.kin-stage:before{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(#5b718d29 .85px,transparent 1.1px) 50% 50%/16px 16px;mask-image:linear-gradient(90deg,black,transparent 36%,transparent 64%,black)}
+.kin-stage .kin-drawing{position:relative;flex:1 0 auto;width:100%;min-height:0;height:clamp(255px,39dvh,406px);margin:0;pointer-events:none}
+.kin-cameras,.kin-stage .kin-keys{position:relative;align-self:center;gap:2px}
+.kin-cameras{margin:12px auto 0;max-width:calc(100% - 14px);padding:3px 3px 3px 12px;border-radius:12px;background:white;box-shadow:0 1px 5px #1325440e;border:1px solid #dce4ee}
+.kin-cameras>svg{color:#5d6d82;margin-right:3px}
+.kin-cameras button,.kin-speed button{min-height:34px;border-radius:8px;font-size:12px;padding:0 11px;color:var(--k-muted)}
+.kin-cameras [aria-pressed=true],.kin-speed [aria-pressed=true]{background:var(--k-ink);color:white}
+.kin-stage .kin-keys{align-self:start;gap:6px;margin:0 12px 12px}
+.kin-keys button{color:#344157;border-color:#d2dbe5;background:#fff;font-size:12px;min-height:37px;padding:0 10px}
+.kin-keys [aria-pressed=true]{background:#e0f5f0;color:#00625a;border-color:#91ccc1}
+.kin-keys [aria-pressed=true]:last-child{background:#fff3e5;color:#904009;border-color:#efb37d}
+.kin-read{position:absolute;right:15px;bottom:13px;font-size:12px;text-align:right;font-weight:700;color:#00665e;font-variant-numeric:tabular-nums}
+.kin-read b{font-size:17px;line-height:1;letter-spacing:-.04em}
+.kin-read small{display:block;font-weight:500;font-size:10px;color:#445268;margin-top:3px}
+.kin-controls .kin-track{display:flex;align-items:center;min-height:38px;padding:0 3px}
+.kin-controls .kin-track input[type=range]{-webkit-appearance:none;appearance:none;width:100%;font:inherit;min-height:34px;height:34px;margin:0;border:none;border-radius:0;padding:0;background:linear-gradient(var(--k-red),var(--k-red)) left center / 0 5px no-repeat,linear-gradient(#dce2ea,#dce2ea) left center / 100% 5px no-repeat;cursor:pointer;box-shadow:none;accent-color:var(--k-red);touch-action:pan-y}
+.kin-track input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;background:var(--k-red);border:2px solid white;box-shadow:0 1px 4px #0003;width:18px;height:18px;border-radius:50%}
+.kin-track input::-moz-range-thumb{background:var(--k-red);border:2px solid white;box-shadow:0 1px 4px #0003;width:15px;height:15px;border-radius:50%}
+.kin-track input::-moz-range-track{background:none}
+.kin-toolbar{flex-wrap:wrap;gap:7px}
+.kin-toolbar .kin-play{background:var(--k-red);color:#fff;min-height:42px;min-width:125px}
+.kin-toolbar .kin-reset{height:42px}
+.kin-speed{gap:1px;margin-left:auto;border-radius:11px;padding:4px;background:#edf1f5}
+.kin-speed button{font-variant-numeric:tabular-nums;min-width:46px}
+.kin-instructions>header{justify-content:space-between;flex-wrap:wrap;margin:4px 0 12px}
+.kin-instructions h3{font-weight:700;letter-spacing:-.035em;line-height:1.25;font-size:18px}
+.kin-instructions>header span,.kin-hint{font-size:12px;color:var(--k-muted)}
+.kin-steps{display:grid;gap:8px}
+.kin-steps button{border-color:var(--k-line);text-align:left;justify-content:stretch;display:grid;grid-template-columns:27px 1fr;gap:4px 11px;padding:13px;border-radius:14px;min-height:92px;align-content:center}
+.kin-steps b{width:27px;height:27px;display:grid;place-items:center;font-size:12px;color:#45536a;background:#e9eef3;border-radius:50%;align-self:start;grid-row:span 2}
+.kin-steps span{font-size:14px;letter-spacing:-.025em}
+.kin-steps small,.kin-mobile-cue,.kin-teacher p{font-size:13px;font-weight:400;color:#425068;letter-spacing:-.009em;line-height:1.48}
+.kin-steps [aria-pressed=true]{color:#a81828;background:#fff4f5;border-color:#e37482}
+.kin-steps [aria-pressed=true] b{color:white;background:var(--k-red)}
+.kin-hint{padding:10px 2px 0}
+.kin-mobile-cue{display:none}
+.kin-teacher,.kin-note{display:flex;align-items:flex-start;gap:9px;font-size:12px;line-height:1.5}
+.kin-player .kin-teacher{margin:18px 25px 0;padding:14px 17px;border-radius:12px;background:#f2f5f8;color:#273449;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+.kin-player .kin-teacher p{margin-top:3px}
+.kin-note{color:var(--k-muted);padding:18px 25px}
+.kin-note svg,.kin-teacher svg{margin-top:1px}
+@media(hover:hover){
+ .kin-player button[aria-pressed=false]:hover,.kin-head .kin-close:hover,.kin-toolbar .kin-reset:hover{background:#e9eef5;border-color:#afbac9}
+ .kin-toolbar .kin-play:hover{background:#9f1928}
+}
+@media(max-width:700px){
+ dialog.kin-dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 16px);border-radius:18px}
+ .kin-dialog .kin-head{position:sticky;top:0;z-index:2}
+}
+@container (max-width:790px){
+ .kin-head{padding:15px 15px 13px}
+ .kin-layout{grid-template-columns:1fr;gap:16px;padding:0 15px}
+ .kin-stage .kin-drawing{height:clamp(200px,34dvh,345px)}
+ .kin-cameras{margin-top:8px}
+ .kin-stage .kin-keys{margin:0 9px 9px}
+ .kin-read{bottom:10px;right:11px}
+ .kin-instructions>header{margin:0 0 10px}
+ .kin-instructions h3{font-size:16px}
+ .kin-steps{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+ .kin-steps button{display:flex;justify-content:center;align-items:center;text-align:center;min-height:43px;padding:4px 2px;border-radius:10px}
+ .kin-steps b,.kin-steps small{display:none}
+ .kin-steps span{font-size:12px}
+ .kin-instructions .kin-mobile-cue{display:block;font-size:14px;margin:10px 0 0;min-height:4.45em;line-height:1.48}
+ .kin-hint{padding:2px 0 0}
+ .kin-player .kin-teacher{margin:12px 15px 0;padding:11px 13px}
+ .kin-note{padding:14px 15px 18px;font-size:11.5px}
+}
+@container(max-width:460px){
+ .kin-toolbar{gap:5px}.kin-controls .kin-track{min-height:34px}
+ .kin-toolbar .kin-play{font-size:12px;min-width:108px;padding:0 8px}
+ .kin-toolbar .kin-reset{width:39px}
+ .kin-speed button{min-width:39px;padding:0 7px;font-size:12px}
+ .kin-keys button{padding:0 8px;gap:4px}
+ .kin-stage .kin-drawing{height:clamp(190px,31dvh,300px)}
+}
+@container(max-width:360px){
+ .kin-head,.kin-layout{padding-left:10px;padding-right:10px}
+ .kin-head span,.kin-cameras button,.kin-speed button,.kin-keys button{font-size:11px}
+ .kin-keys button{padding:0 6px}.kin-keys button svg{display:none}
+ .kin-cameras button{padding:0 8px}.kin-instructions>header span{font-size:11px}
+ .kin-read{font-size:11px}.kin-read b{font-size:15px}
+ .kin-toolbar .kin-play{min-width:96px;font-size:11px;gap:3px;padding:0 6px}
+ .kin-toolbar .kin-reset{width:34px}
+ .kin-speed button{min-width:34px;padding:0 5px}
+ .kin-speed{gap:0;padding:3px}.kin-toolbar{gap:4px}
+ .kin-steps span{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.kin-player button{transition:none}}
+@media print{dialog.kin-dialog{display:none!important}}
+
+.exedit .kin-advice{margin:0;padding:10px 12px;border-radius:10px;background:#fff3e3;color:#84400e;font-size:13px;line-height:1.45}
+@media(max-width:520px){.exedit .formgrid>label{grid-column:1/-1}}

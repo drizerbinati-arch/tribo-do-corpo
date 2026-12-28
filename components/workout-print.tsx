@@ -9,7 +9,7 @@ export function WorkoutPrintSheet({student,plan,machines}:{student:Student;plan:
   <h2>{student.name} — {plan.name} · {plan.focus}</h2>
   <p>{plan.days.length?plan.days.map(d=>week[d]).join(" · "):"Dias livres"} | {plan.minutes} min | Modelo {illustrationLabels[profile].toLowerCase()}</p>
   <table><thead><tr><th>Feito</th><th>Exercício / aparelho</th><th>Movimento</th><th>Séries × rep.</th><th>Carga</th><th>Pausa</th></tr></thead>
-   <tbody>{plan.exercises.map(e=><tr key={e.id}><td>□</td><td><strong>{e.name}</strong><small>{machines.find(m=>m.id===e.machineId)?.name||"Peso livre"}</small>{e.guide&&<small className="print-exercise-guide">{e.guide}</small>}</td><td><ExercisePrintGuide name={e.name} profile={profile}/></td><td>{e.sets} × {e.reps}</td><td>{fmt(e.kg)} kg</td><td>{e.rest} s</td></tr>)}</tbody>
+   <tbody>{plan.exercises.map(e=><tr key={e.id}><td>□</td><td><strong>{e.name}</strong><small>{machines.find(m=>m.id===e.machineId)?.name||"Peso livre"}</small>{e.guide&&<small className="print-exercise-guide">{e.guide}</small>}</td><td><ExercisePrintGuide movementId={e.movementId} station={machines.find(m=>m.id===e.machineId)?.name} name={e.name} profile={profile}/></td><td>{e.sets} × {e.reps}</td><td>{fmt(e.kg)} kg</td><td>{e.rest} s</td></tr>)}</tbody>
   </table>
   {plan.notes&&<p><b>Orientações:</b> {plan.notes}</p>}
   <p className="print-exercise-guide">As figuras são esquemáticas. Siga as orientações do professor para técnica e amplitude.</p>

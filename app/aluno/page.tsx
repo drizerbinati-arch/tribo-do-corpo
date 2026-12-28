@@ -31,15 +31,15 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
 type Portal={admin:boolean;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
-function MachineBrief({student,plan,exercise:e}:{student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
+function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
  const [motion,setMotion]=useState(false);
  const profile=workoutProfile(student.illustrationProfile,plan.illustrationProfile);
  return <section className="machine-brief" aria-label="Exercício previsto">
-   <ExerciseThumbnail profile={profile} name={e.name} onClick={()=>setMotion(true)}/>
+   <ExerciseThumbnail movementId={e.movementId} station={station} profile={profile} name={e.name} onClick={()=>setMotion(true)}/>
    <div><strong>{e.name}</strong><p>{e.sets} × {e.reps} · {fmt(e.kg,1)} kg</p>
-     {motionFor(e.name)&&<button type="button" className="textbtn" onClick={()=>setMotion(true)}>Ver movimento <ChevronRight size={14}/></button>}
+     {motionFor(e.name,station,e.movementId)&&<button type="button" className="textbtn" onClick={()=>setMotion(true)}>Ver movimento <ChevronRight size={14}/></button>}
    </div>
-   {motion&&<MotionDialog profile={profile} name={e.name} guide={e.guide} onClose={()=>setMotion(false)}/>}
+   {motion&&<MotionDialog movementId={e.movementId} station={station} profile={profile} name={e.name} guide={e.guide} onClose={()=>setMotion(false)}/>}
  </section>;
 }
 export default function StudentPortal(){
@@ -172,7 +172,7 @@ export default function StudentPortal(){
  </form></div>}</section>:<>
  {selected?<section className="card club-panel fit-selected"><small>{tag?"Etiqueta QR / NFC":"Seleção manual"} · {selected.area}</small><h2>{selected.name}</h2><p>{state(selected)}</p>
  {exerciseSelector}
- {linked&&<MachineBrief key={linked.key} student={info.student} plan={linked.p} exercise={linked.e}/>}
+ {linked&&<MachineBrief station={selected.name} key={linked.key} student={info.student} plan={linked.p} exercise={linked.e}/>}
  <button className="btn lime" disabled={busy||state(selected)!=="Disponível"} onClick={()=>act({action:"start",machineId:selected.id,source:tag===selected.id?"Etiqueta":"Manual"},"Cronômetro iniciado.")}><LogIn size={18}/> Iniciar uso</button>
  <button className="textbtn" onClick={()=>selectMachine("")}>Escolher outro aparelho</button></section>:<>
  {machine&&<p className="formerror">Etiqueta não reconhecida. Confira o aparelho com a equipe.</p>}
@@ -191,7 +191,7 @@ export default function StudentPortal(){
    {(search||free||onlyPlan)&&<button className="textbtn" onClick={()=>{setSearch("");setFree(false);setOnlyPlan(false)}}>Limpar filtros</button>}
  </div>
  <div className="fit-grid machine-list">{directory.rows.map(({machine:m,available,state:label,preview,assigned,finished})=>{
-   const motion=preview&&motionFor(preview.name);
+   const motion=preview&&motionFor(preview.name,m.name,preview.movementId);
    return <button key={m.id} className="card fit-station" disabled={!available} onClick={()=>{
        selectMachine(m.id);
        if(plan&&preview&&!finished&&assigned.length===1)setChoice(JSON.stringify([plan.id,preview.id]));

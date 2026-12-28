@@ -121,6 +121,8 @@ const exercise = z.object({
   kg: number.min(0).max(2000),
   rest: number.int().min(0).max(1800),
   guide: z.string().max(500).optional(),
+  // Ausente nas fichas antigas. Identificadores não reconhecidos nunca selecionam uma pose.
+  movementId: z.string().regex(/^[a-zA-Z0-9]{1,40}$/).optional(),
 });
 const plan = z.object({
   kind: z.literal("plan"),
