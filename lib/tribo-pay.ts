@@ -5,14 +5,17 @@ const id=z.string().min(1).max(160);
 const version=z.number().int().positive();
 const amount=z.number().int().min(1).max(10000000);
 export type PaySettings={pixKey:string;merchant:string;city:string;version:number};
-export type Invoice={id:string;studentId:string;studentName:string;due:string;nextDue:string;amountCents:number;txid:string;pixPayload:string;merchant:string;status:"open"|"paid"|"cancelled";version:number;createdAt:string;paidOn:string|null;bankReference?:string|null;closedAt:string|null;cancelReason:string|null};
-export type PayStudent={id:string;name:string;plan:string;due:string;nextDue:string;amountCents:number;status:string;ready:boolean};
+export type GatewayState="queued"|"creating"|"unknown"|"ready"|"confirmed"|"review"|"received"|"sandbox_received"|"cancelled";
+export type Invoice={gatewayMode?:"sandbox"|"production"|null;gatewayState?:GatewayState|null;gatewayMessage?:string;remoteId?:string|null;externalReference?:string|null;qrExpiresAt?:string|null;netCents?:number|null;id:string;studentId:string;studentName:string;due:string;nextDue:string;amountCents:number;txid:string;pixPayload:string;merchant:string;status:"open"|"paid"|"cancelled";version:number;createdAt:string;paidOn:string|null;bankReference?:string|null;closedAt:string|null;cancelReason:string|null};
+export type PayStudent={id:string;name:string;plan:string;due:string;nextDue:string;amountCents:number;status:string;ready:boolean;asaasCustomer?:string;asaasName?:string};
 export const pixKey=z.string().trim().max(77).refine(s=>/^(\d{11}|\d{14}|\+[1-9]\d{7,14}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,})$/i.test(s),"Chave Pix inválida");
 export const pixText=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/[^A-Z0-9 .&'/-]/g,"").trim();
 export const payAction=z.discriminatedUnion("action",[
  z.object({action:z.literal("settings"),pixKey,currentPassword:z.string().min(1).max(128),merchant:z.string().trim().min(1).max(80),city:z.string().trim().min(1).max(80),version:z.number().int().nonnegative()}),
- z.object({action:z.literal("issue"),studentId:id,due:day,nextDue:day,amountCents:amount}),
+ z.object({action:z.literal("issue"),studentId:id,due:day,nextDue:day,amountCents:amount,provider:z.enum(["manual","asaas"]).default("manual")}),
  z.object({action:z.literal("settle"),id:invoiceId,version,paidOn:day,amountCents:amount,bankReference:z.string().trim().regex(/^[Ee][0-9]{8}[0-9A-Za-z]{23}$/),confirmed:z.literal(true)}),
+ z.object({action:z.literal("linkCustomer"),studentId:id,customerId:z.string().regex(/^cus_[A-Za-z0-9]{1,100}$/),confirmed:z.literal(true),currentPassword:z.string().min(1).max(128)}),
+ z.object({action:z.literal("syncGateway"),id:invoiceId}),
  z.object({action:z.literal("cancel"),id:invoiceId,version,reason:z.string().trim().min(5).max(250)})
 ]);
 export function pixCRC16(s:string){

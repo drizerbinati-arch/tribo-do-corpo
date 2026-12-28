@@ -21,7 +21,7 @@ export async function GET(req:Request){
    db.query(`SELECT ${visitCols} FROM access_visits v JOIN gym_entries e ON e.owner=v.owner AND e.id=v.student_id WHERE v.owner=$1 AND v.exited_at IS NULL ORDER BY entered_at`,[u.owner]),
    db.query(`SELECT a.id::text,e.payload::jsonb->>'name' AS "studentName",a.direction,a.source,a.allowed,a.reason,a.at FROM access_events a LEFT JOIN gym_entries e ON e.owner=a.owner AND e.id=a.student_id WHERE a.owner=$1 ORDER BY a.at DESC LIMIT 150`,[u.owner]),
    db.query("SELECT id,payload::jsonb->>'name' AS name FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='student' AND COALESCE(payload::jsonb->>'demo','false')='false' ORDER BY name",[u.owner]),
-   db.query('SELECT id::text,label,direction,enabled,last_seen_at AS "lastSeenAt" FROM access_devices WHERE owner=$1 ORDER BY created_at DESC',[u.owner]),
+   db.query('SELECT id::text,label,direction,enabled,last_seen_at AS "lastSeenAt",last_heartbeat_at AS "lastHeartbeatAt" FROM access_devices WHERE owner=$1 ORDER BY created_at DESC',[u.owner]),
    accessPolicy(db,u.owner),
    db.query("SELECT count(*) FILTER(WHERE allowed AND direction='entry')::int AS entries,count(*) FILTER(WHERE allowed AND direction='exit')::int AS exits,count(*) FILTER(WHERE NOT allowed)::int AS denied FROM access_events WHERE owner=$1 AND (at AT TIME ZONE 'America/Sao_Paulo')::date=$2::date",[u.owner,today()])
   ]);

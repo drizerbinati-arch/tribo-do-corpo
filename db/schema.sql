@@ -384,3 +384,35 @@ CREATE TABLE IF NOT EXISTS access_events (
  at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id)
 );
 CREATE INDEX IF NOT EXISTS access_events_recent ON access_events(owner,at DESC);
+
+-- Asaas: integração opt-in, reservas locais e notificações persistidas.
+CREATE TABLE IF NOT EXISTS pay_asaas_customers (
+ owner text NOT NULL REFERENCES auth_users(id), student_id text NOT NULL,
+ mode text NOT NULL CHECK(mode IN ('sandbox','production')), customer_id text NOT NULL,
+ customer_name text NOT NULL, linked_by text NOT NULL REFERENCES auth_users(id),
+ linked_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,mode), UNIQUE(owner,mode,customer_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
+);
+CREATE TABLE IF NOT EXISTS pay_asaas_jobs (
+ owner text NOT NULL, invoice_id uuid NOT NULL,
+ mode text NOT NULL CHECK(mode IN ('sandbox','production')), customer_id text NOT NULL,
+ external_ref text NOT NULL UNIQUE, remote_id text,
+ remote_due date NOT NULL, state text NOT NULL DEFAULT 'queued'
+ CHECK(state IN ('queued','creating','unknown','ready','confirmed','review','received','sandbox_received','cancelled')),
+ message text NOT NULL DEFAULT '', remote_status text, qr_expires_at timestamptz,
+ net_cents integer, attempted boolean NOT NULL DEFAULT false,
+ next_run timestamptz DEFAULT now(), request_version integer NOT NULL DEFAULT 0,
+ lease_id uuid, lease_until timestamptz, updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,invoice_id), UNIQUE(mode,remote_id),
+ FOREIGN KEY(owner,invoice_id) REFERENCES pay_invoices(owner,id)
+);
+CREATE INDEX IF NOT EXISTS pay_asaas_queue ON pay_asaas_jobs(next_run) WHERE next_run IS NOT NULL;
+CREATE TABLE IF NOT EXISTS pay_asaas_webhooks (
+ mode text NOT NULL CHECK(mode IN ('sandbox','production')), owner text NOT NULL REFERENCES auth_users(id),
+ event_id text NOT NULL, event_type text NOT NULL, remote_id text NOT NULL, external_ref text,
+ received_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,mode,event_id)
+);
+CREATE INDEX IF NOT EXISTS pay_asaas_webhooks_payment ON pay_asaas_webhooks(owner,mode,remote_id);
+ALTER TABLE access_devices ADD COLUMN IF NOT EXISTS last_heartbeat_at timestamptz;

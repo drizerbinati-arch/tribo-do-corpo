@@ -8,6 +8,11 @@ services:
       ADMIN_EMAIL: ${ADMIN_EMAIL:?Defina ADMIN_EMAIL}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Defina ADMIN_PASSWORD}
       PHOTO_DIR: /data/photos
+      ASAAS_MODE: ${ASAAS_MODE:-}
+      ASAAS_OWNER_ID: ${ASAAS_OWNER_ID:-academy-admin}
+      ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
+      ASAAS_PRODUCTION_ENABLED: ${ASAAS_PRODUCTION_ENABLED:-false}
     volumes:
       - photos:/data/photos
     expose:
