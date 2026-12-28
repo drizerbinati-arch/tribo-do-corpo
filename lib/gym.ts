@@ -130,12 +130,24 @@ const plan = z.object({
   studentId: key,
   name: short,
   focus: short,
+  reviewDate: day.nullable().optional(),
   minutes: number.int().positive().max(600),
   days: z.array(number.int().min(0).max(6)).max(7),
   exercises: z.array(exercise).min(1).max(60),
   illustrationProfile: z.enum(illustrationProfiles).optional(),
   notes: optionalText,
 });
+export const levels=["Muito fácil","Fácil","Moderado","Difícil","Muito difícil","Dor ou desconforto"] as const;
+export const setEntry=z.object({kg:number.min(0).max(2000),reps:z.string().trim().min(1).max(90).refine(r=>!/^(?:0+|[-−].*)$/.test(r))});
+export const responseEntry=z.object({level:z.enum(levels),note:z.string().trim().max(300)});
+export type Round=z.infer<typeof setEntry>;
+export type Feedback=z.infer<typeof responseEntry>;
+export const feedbackEntry=responseEntry.extend({at:z.string().datetime(),readAt:z.string().datetime().optional()});
+export function summarizeRounds(rounds:Round[]){
+  if(!rounds.length)throw Error("Informe uma série.");
+  const reps=rounds.every(r=>r.reps===rounds[0].reps)?rounds[0].reps:"variadas";
+  return {rounds,sets:rounds.length,reps,kg:Math.max(...rounds.map(r=>r.kg))};
+}
 const session = z.object({
   kind: z.literal("session"),
   id: key,
@@ -145,7 +157,11 @@ const session = z.object({
   date: day,
   items: z
     .array(
-      exercise.extend({ done: z.boolean(), machineName: z.string().max(90) }),
+      exercise.extend({
+        done:z.boolean(), machineName:z.string().max(90),
+        rounds:z.array(setEntry).min(1).max(50).optional(),
+        feedback:feedbackEntry.optional()
+      }).transform(e=>e.rounds?{...e,...summarizeRounds(e.rounds)}:e),
     )
     .min(1)
     .max(60),

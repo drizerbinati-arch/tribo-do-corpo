@@ -3,7 +3,7 @@ import type {Appointment} from "./appointments";
 import type {User} from "./portable-auth";
 
 export const areas=[
-  ["Rotina",["Hoje","Agenda","Frequência"]],
+  ["Rotina",["Hoje","Monitor","Agenda","Frequência"]],
   ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Aparelhos"]],
   ["Academia",["Gestão","Financeiro","Relacionamento","Clube VIP","Equipe"]],
   ["Conta",["Perfil"]],
@@ -12,7 +12,7 @@ export type Page=(typeof areas)[number][1][number];
 export function canOpen(page:Page,profile:Pick<User,"role"|"isOwner">|null){
   if(!profile||profile.role==="student")return false;
   if(page==="Equipe")return profile.role==="admin"&&profile.isOwner;
-  return profile.role==="admin"||["Hoje","Alunos","Painel","Avaliações","Treinos","Agenda","Frequência","Perfil"].includes(page);
+  return profile.role==="admin"||["Hoje","Monitor","Alunos","Painel","Avaliações","Treinos","Agenda","Frequência","Perfil"].includes(page);
 }
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
 export function matchesSearch(text:string,query:string){

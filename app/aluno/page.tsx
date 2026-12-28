@@ -11,6 +11,8 @@ import {Logout} from "@/components/logout";
 import {Brand} from "@/components/brand";
 import {PhysicalChart} from "@/components/gym-chart";
 import {WorkoutPrintSheet} from "@/components/workout-print";
+import {SeriesPanel,useRestSignal,type PanelControls} from "@/components/series-panel";
+import {TrainingChart} from "@/components/training-chart";
 import {StudentWorkout,type RestTimer} from "@/components/student-workout";
 import {MobileNav,type NavigationItem} from "@/components/mobile-nav";
 import {StudentCard} from "@/components/student-card";
@@ -46,9 +48,10 @@ export default function StudentPortal(){
  const [info,setInfo]=useState<Portal|null>(null),[sid,setSid]=useState(""),[machine,setMachine]=useState(""),[tag,setTag]=useState(""),[tab,setTab]=useState<PortalTab>("Treino"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[clock,setClock]=useState(Date.now()),[loaded,setLoaded]=useState(false);
  const actionLock=useRef(false),refreshId=useRef(0);
  const [rest,setRest]=useState<RestTimer|null>(null);
+ const sounds=useRestSignal(rest,clock);
  const [printPlan,setPrintPlan]=useState<Plan|null>(null);
  useEffect(()=>{if(printPlan){window.print();setPrintPlan(null)}},[printPlan]);
- function startRest(label:string,seconds:number){if(seconds>0){setClock(Date.now());setRest({label,seconds,end:Date.now()+seconds*1000})}}
+ function startRest(label:string,seconds:number){if(seconds>0){const now=Date.now();setClock(now);setRest({label,seconds,end:now+seconds*1000})}}
  const [onlyPlan,setOnlyPlan]=useState(false);
  const [search,setSearch]=useState(""),[choice,setChoice]=useState<string|null>(null),[pick,setPick]=useState(""),[free,setFree]=useState(false);
  async function refresh(student=sid){
@@ -102,7 +105,7 @@ export default function StudentPortal(){
   const t=setTimeout(()=>setMessage(""),4500);
   return()=>clearTimeout(t);
  },[message]);
- async function act(action:Record<string,unknown>,msg:string){if(actionLock.current)return false;actionLock.current=true;refreshId.current++;setBusy(true);setError("");setMessage("");try{await clubRequest({...action,studentId:info?.student.id||sid});const refreshed=await refresh();setMessage(refreshed?msg:"Registro salvo. Atualize a página para conferir.");return true;}catch(e){setError((e as Error).message);return false;}finally{actionLock.current=false;setBusy(false);}}
+ async function act(action:Record<string,unknown>,msg:string){if(actionLock.current)return false;actionLock.current=true;refreshId.current++;setBusy(true);setError("");setMessage("");try{await clubRequest({...action,studentId:info?.student.id||sid});const refreshed=await refresh();if(!refreshed&&action.action==="series"){setError("Registro salvo no servidor. Atualize a página antes de continuar.");return false}setMessage(refreshed?msg:"Registro salvo. Atualize a página para conferir.");return true;}catch(e){if(action.action==="series")await refresh();setError((e as Error).message);return false;}finally{actionLock.current=false;setBusy(false);}}
  if(!info)return <main className="portal"><header className="portal-brand"><Brand/></header><section className="card club-panel"><h1>Portal do aluno</h1><p>{error||"Carregando seu perfil…"}</p>{loaded&&<><p className="helper">Entre com a conta vinculada pela academia. Caso seja administrador, abra o portal a partir do aluno selecionado.</p><div className="club-actions"><a className="btn lime" href="/login">Entrar</a><a className="btn outline" href="/">Voltar à administração</a></div></>}</section></main>;
  const data=info.rows.map(r=>r.data),plans=data.filter((e):e is Plan=>e.kind==="plan"),sessions=data.filter((e):e is Session=>e.kind==="session"),checks=data.filter((e):e is Checkin=>e.kind==="checkin"),assess=data.filter((e):e is Assessment=>e.kind==="assessment").sort((a,b)=>a.date.localeCompare(b.date)),active=info.usage.find(u=>!u.ended),selected=info.machines.find(m=>m.id===machine),latest=assess.at(-1);
  const todayKey=today();
@@ -111,7 +114,7 @@ export default function StudentPortal(){
  const target=active?.machineId??selected?.id;
  const matching=!target?[]:plans.flatMap(p=>p.exercises.filter(e=>e.machineId===target).map(e=>({p,e,key:JSON.stringify([p.id,e.id])})))
  const pending=matching.filter(x=>workout.includes(x.p)&&!sessions.some(s=>s.date===(active?.day||todayKey)&&s.planId===x.p.id&&s.items.some(i=>i.id===x.e.id&&i.done)))
- const linked=matching.find(x=>x.key===choice)??(choice===null&&pending.length===1?pending[0]:undefined)
+ const linked=active?.planId?matching.find(x=>x.p.id===active.planId&&x.e.id===active.exerciseId):matching.find(x=>x.key===choice)??(choice===null&&pending.length===1?pending[0]:undefined)
  const remaining=active?Math.max(0,Math.ceil((active.started+info.settings.minSeconds*1000-clock)/1000)):0
  const plan=plans.find(p=>p.id===pick)??workout[0]
  function navigateTab(t:PortalTab){setTab(t);setMessage("");window.scrollTo({top:0,behavior:"instant"})}
@@ -121,7 +124,22 @@ export default function StudentPortal(){
  const directory=tab==="Aparelhos"&&!active&&!selected?
    machineDirectory(info.machines,info.occupied,plan,todaysSession,search,free,onlyPlan):null;
  const previewProfile=workoutProfile(info.student.illustrationProfile,plan?.illustrationProfile);
- const exerciseSelector=matching.length>0&&<label className="fit-link">Exercício da ficha<select value={linked?.key||""} onChange={ev=>setChoice(ev.target.value)}><option value="">Registrar somente o uso</option>{matching.map(x=><option key={x.key} value={x.key}>{x.p.name} · {x.e.name}</option>)}</select></label>;
+ const exerciseSelector=!active?.planId&&matching.length>0&&<label className="fit-link">Exercício da ficha<select value={linked?.key||""} onChange={ev=>setChoice(ev.target.value)}><option value="">Registrar somente o uso</option>{matching.map(x=><option key={x.key} value={x.key}>{x.p.name} · {x.e.name}</option>)}</select></label>;
+ const controls:PanelControls={busy,clock,rest,sounds,error,startRest,stopRest:()=>setRest(null),
+  async saveSeries(p,e,change,usageId){
+    const date=usageId&&active?active.day:todayKey;
+    const version=info!.rows.find(r=>r.data.kind==="session"&&r.data.date===date&&r.data.planId===p.id)?.version??0;
+    const ok=await act({action:"series",planId:p.id,exerciseId:e.id,usageId,change,date,version},
+      change.op==="finish"?"Exercício registrado.":change.op==="feedback"?"Relato enviado à equipe.":"");
+    if(ok&&change.op==="finish"&&usageId){
+      setChoice(null);setMachine("");setTag("");setPick(p.id);setTab("Treino");
+      history.replaceState(null,"",location.pathname+(info!.admin&&sid?"?student="+encodeURIComponent(sid):""));
+      window.scrollTo(0,0);
+    }
+    return ok;
+  }
+ };
+ const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
  const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}<Logout/></div></header>
@@ -135,7 +153,7 @@ export default function StudentPortal(){
   {tab==="Treino"&&info.offer?.ranking!==false&&<button onClick={()=>navigateTab("Ranking")} aria-label={"Ranking, "+(points?.points||0)+" pontos no mês"}><Trophy size={18}/><strong>{points?.points||0} pts</strong><ChevronRight size={15}/></button>}</div>
  {error&&<p className="formerror portal-error" role="alert">{error}<button className="textbtn" onClick={()=>setError("")}>Fechar</button></p>}{message&&<p className="club-success portal-feedback" role="status"><Check size={16}/>{message}</p>}
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Finalizar <ChevronRight size={18}/></button>}
- {tab==="Treino"&&<StudentWorkout key={info.student.id} date={today()} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
+ {tab==="Treino"&&<StudentWorkout controls={controls} key={info.student.id} date={today()} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
  checkIn={()=>void act({action:"presence"},"Presença registrada.")}
  openMachine={(machineId,planId,exerciseId)=>{if(active&&active.machineId!==machineId){selectMachine(active.machineId);return}selectMachine(machineId);setChoice(JSON.stringify([planId,exerciseId]));setPick(planId)}}
@@ -157,23 +175,28 @@ export default function StudentPortal(){
  {tag&&tag!==active.machineId?<div className="club-panel"><p role="alert">Esta etiqueta não corresponde ao aparelho em uso. Leia a etiqueta de {currentMachine?.name} ou volte ao uso atual.</p><button className="btn outline" onClick={()=>selectMachine(active.machineId)}>Voltar ao uso atual</button></div>:<div className="club-panel">
  <p className="helper">Para finalizar, leia novamente o QR ou aproxime o celular do NFC. Você também pode confirmar abaixo.</p>
  {exerciseSelector}
- <form className="club-form" key={active.id+"-"+(linked?.key??"manual")} onSubmit={async ev=>{
- ev.preventDefault()
- const f=new FormData(ev.currentTarget)
- const ok=await act({action:"end",usageId:active.id,exercise:String(f.get("exercise")),sets:Number(f.get("sets")),reps:String(f.get("reps")),kg:Number(f.get("kg")),planId:linked?.p.id,exerciseId:linked?.e.id},linked?"Uso finalizado e exercício registrado na ficha.":"Uso registrado no histórico.")
- if(ok){setChoice(null);setMachine("");setTag("");history.replaceState(null,"",location.pathname+(info.admin&&sid?"?student="+encodeURIComponent(sid):""));if(linked){setPick(linked.p.id);setTab("Treino");if(linked.e.rest>0)startRest(linked.e.name,linked.e.rest);else setRest(null)}window.scrollTo(0,0)}
+ {linked&&!alreadyDone?<SeriesPanel {...controls} key={active.id+linked.key} day={active.day} plan={linked.p} exercise={linked.e} sessions={sessions}
+   usageId={active.id} remaining={remaining} profile={workoutProfile(info.student.illustrationProfile,linked.p.illustrationProfile)} station={currentMachine?.name}/>:
+ <form className="club-form" key={active.id} onSubmit={async ev=>{
+   ev.preventDefault();
+   const f=new FormData(ev.currentTarget);
+   if(await act({action:"end",usageId:active.id,exercise:String(f.get("exercise")),sets:Number(f.get("sets")),reps:String(f.get("reps")),kg:Number(f.get("kg"))},"Uso registrado no histórico.")){
+     setChoice(null);setMachine("");setTag("");history.replaceState(null,"",location.pathname+(info.admin&&sid?"?student="+encodeURIComponent(sid):""));setRest(null);
+   }
  }}>
- <label>Exercício<input name="exercise" required maxLength={90} readOnly={!!linked} defaultValue={linked?.e.name||currentMachine?.name||""}/></label>
- <div className="fit-fields"><label>Séries<input name="sets" required type="number" inputMode="numeric" min="1" max="50" defaultValue={linked?.e.sets}/></label>
- <label>Repetições<input name="reps" required maxLength={90} defaultValue={linked?.e.reps}/></label>
- <label>Carga (kg)<input name="kg" required type="number" inputMode="decimal" step=".1" min="0" max="2000" defaultValue={linked?.e.kg??0}/></label></div>
- <button className="btn lime" disabled={busy||remaining>0}><Check size={17}/>{remaining?"Finalizar em "+remaining+"s":linked?"Finalizar e marcar na ficha":"Finalizar uso"}</button>
- <button type="button" className="textbtn" disabled={busy} onClick={async()=>{if(confirm("Cancelar sem registrar o exercício?")&&await act({action:"end",usageId:active.id,exercise:"",sets:0,reps:"",kg:0,cancel:true},"Uso cancelado.")){setChoice(null);setMachine("");setTag("");history.replaceState(null,"",location.pathname)}}}>Cancelar uso</button>
- </form></div>}</section>:<>
+ {alreadyDone&&<p className="helper">Este exercício já foi concluído. Apenas o uso do aparelho será salvo.</p>}
+ <label>Exercício<input name="exercise" required maxLength={90} defaultValue={currentMachine?.name||""}/></label>
+ <div className="fit-fields"><label>Séries<input name="sets" required type="number" min="1" max="50"/></label>
+ <label>Repetições<input name="reps" required maxLength={90}/></label>
+ <label>Carga (kg)<input name="kg" required type="number" step=".1" min="0" max="2000" defaultValue={0}/></label></div>
+ <button className="btn lime" disabled={busy||remaining>0}><Check size={17}/>{remaining?"Finalizar em "+remaining+"s":"Finalizar uso"}</button>
+ </form>}
+ <button type="button" className="textbtn" disabled={busy} onClick={async()=>{if(confirm("Liberar o aparelho sem pontuar? As séries já salvas ficarão na ficha.")&&await act({action:"end",usageId:active.id,exercise:"",sets:0,reps:"",kg:0,cancel:true},"Uso cancelado.")){setChoice(null);setMachine("");setTag("");setRest(null);history.replaceState(null,"",location.pathname+(info.admin&&sid?"?student="+encodeURIComponent(sid):""))}}}>Cancelar uso</button>
+ </div>}</section>:<>
  {selected?<section className="card club-panel fit-selected"><small>{tag?"Etiqueta QR / NFC":"Seleção manual"} · {selected.area}</small><h2>{selected.name}</h2><p>{state(selected)}</p>
  {exerciseSelector}
  {linked&&<MachineBrief station={selected.name} key={linked.key} student={info.student} plan={linked.p} exercise={linked.e}/>}
- <button className="btn lime" disabled={busy||state(selected)!=="Disponível"} onClick={()=>act({action:"start",machineId:selected.id,source:tag===selected.id?"Etiqueta":"Manual"},"Cronômetro iniciado.")}><LogIn size={18}/> Iniciar uso</button>
+ <button className="btn lime" disabled={busy||state(selected)!=="Disponível"} onClick={()=>act({action:"start",planId:alreadyDone?undefined:linked?.p.id,exerciseId:alreadyDone?undefined:linked?.e.id,machineId:selected.id,source:tag===selected.id?"Etiqueta":"Manual"},"Cronômetro iniciado.")}><LogIn size={18}/> Iniciar uso</button>
  <button className="textbtn" onClick={()=>selectMachine("")}>Escolher outro aparelho</button></section>:<>
  {machine&&<p className="formerror">Etiqueta não reconhecida. Confira o aparelho com a equipe.</p>}
  {directory&&<>
@@ -209,7 +232,7 @@ export default function StudentPortal(){
  {!directory.rows.length&&<div className="card empty"><p>{info.machines.length?"Nenhum aparelho corresponde ao filtro.":"Nenhum aparelho cadastrado."}</p></div>}
  </>}</>}</>}
  <section className="card club-panel"><h2>Minhas utilizações</h2>{info.usage.map(u=><div className="club-line" key={u.id}><div><strong>{info.machines.find(m=>m.id===u.machineId)?.name||"Aparelho"}</strong><small>{prettyDate(u.day)} · {duration(u.started,u.ended||clock)} · {u.cancelled?"Cancelado":u.ended?u.exercise+" · "+u.kg+" kg":"Em uso"}</small></div></div>)}{!info.usage.length&&<p className="helper">Seu histórico aparecerá aqui.</p>}</section></>}
- {tab==="Evolução"&&<>{latest?<><div className="club-grid"><section className="card club-stat"><small>Peso</small><strong>{fmt(latest.weight)} kg</strong></section><section className="card club-stat"><small>Massa muscular</small><strong>{fmt(latest.muscle)} kg</strong></section><section className="card club-stat"><small>Gordura corporal</small><strong>{fmt(latest.fat)} %</strong></section></div><PhysicalChart list={assess}/></>:<section className="card empty">{info.offer && !(info.offer.evolution??info.offer.vip)?"Seu plano não inclui o painel detalhado de evolução. Consulte a academia.":"Nenhuma avaliação física registrada."}</section>}<PhotoComparison key={info.student.id+"-photos"} studentId={info.student.id}/><section className="card club-panel"><h2>Meta pessoal</h2><p>{info.student.goal||"A definir"}</p><small>{info.student.goalStatus||"Em andamento"} {info.student.goalDate?"· "+prettyDate(info.student.goalDate,true):""}</small></section></>}
+ {tab==="Evolução"&&<>{(info.admin||!info.offer||(info.offer.evolution??info.offer.vip))&&<TrainingChart sessions={sessions} day={todayKey}/>}{latest?<><div className="club-grid"><section className="card club-stat"><small>Peso</small><strong>{fmt(latest.weight)} kg</strong></section><section className="card club-stat"><small>Massa muscular</small><strong>{fmt(latest.muscle)} kg</strong></section><section className="card club-stat"><small>Gordura corporal</small><strong>{fmt(latest.fat)} %</strong></section></div><PhysicalChart list={assess}/></>:<section className="card empty">{info.offer && !(info.offer.evolution??info.offer.vip)?"Seu plano não inclui o painel detalhado de evolução. Consulte a academia.":"Nenhuma avaliação física registrada."}</section>}<PhotoComparison key={info.student.id+"-photos"} studentId={info.student.id}/><section className="card club-panel"><h2>Meta pessoal</h2><p>{info.student.goal||"A definir"}</p><small>{info.student.goalStatus||"Em andamento"} {info.student.goalDate?"· "+prettyDate(info.student.goalDate,true):""}</small></section></>}
  {tab==="Ranking"&&<><section className="card club-panel"><div className="cardhead"><h2>Ranking do mês</h2><Trophy/></div>{info.ranking.map(r=><div key={r.position} className={"club-line "+(r.isMe?"portal-me":"")}><span className={"club-position pos"+r.position}>{r.position}º</span><div><strong>{r.name}{r.isMe?" (você)":""}</strong></div><b>{r.points} pts</b></div>)}{!info.ranking.length&&<p className="helper">{info.offer?.ranking===false?"Seu plano não inclui acesso ao ranking.":"Ainda não há pontuações neste mês."}</p>}<p className="helper">Pontuação por consistência e conclusão, com limites diários. Nomes de outros alunos são abreviados.</p></section><section className="card club-panel"><h2>Desafios</h2>{info.challenges.map(c=>{const progress=new Set((c.metric==="Presenças"?checks:sessions.filter(s=>s.items.every(i=>i.done))).filter(x=>x.date>=c.start&&x.date<=c.end).map(x=>x.date)).size;return <div className="club-offer" key={c.id}><h3>{c.name}</h3><p>{c.description}</p><div className="track"><i style={{width:Math.min(100,100*progress/c.target)+"%"}}/></div><small>{progress}/{c.target} dias · até {prettyDate(c.end)} · {progress>=c.target?"Meta cumprida":"Em andamento"}</small></div>})}{!info.challenges.length&&<p className="helper">Nenhum desafio ativo.</p>}</section><section className="card club-panel"><h2>Minhas premiações</h2>{info.awards.map(a=><div className="club-line" key={a.month}><Gift/><div><strong>{a.prize}</strong><small>{a.position}º lugar · {a.month} · {a.delivered?"Entregue":"A retirar"}</small></div></div>)}{!info.awards.length&&<p className="helper">Seus prêmios mensais aparecerão aqui.</p>}</section></>}
  {tab==="Meu plano"&&<section className="card club-panel"><h2>Minha assinatura</h2>{info.offer&&info.sub?<><div className={"club-offer "+(info.offer.vip?"vip":"")}><span className="pill neutral">{info.offer.vip?"VIP":"Plano regular"}</span><h2>{info.offer.name}</h2><strong>{brl(info.sub.price)}</strong><small>{info.offer.period} · {info.sub.due<today()&&info.sub.status==="Ativo"?"Vencido":info.sub.status}</small><p>Vencimento: {prettyDate(info.sub.due,true)}</p><ul>{info.offer.benefits.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul></div><p className="helper">Para pagamentos ou mudanças de plano, procure a recepção.</p></>:<p className="helper">Nenhum plano contratado no portal. Entre em contato com a academia.</p>}</section>}
  <MobileNav items={portalNav} primary={["Treino","Aparelhos","Evolução","Cartão"]} current={tab} onSelect={navigateTab}/>

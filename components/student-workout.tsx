@@ -1,4 +1,6 @@
 "use client";
+import {SeriesDialog,type PanelControls} from "./series-panel";
+import {previousItem,describe,kgText} from "../lib/training";
 import {useRef,useState,type FormEvent} from "react";
 import {CalendarDays,Check,CheckCircle2,ChevronDown,ChevronRight,Clock3,Dumbbell,Flag,Play,QrCode,Timer,X,History,ArrowRight,Activity,Printer} from "lucide-react";
 import type {Plan,Session,Machine,IllustrationProfile} from "@/lib/gym";
@@ -9,6 +11,7 @@ type Exercise=Plan["exercises"][number];
 type Station=Pick<Machine,"id"|"name"|"area"|"status">;
 export type RestTimer={label:string;seconds:number;end:number};
 type Props={
+ controls?:PanelControls;
  studentProfile?:IllustrationProfile;onPrint?:()=>void;
  date:string;plans:Plan[];plan?:Plan;sessions:Session[];machines:Station[];
  occupied:string[];activeMachine?:string;busy:boolean;checked:boolean;clock:number;rest:RestTimer|null;
@@ -16,8 +19,9 @@ type Props={
  record:(planId:string,exerciseId:string,kg:number,sets:number,reps:string,done:boolean)=>Promise<boolean>;
  startRest:(label:string,seconds:number)=>void;stopRest:()=>void
 };
-export function StudentWorkout({studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
+export function StudentWorkout({controls,studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
  const [filter,setFilter]=useState<"all"|"pending"|"done">("all"),[editing,setEditing]=useState("");
+ const [logging,log]=useState("");
  const [motion,setMotion]=useState<Exercise|null>(null);
  const [history,setHistory]=useState("");
  const [formError,setFormError]=useState("");
@@ -28,13 +32,14 @@ export function StudentWorkout({studentProfile,onPrint,date,plans,plan,sessions,
  // A sessão existente é um retrato do que foi executado; não altera a prescrição nem apaga o histórico.
  const done=(e:Exercise)=>!!session?.items.find(i=>i.id===e.id)?.done;
  const exercises=plan?.exercises||[],finished=exercises.filter(done).length,total=exercises.length;
- const progress=total?Math.round(100*finished/total):0,next=exercises.find(e=>!done(e)),todayIndex=weekdays(date);
+ const progress=total?Math.round(100*finished/total):0,next=exercises.find(e=>!done(e)&&e.machineId===activeMachine)||exercises.find(e=>!done(e)&&(!e.machineId||(!occupied.includes(e.machineId)&&machines.some(m=>m.id===e.machineId&&m.status==="Disponível"))))||exercises.find(e=>!done(e)),todayIndex=weekdays(date);
  const shown=exercises.filter(e=>filter==="all"||(filter==="done"?done(e):!done(e)));
  const otherSessions=sessions.filter(s=>s.date<=date&&s.planId===plan?.id).sort((a,b)=>b.date.localeCompare(a.date));
  const scheduled=plans.filter(p=>p.days.includes(todayIndex));
- const timeLeft=rest?Math.max(0,Math.ceil((rest.end-clock)/1000)):0;
+ const timeLeft=rest?Math.min(rest.seconds,Math.max(0,Math.ceil((rest.end-clock)/1000))):0;
  const restText=Math.floor(timeLeft/60)+":"+String(timeLeft%60).padStart(2,"0");
- function selectPlan(id:string){if(weekly.current)weekly.current.open=false;choose(id);window.scrollTo(0,0);setFilter("all");setEditing("");setFormError("")}
+ const selected=exercises.find(e=>e.id===logging);
+ function selectPlan(id:string){log("");if(weekly.current)weekly.current.open=false;choose(id);window.scrollTo(0,0);setFilter("all");setEditing("");setFormError("")}
  function jumpNext(){if(!next)return;setFilter("all");requestAnimationFrame(()=>{const item=refs.current[next.id];item?.focus({preventScroll:true});item?.scrollIntoView({behavior:window.matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth",block:"center"})})}
  async function submit(ev:FormEvent<HTMLFormElement>,e:Exercise,complete:boolean){
   ev.preventDefault();if(!plan||busy)return;
@@ -69,19 +74,23 @@ export function StudentWorkout({studentProfile,onPrint,date,plans,plan,sessions,
    <div role="group" className="workout-filter" aria-label="Filtrar exercícios">{([["all","Todos",total],["pending","Pendentes",total-finished],["done","Concluídos",finished]] as const).map(([k,t,n])=><button key={k} type="button" aria-pressed={filter===k} onClick={()=>setFilter(k)}>{t} <span>{n}</span></button>)}</div>
    <div className="workout-exercises">{shown.map(e=>{
     const m=machines.find(m=>m.id===e.machineId),x=session?.items.find(i=>i.id===e.id),completed=!!x?.done,using=!!m&&activeMachine===m.id,machineStatus=m?(using?"Em uso por você":occupied.includes(m.id)?"Ocupado":m.status):"",animation=motionFor(e.name,m?.name,e.movementId);
-    const previous=otherSessions.filter(s=>s.date<date).map(s=>({date:s.date,item:s.items.find(i=>i.id===e.id&&i.done)})).find(s=>s.item);
+    const previous=previousItem(sessions,e,date);
     return <article tabIndex={-1} ref={node=>{refs.current[e.id]=node}} key={e.id} className={"card workout-exercise "+(completed?"is-complete ":"")+(next?.id===e.id?"is-next":"")}>
      <div className="exercise-main"><ExerciseThumbnail movementId={e.movementId} station={m?.name} name={e.name} profile={visualProfile} onClick={()=>setMotion(e)}/><div className="exercise-content"><div className="exercise-state"><span>{completed?<><CheckCircle2 size={14}/> Concluído</>:next?.id===e.id?<><Flag size={13}/> Próximo</>:"Exercício "+(exercises.indexOf(e)+1)}</span>{animation&&<small>{animation.area}</small>}</div><h3>{e.name}</h3><p>{m?m.name:e.machineId?"Aparelho não encontrado":"Sem aparelho vinculado"}</p>{m&&<span className={"exercise-machine-state "+(machineStatus==="Disponível"?"free":using?"using":"unavailable")}>{machineStatus}</span>}</div></div>
      <div className="exercise-metrics"><div><small>Séries</small><strong>{e.sets}</strong></div><div><small>Repetições</small><strong>{e.reps}</strong></div><div><small>Carga</small><strong>{fmt(e.kg,Number.isInteger(e.kg)?0:1)}<span> kg</span></strong></div><div><small>Descanso</small><strong>{e.rest}<span> s</span></strong></div></div>
-     {completed&&x&&<div className="exercise-actual"><Check size={15}/><span>Registrado: {x.sets} × {x.reps} · {fmt(x.kg,Number.isInteger(x.kg)?0:1)} kg</span></div>}
-     {previous?.item&&<p className="exercise-previous"><History size={14}/> Última sessão: {fmt(previous.item.kg,Number.isInteger(previous.item.kg)?0:1)} kg · {prettyDate(previous.date)}</p>}
+     {completed&&x&&<div className="exercise-actual"><Check size={15}/><span>{describe(x)}</span></div>}
+     {!completed&&x?.rounds&&<p className="td-started">{x.rounds.length} de {e.sets} séries salvas</p>}
+     {x?.feedback&&<p className="td-prev">{x.feedback.level} · {x.feedback.readAt?"Visto pela equipe":"Relato enviado"}</p>}
+     {previous?.item&&<p className="exercise-previous"><History size={14}/> Última sessão · {kgText(previous.item.kg)} · {prettyDate(previous.date)}</p>}
      {e.guide&&<details className="exercise-guide"><summary>Orientação do professor <ChevronDown size={16}/></summary><p>{e.guide}</p></details>}
-     <div className="exercise-buttons">{animation&&<button type="button" className="btn outline compact" onClick={()=>setMotion(e)}><Play size={15}/> Movimento</button>}
-      {m&&!completed&&<button type="button" className="btn lime compact" disabled={busy||(!activeMachine&&(occupied.includes(m.id)||m.status!=="Disponível"))} onClick={()=>openMachine(m.id,plan.id,e.id)}><QrCode size={17}/>{using?"Finalizar aparelho":activeMachine?"Encerrar uso atual":machineStatus==="Disponível"?"Usar aparelho":machineStatus}</button>}
-      {!using&&<button type="button" className={"btn compact "+(!m&&!completed?"lime":"outline")} disabled={busy} aria-expanded={editing===e.id} onClick={()=>{setEditing(editing===e.id?"":e.id);setFormError("")}}>{completed?"Editar registro":m?"Registro manual":"Registrar execução"} <ChevronRight size={15}/></button>}
+     <div className="exercise-buttons">
+      {controls&&!using&&<button type="button" className={"btn compact "+(completed||m&&!x?.rounds?"outline":"lime")} disabled={busy} onClick={()=>{setEditing("");log(e.id)}}><Dumbbell size={16}/>{completed?"Resultado e feedback":x?.rounds?"Continuar séries":"Série por série"}</button>}
+      {animation&&<button type="button" className="btn outline compact" onClick={()=>setMotion(e)}><Play size={15}/> Movimento</button>}
+      {m&&!completed&&<button type="button" className="btn lime compact" disabled={busy||(!activeMachine&&(occupied.includes(m.id)||m.status!=="Disponível"))} onClick={()=>openMachine(m.id,plan.id,e.id)}><QrCode size={17}/>{using?"Continuar no aparelho":activeMachine?"Encerrar uso atual":machineStatus==="Disponível"?"Usar aparelho":machineStatus}</button>}
+      {!using&&!x?.rounds&&<button type="button" className="btn compact outline" disabled={busy} aria-expanded={editing===e.id} onClick={()=>{setEditing(editing===e.id?"":e.id);setFormError("")}}>{completed?"Editar registro":m?"Registro manual":"Registrar execução"} <ChevronRight size={15}/></button>}
       {!completed&&e.rest>0&&<button className="btn outline compact" type="button" onClick={()=>startRest(e.name,e.rest)} aria-label={"Cronometrar descanso de "+e.name}><Timer size={16}/> Descanso</button>}
      </div>
-     {editing===e.id&&!using&&<form className="exercise-registration" key={e.id+String(completed)} onSubmit={ev=>void submit(ev,e,true)}>
+     {editing===e.id&&!using&&!x?.rounds&&<form className="exercise-registration" key={e.id+String(completed)} onSubmit={ev=>void submit(ev,e,true)}>
       <h4>O que você realizou</h4>
       <div className="exercise-form-fields"><label>Séries<input name="sets" type="number" inputMode="numeric" required min="1" max="50" defaultValue={x?.sets??e.sets}/></label><label>Repetições<input name="reps" required maxLength={90} defaultValue={x?.reps??e.reps}/></label><label>Carga (kg)<input name="kg" required type="number" inputMode="decimal" min="0" max="2000" step=".1" defaultValue={x?.kg??e.kg}/></label></div>
       {formError&&<p className="formerror" role="alert">{formError}</p>}
@@ -90,8 +99,9 @@ export function StudentWorkout({studentProfile,onPrint,date,plans,plan,sessions,
      </form>}
     </article>
    })}{!shown.length&&<div className="card empty">{filter==="done"?"Nenhum exercício concluído ainda.":filter==="pending"?"Todos os exercícios já foram concluídos.":"Nenhum exercício cadastrado."}</div>}</div>
-   {otherSessions.length>0&&<section className="card workout-history"><div className="workout-section-title"><h3><History size={18}/> Histórico desta ficha</h3></div>{otherSessions.slice(0,12).map(s=><div key={s.id}><button type="button" aria-expanded={history===s.id} onClick={()=>setHistory(history===s.id?"":s.id)}><div><strong>{prettyDate(s.date,true)}</strong><small>{s.items.filter(i=>i.done).length} de {s.items.length} exercícios concluídos</small></div><ChevronDown size={18}/></button>{history===s.id&&<div className="workout-history-items">{s.items.map(i=><p key={i.id}><span>{i.done?"✓ ":"○ "}{i.name}</span><b>{i.sets} × {i.reps} · {fmt(i.kg,1)} kg</b></p>)}</div>}</div>)}</section>}
+   {otherSessions.length>0&&<section className="card workout-history"><div className="workout-section-title"><h3><History size={18}/> Histórico desta ficha</h3></div>{otherSessions.slice(0,12).map(s=><div key={s.id}><button type="button" aria-expanded={history===s.id} onClick={()=>setHistory(history===s.id?"":s.id)}><div><strong>{prettyDate(s.date,true)}</strong><small>{s.items.filter(i=>i.done).length} de {s.items.length} exercícios concluídos</small></div><ChevronDown size={18}/></button>{history===s.id&&<div className="workout-history-items">{s.items.map(i=><p key={i.id}><span>{i.done?"✓ ":"○ "}{i.name}</span><b>{i.done||i.rounds?describe(i):"Pendente"}</b></p>)}</div>}</div>)}</section>}
   </>:<div className="card workout-empty"><Dumbbell size={38}/><h3>Sua ficha ainda não foi criada</h3><p>Peça ao professor para cadastrar sua rotina de treino.</p></div>}
+  {controls&&selected&&plan&&<SeriesDialog {...controls} key={plan.id+selected.id+date} plan={plan} exercise={selected} sessions={sessions} day={date} profile={visualProfile} station={machines.find(m=>m.id===selected.machineId)?.name} onClose={()=>log("")}/>}
   {motion&&<MotionDialog movementId={motion.movementId} station={machines.find(m=>m.id===motion.machineId)?.name} key={motion.id} name={motion.name} guide={motion.guide} profile={visualProfile} onClose={()=>setMotion(null)}/>}
  </section>
 }

@@ -1,6 +1,28 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Treino por série, evolução e monitor da equipe
+
+Consulte **Instalação no projeto existente** abaixo para atualizar pelo PowerShell e pelo Coolify. Este é um pacote cumulativo. As novidades a seguir usam os registros JSON das sessões e os volumes existentes. Para quem já instalou a versão de simulações, não há alteração de esquema, dependência ou configuração do Coolify.
+
+### Portal do aluno
+
+1. Abra **Treino**, escolha a ficha e toque em **Série por série**. Confira a carga e as repetições efetivamente realizadas antes de confirmar. Havendo registro anterior da mesma série no mesmo exercício e aparelho, ele aparece como referência. A orientação do professor permanece no topo.
+2. Para usar o aparelho com etiqueta QR ou NFC, inicie o uso na página **Aparelhos**. Quando houver mais de uma opção, selecione o exercício correto. O registro por série aparece quando o aparelho está ligado ao exercício. Se optar por registrar apenas o uso, a ficha continua separada.
+3. Toque em **Concluir série**. A confirmação do servidor salva o resultado. Para retomar no mesmo dia, reabra a ficha. Em caso de falha ou conflito, atualize e confira as séries antes de repetir. O registro exige conexão. Som e vibração são opcionais e dependem do aparelho e navegador com a página visível. O intervalo usa o tempo da ficha. Ele pode ser pulado.
+4. Toque em uma série para corrigir. No final, escolha como foi o exercício, escreva uma observação opcional e conclua. No aparelho, concluir também libera o uso quando o tempo mínimo tiver passado. O cancelamento libera o aparelho sem pontos e conserva o que já foi salvo. Para encerrar antes, confirme apenas as séries feitas. Para corrigir depois, abra **Resultado e feedback** na ficha e reabra o exercício.
+5. É possível relatar desconforto antes da primeira série. O aviso aparece no **Monitor de treinos** após o envio. Ele fica protegido contra substituição pelo aluno até a leitura. Em caso de desconforto, interrompa o exercício e fale diretamente com a equipe. O painel é consultado pelos professores e não envia alertas de emergência.
+6. Em **Evolução**, nos planos com acesso, escolha o exercício, o período e a métrica. Toque em um ponto ou use as setas. O histórico considera execuções concluídas com o mesmo nome, aparelho e configuração de movimento. O recorde compara todas as datas. A variação compara o primeiro e o último valor calculável do período. Cada ponto representa uma execução e o espaçamento é uniforme.
+
+O volume soma, para cada série, a carga registrada multiplicada pelas repetições. Para a modalidade antiga, aceita repetições iguais ou uma contagem por série separada por vírgulas, ponto e vírgula ou barras. Uma série sem carga ou uma contagem indefinida, por tempo ou em faixa impede o cálculo do volume daquela execução. A informação original permanece no histórico. Registre a carga na mesma unidade e segundo o mesmo critério ao longo dos treinos.
+
+### Equipe
+
+- Em **Monitor de treinos**, professores e administradores podem pesquisar alunos e exercícios, abrir a ficha e marcar um relato como lido pela equipe. Use **Atualizar** para buscar novos relatos. O aluno vê a confirmação de leitura ao atualizar a ficha. A academia mantém o acesso de todos os professores ativos aos alunos.
+- A revisão da ficha é uma data opcional no formulário do treino. O monitor mostra revisões em até sete dias e reavaliações em até 14 dias, incluindo atrasos. A última avaliação determina a data de reavaliação.
+- **Sem registros** indica que o último treino com ao menos uma série salva ou exercício concluído ocorreu há sete dias ou mais. **Carga estável** exige uma referência de 30 a 90 dias atrás e ao menos duas datas recentes sem superar a referência, uma nos últimos sete dias. **Recordes** reúne os novos máximos dos últimos sete dias. A equipe decide se a ficha deve mudar. Nenhuma carga prescrita é alterada automaticamente.
+- Antes de liberar, teste com um cadastro de teste sem a marca de demonstração. Salve uma série, reabra a ficha, corrija, termine, confira o gráfico, envie uma observação e confirme a leitura pelo professor. Faça também um teste com a etiqueta física e com o aviso sonoro no celular da academia.
+
 ## Simulações de postura e movimento
 
 A atualização reúne 21 movimentos. Há duas versões de leg press, extensora, flexora sentada, flexora deitada, adutora, abdutora, supino na máquina, supino com barra, puxada, remada, dois desenvolvimentos, tríceps na polia, rosca direta, elevação lateral, três agachamentos, panturrilha e abdominal.
@@ -28,7 +50,7 @@ Esta atualização se aplica ao projeto independente Tribo do Corpo Academia que
 
 ### Instalação no projeto existente
 
-1. Salve o arquivo Tribo_Simulacoes_Postura_Movimento.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
+1. Salve o arquivo Tribo_Treino_Inteligente.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
 2. Guarde uma cópia do PostgreSQL e do volume de fotos da academia antes da publicação. Não apague os volumes nem substitua as variáveis do Coolify.
 
 ```powershell
@@ -38,7 +60,7 @@ git -C "C:\Projetos\tribo-do-corpo" status --short --branch
 3. Na pasta correta e com os arquivos salvos, extraia o pacote. O parâmetro -Force substitui arquivos de mesmo nome. O pacote não inclui dados de alunos, senhas, .env, Dockerfile ou compose.yaml.
 
 ```powershell
-Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Simulacoes_Postura_Movimento.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Treino_Inteligente.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
 ```
 
 4. Entre na pasta do projeto. Confira os arquivos modificados e os novos. Conserve a estrutura de diretórios do ZIP.
@@ -56,6 +78,7 @@ git status --short
 ```powershell
 npm.cmd ci
 node tests/revisao.mjs
+node tests/series.mjs
 node tests/movimento.mjs
 npm.cmd run check
 npm.cmd run build
@@ -64,14 +87,14 @@ npm.cmd run build
 6. Após conferir o resultado e confirmar que está na branch main do projeto, prepare as mudanças. Verifique o conteúdo selecionado antes de criar o commit. Se houver arquivos inesperados ou dados privados, interrompa antes de enviar.
 
 ```powershell
-git add -- app components lib db tests/revisao.mjs tests/movimento.mjs package.json package-lock.json README.md
+git add -- app components lib db tests/revisao.mjs tests/movimento.mjs tests/series.mjs package.json package-lock.json README.md
 git diff --cached --stat
 ```
 
 7. Execute o commit. Se for bem-sucedido, publique a versão no seu repositório.
 
 ```powershell
-git commit -m "Melhora as simulacoes de postura e movimento nas fichas e nos aparelhos"
+git commit -m "Adiciona registro por serie, evolucao de cargas e monitor da equipe"
 ```
 
 ```powershell

@@ -8,6 +8,7 @@ import {
 } from "react";
 import { X, Plus, Trash2, Save, Check, Dumbbell, Timer, Play, RotateCcw, QrCode, Download, Search, GraduationCap } from "lucide-react";
 import {
+  summarizeRounds,
   today,
   week,
   prettyDate,
@@ -293,6 +294,7 @@ export function PlanForm({
       minutes: Number(fv(f, "minutes")),
       days: f.getAll("day").map(Number),
       exercises: ex,
+      reviewDate:fv(f,"reviewDate")||null,
       illustrationProfile:visual==="student"?undefined:visual,
       notes: fv(f, "notes"),
     });
@@ -331,6 +333,7 @@ export function PlanForm({
             defaultValue={value?.minutes || 45}
           />
         </label>
+        <label>Revisar ficha em (opcional)<input type="date" name="reviewDate" defaultValue={value?.reviewDate??""}/></label>
         <div className="wide plan-illustration-choice">
           <div><label>Modelo visual da ficha
             <select value={visual} onChange={e=>setVisual(e.target.value as typeof visual)}>
@@ -531,6 +534,13 @@ export function SessionForm({
               </p>
             )}
             {e.guide&&<p className="helper">{e.guide}</p>}
+            {e.feedback&&<p className="td-guide">{e.feedback.level} · {e.feedback.note||"Sem observações"}</p>}
+            {e.rounds?<div className="td-coach-sets">
+              {e.rounds.map((r,j)=><div key={j}><strong>{j+1}ª</strong>
+                 <label>Reps ou tempo<input required maxLength={90} value={r.reps} onChange={a=>patch(i,summarizeRounds(e.rounds!.map((v,n)=>n===j?{...v,reps:a.target.value}:v)))}/></label>
+                 <label>Carga (kg)<input required type="number" step=".01" min="0" max="2000" value={r.kg} onChange={a=>patch(i,summarizeRounds(e.rounds!.map((v,n)=>n===j?{...v,kg:Number(a.target.value)}:v)))}/></label>
+              </div>)}
+            </div>:
             <div className="threefields">
               <label>
                 Séries
@@ -564,7 +574,7 @@ export function SessionForm({
                   onChange={(a) => patch(i, { kg: Number(a.target.value) })}
                 />
               </label>
-            </div>
+            </div>}
             <button type="button" className="btn outline compact session-rest" onClick={()=>startRest(e.name,e.rest)} disabled={e.rest===0}><Timer size={15}/> Descanso · {e.rest}s</button>
           </div>
         ))}

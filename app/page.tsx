@@ -63,7 +63,10 @@ import {
 } from "@/components/assessment-sheet";
 import { previousAssessment } from "@/lib/assessment";
 import { Finance } from "@/components/gym-finance";
-import { Management, TrainingProgress } from "@/components/gym-insights";
+import {TrainingCenter} from "@/components/training-center";
+import {TrainingChart} from "@/components/training-chart";
+import {describe} from "@/lib/training";
+import { Management } from "@/components/gym-insights";
 import { AssessmentPhotos, PhotoComparison } from "@/components/assessment-photos";
 import { Brand } from "@/components/brand";
 import { Club } from "@/components/club";
@@ -406,7 +409,8 @@ export default function Home() {
                 >
                   <input
                     type="checkbox"
-                    disabled={busy}
+                    disabled={busy||!!e.rounds}
+                    title={e.rounds?"Use Registrar cargas para revisar as séries":undefined}
                     checked={e.done}
                     onChange={() => quickCheck(i)}
                   />
@@ -416,7 +420,7 @@ export default function Home() {
                   <span className="exname">
                     {e.name}
                     <small>
-                      {e.sets} séries × {e.reps} rep.
+                      {e.rounds?e.rounds.length+" séries registradas · máx.":e.sets+" séries × "+e.reps+" rep."}
                     </small>
                   </span>
                   <span className="kg">
@@ -474,7 +478,7 @@ export default function Home() {
                           {e.name}
                         </span>
                         <b>
-                          {e.sets} × {e.reps} · {fmt(e.kg, 1)} kg
+                          {e.done||e.rounds?describe(e):"Pendente"}
                         </b>
                       </p>
                     ))}
@@ -493,6 +497,7 @@ export default function Home() {
   function openPage(id:string,target:Page) { selectStudent(id); go(target); }
   const titles: Record<Page, string> = {
     Hoje: "Hoje",
+    Monitor:"Acompanhamento de treinos",
     Painel: "Ficha do aluno",
     Alunos: "Alunos",
     Avaliações: "Avaliações físicas",
@@ -509,6 +514,7 @@ export default function Home() {
   };
   const subs: Record<Page, string> = {
     Hoje: "",
+    Monitor:"Veja os relatos dos alunos e escolha quais fichas revisar.",
     Painel: "Treino, metas e acompanhamento individual.",
     Alunos: "Acesse as fichas de todos os alunos e acompanhe os professores responsáveis.",
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
@@ -567,6 +573,9 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : page==="Monitor" ? (
+            <TrainingCenter data={data} day={date} busy={busy} reload={reload} read={s=>persist(s,false)}
+              open={row=>{openPage(row.studentId,row.group==="assessment"?"Avaliações":"Treinos");if(row.planId)setPlanPick(row.planId)}}/>
           ) : page==="Relacionamento"&&isAdmin ? (
             <RelationshipManager seedStudentId={relationshipSeed}/>
           ) : page==="Frequência"&&profile ? (
@@ -934,11 +943,14 @@ export default function Home() {
       <div className="fit-illustration"><ExerciseThumbnail movementId={e.movementId} station={m?.name} name={e.name} profile={activeVisual} onClick={()=>setTrainerMotion({exercise:e,profile:activeVisual})}/><span className="fit-index">{item?.done?"✓":i+1}</span></div>
       <div><strong>{e.name}</strong><small>{m?.name||"Peso livre"}</small>
       <div className="fit-meta"><span>{e.sets} × {e.reps}</span><span>{fmt(item?.kg??e.kg,1)} kg</span><span>{e.rest}s pausa</span></div>
-      {e.guide&&<p className="helper">{e.guide}</p>}</div>
+      {e.guide&&<p className="helper">{e.guide}</p>}
+      {item?.rounds&&<p className="td-started">{describe(item)}</p>}
+      {item?.feedback&&<p className="td-guide">{item.feedback.level} {item.feedback.note}</p>}</div>
       {m&&isAdmin&&<button className="iconbtn" title="Ver aparelho" aria-label={"Ver "+m.name} onClick={()=>open({kind:"machine",value:m})}><Dumbbell size={18}/></button>}
     </article>
   })}
 </div>
+                          {activePlan.reviewDate&&<p className="td-guide">Revisão da ficha · {prettyDate(activePlan.reviewDate,true)}</p>}
                           {activePlan.notes && (
                             <p className="inset">{activePlan.notes}</p>
                           )}
@@ -955,7 +967,7 @@ export default function Home() {
                           Crie a primeira ficha de treino para este aluno.
                         </div>
                       )}
-                      <TrainingProgress key={student.id} sessions={sessions}/>
+                      <TrainingChart key={student.id} day={date} sessions={sessions}/>
                       {historyList()}
                     </div>
                     {checklist()}

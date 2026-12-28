@@ -1,7 +1,7 @@
 import {DB,database} from "@/db/portable";
 import {currentUser,sameOrigin} from "@/lib/portable-auth";
 import {z} from "zod";
-import {today, type Entry, type Student, type Machine, type Plan, type Session, sessionFor} from "@/lib/gym";
+import {setEntry,responseEntry,summarizeRounds,today, type Entry, type Student, type Machine, type Plan, type Session, sessionFor} from "@/lib/gym";
 import {defaultSettings, rank, monthNow, type ClubRecord, type Offer, type Subscription, type Usage, type Member, type Settings, type Award} from "@/lib/club";
 const respond=(v:unknown,status=200)=>Response.json(v,{status,headers:{"Cache-Control":"private, no-store"}});
 const db=()=>DB;
@@ -57,20 +57,96 @@ export async function POST(req:Request){
  const current=await entries(s.owner),data=current.map(x=>x.data),rs=await records(s.owner),cfg=rs.find((r):r is Settings=>r.kind==="settings")||defaultSettings;
  const student=(sid:string)=>data.find((r):r is Student=>r.kind==="student"&&r.id===sid);
  const action=b.action;
- if(["start","end","presence","session"].includes(action)){
+ if(["start","end","presence","session","series"].includes(action)){
    const st=student(s.studentId);if(!st)return respond({error:"Aluno não encontrado."},404);
    const sub=rs.find((r):r is Subscription=>r.kind==="subscription"&&r.studentId===st.id);
    if(action==="start"){
      if(!s.admin && rs.some(r=>r.kind==="offer"&&r.id===sub?.offerId&&r.equipment===false))return respond({error:"O plano contratado não inclui aparelhos conectados."},403);
      if(sub?.status==="Pausado")return respond({error:"Plano pausado. Procure a recepção."},409);
      const machine=data.find((r):r is Machine=>r.kind==="machine"&&r.id===b.machineId);if(!machine||machine.status!=="Disponível")return respond({error:"Aparelho indisponível."},409);
+     const target=data.find((p):p is Plan=>p.kind==="plan"&&p.id===b.planId&&p.studentId===st.id);
+     const link=target?.exercises.find(e=>e.id===b.exerciseId&&e.machineId===machine.id);
+     if((b.planId||b.exerciseId)&&!link)return respond({error:"Selecione um exercício deste aparelho."},409);
      const uid=crypto.randomUUID(),now=Date.now(),attendanceDay=today();
-     const result=await db().prepare("INSERT INTO equipment_use(owner,id,machine_id,student_id,started,ended,day,payload) SELECT ?,?,?,?,?,NULL,?,? WHERE NOT EXISTS (SELECT 1 FROM equipment_use WHERE owner=? AND ended IS NULL AND (machine_id=? OR student_id=?))").bind(s.owner,uid,machine.id,st.id,now,attendanceDay,JSON.stringify({exercise:"",sets:0,reps:"",kg:0,source:b.source==="Etiqueta"?"Etiqueta":"Manual"}),s.owner,machine.id,st.id).run();
+     const result=await db().prepare("INSERT INTO equipment_use(owner,id,machine_id,student_id,started,ended,day,payload) SELECT ?,?,?,?,?,NULL,?,? WHERE NOT EXISTS (SELECT 1 FROM equipment_use WHERE owner=? AND ended IS NULL AND (machine_id=? OR student_id=?))").bind(s.owner,uid,machine.id,st.id,now,attendanceDay,JSON.stringify({planId:target?.id,exerciseId:link?.id,exercise:"",sets:0,reps:"",kg:0,source:b.source==="Etiqueta"?"Etiqueta":"Manual"}),s.owner,machine.id,st.id).run();
      if(!result.meta.changes)return respond({error:"Aparelho ocupado ou aluno com outra sessão aberta. Finalize o uso anterior."},409);
      // A confirmed equipment session also records today's attendance once.
      const presence={kind:"checkin",id:"checkin:"+st.id+":"+attendanceDay,studentId:st.id,date:attendanceDay,attendanceSource:"equipment",recordedAt:new Date(now).toISOString()};
      await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,presence.id,JSON.stringify(presence)).run();
      return respond({ok:true,id:uid});
+   }
+   if(action==="series"){
+     const command=z.object({
+       planId:id,exerciseId:id,date:day,version:z.number().int().min(0),usageId:id.optional(),
+       change:z.discriminatedUnion("op",[
+         z.object({op:z.literal("set"),index:z.number().int().min(0).max(49),entry:setEntry}),
+         z.object({op:z.literal("finish"),feedback:responseEntry.optional()}),
+         z.object({op:z.literal("feedback"),feedback:responseEntry}),
+         z.object({op:z.literal("reopen")})
+       ])
+     }).safeParse(b);
+     if(!command.success)return respond({error:"Confira carga, repetições e comentário."},400);
+     const {planId,exerciseId,version,date,usageId,change}=command.data;
+     const plan=data.find((p):p is Plan=>p.kind==="plan"&&p.id===planId&&p.studentId===st.id);
+     const e=plan?.exercises.find(e=>e.id===exerciseId);
+     if(!plan||!e)return respond({error:"Exercício não encontrado na sua ficha."},404);
+     const now=Date.now(),stamp=new Date(now).toISOString();
+     const conflict=()=>respond({error:"A sessão mudou. Atualize a ficha e confira as séries salvas."},409);
+     const client=await database().connect();
+     try{
+       await client.query("BEGIN");
+       // Ordem de bloqueio idêntica à finalização simples. Nenhuma série cria uma nova utilização.
+       const open=await client.query("SELECT id,started,day,machine_id,payload FROM equipment_use WHERE owner=$1 AND student_id=$2 AND ended IS NULL FOR UPDATE",[s.owner,st.id]);
+       const usage=open.rows[0],meta=usage?JSON.parse(usage.payload):{};
+       if(usageId){
+         if(!usage||usage.id!==usageId||usage.day!==date||usage.machine_id!==e.machineId||
+           (meta.planId&&(meta.planId!==planId||meta.exerciseId!==exerciseId)))throw Error("changed");
+       }else if(date!==today()||(usage&&usage.machine_id===e.machineId&&change.op!=="feedback"))throw Error("changed");
+       const template=sessionFor(plan,date,data.filter((r):r is Machine=>r.kind==="machine"));
+       const row=current.find(r=>r.data.id===template.id);
+       if((row?.version??0)!==version)throw Error("changed");
+       const session=row?.data??template;
+       if(session.kind!=="session"||session.studentId!==st.id||session.planId!==planId||session.date!==date)throw Error("changed");
+       const item=session.items.find(x=>x.id===exerciseId);
+       if(!item||item.machineId!==e.machineId||item.name!==e.name)throw Error("changed");
+       const rounds=[...(item.rounds??[])];
+       if(item.feedback?.level==="Dor ou desconforto"&&!item.feedback.readAt&&"feedback" in change&&change.feedback)throw Error("pending");
+       if(change.op==="set"){
+         if(item.done||change.index>rounds.length||change.index>=e.sets&&change.index>=rounds.length)throw Error("changed");
+         rounds[change.index]=change.entry;
+         Object.assign(item,summarizeRounds(rounds));
+         if(usageId&&!meta.planId)await client.query("UPDATE equipment_use SET payload=$1 WHERE owner=$2 AND id=$3",
+          [JSON.stringify({...meta,planId,exerciseId}),s.owner,usageId]);
+       }else if(change.op==="feedback"){
+         if(!rounds.length&&!item.done&&change.feedback.level!=="Dor ou desconforto")throw Error("changed");
+         item.feedback={...change.feedback,at:stamp};
+       }else if(change.op==="reopen"){
+         if(!item.done||!rounds.length||usageId)throw Error("changed");
+         item.done=false;
+       }else{
+         if(item.done||!rounds.length)throw Error("changed");
+         item.done=true;
+         if(change.feedback)item.feedback={...change.feedback,at:stamp};
+         if(usageId){
+           if(now-Number(usage.started)<cfg.minSeconds*1000)throw Error("early");
+           const ended=await client.query("UPDATE equipment_use SET ended=$1,payload=$2 WHERE owner=$3 AND id=$4 AND student_id=$5 AND ended IS NULL",
+            [now,JSON.stringify({source:meta.source,planId,exerciseId,exercise:item.name,sets:item.sets,reps:item.reps,kg:item.kg}),s.owner,usageId,st.id]);
+           if(!ended.rowCount)throw Error("changed");
+         }
+       }
+       const params=[s.owner,session.id,JSON.stringify(session)];
+       const saved=version?await client.query("UPDATE gym_entries SET payload=$3,version=version+1 WHERE owner=$1 AND id=$2 AND version=$4",[...params,version]):
+         await client.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",params);
+       if(!saved.rowCount)throw Error("changed");
+       await client.query("COMMIT");
+       return respond({ok:true,version:version+1});
+     }catch(err){
+       await client.query("ROLLBACK");
+       if(err instanceof Error&&err.message==="pending")return respond({error:"A equipe ainda precisa ler o relato de desconforto. Atualize a ficha."},409);
+       if(err instanceof Error&&err.message==="changed")return conflict();
+       if(err instanceof Error&&err.message==="early")return respond({error:"Aguarde o tempo mínimo de uso para finalizar o aparelho."},422);
+       throw err;
+     }finally{client.release()}
    }
    if(action==="end"){
      const valid=z.object({usageId:id,exercise:z.string().trim().max(90),sets:z.number().int().min(0).max(50),reps:z.string().max(90),kg:z.number().finite().min(0).max(2000),cancel:z.boolean().optional()}).safeParse(b);
@@ -91,7 +167,7 @@ export async function POST(req:Request){
          const existing=await client.query("SELECT payload FROM gym_entries WHERE owner=$1 AND id=$2 FOR UPDATE",[s.owner,session.id])
          const record:Session=existing.rowCount?JSON.parse(existing.rows[0].payload):session
          const item=record.items.find(i=>i.id===exercise.id)
-         if(!item||record.studentId!==st.id||record.planId!==plan.id)throw Error("conflict")
+         if(!item||item.rounds||record.studentId!==st.id||record.planId!==plan.id)throw Error("conflict")
          Object.assign(item,{done:true,kg:v.kg,sets:v.sets,reps:v.reps.trim()})
          const saved=await client.query(existing.rowCount?"UPDATE gym_entries SET payload=$3,version=version+1 WHERE owner=$1 AND id=$2":"INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",[s.owner,session.id,JSON.stringify(record)])
          if(!saved.rowCount)throw Error("conflict")
@@ -109,6 +185,7 @@ export async function POST(req:Request){
    const item=z.object({exerciseId:id,kg:z.number().finite().min(0).max(2000),sets:z.number().int().min(1).max(50).optional(),reps:z.string().trim().min(1).max(90).optional(),done:z.boolean()}).safeParse(b);if(!item.success||!plan.exercises.some(e=>e.id===item.data.exerciseId))return respond({error:"Exercício inválido."},400);
    const sid="sess-"+plan.id+"-"+today(),row=current.find(r=>r.data.id===sid&&r.data.kind==="session"),session=row?row.data as Session:sessionFor(plan,today(),data.filter((r):r is Machine=>r.kind==="machine"));
    if(!session.items.some(i=>i.id===item.data.exerciseId))return respond({error:"A ficha foi modificada após o início da sessão. Peça ao professor para ajustar a sessão atual."},409);
+   if(session.studentId!==st.id||session.planId!==plan.id||session.items.some(i=>i.id===item.data.exerciseId&&i.rounds))return respond({error:"Use o registro por série para este exercício."},409);
    session.items=session.items.map(i=>i.id===item.data.exerciseId?{...i,kg:item.data.kg,sets:item.data.sets??i.sets,reps:item.data.reps??i.reps,done:item.data.done}:i);
    const result=row?await db().prepare("UPDATE gym_entries SET payload=?,version=version+1 WHERE owner=? AND id=? AND version=?").bind(JSON.stringify(session),s.owner,sid,row.version).run():await db().prepare("INSERT OR IGNORE INTO gym_entries(owner,id,payload,version) VALUES(?,?,?,1)").bind(s.owner,sid,JSON.stringify(session)).run();
    return result.meta.changes?respond({ok:true}):respond({error:"Ficha alterada; atualize e tente novamente."},409);

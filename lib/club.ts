@@ -8,7 +8,7 @@ export type Challenge={kind:"challenge";id:string;name:string;description:string
 export type Winner={studentId:string;name:string;points:number;position:number;prize:string};
 export type Award={kind:"award";id:string;month:string;winners:Winner[];closedAt:string;delivered:string[]};
 export type ClubRecord=Offer|Subscription|Payment|Settings|Challenge|Award;
-export type Usage={id:string;machineId:string;studentId:string;started:number;ended:number|null;day:string;exercise:string;sets:number;reps:string;kg:number;source:"Etiqueta"|"Manual";cancelled?:boolean};
+export type Usage={planId?:string;exerciseId?:string;id:string;machineId:string;studentId:string;started:number;ended:number|null;day:string;exercise:string;sets:number;reps:string;kg:number;source:"Etiqueta"|"Manual";cancelled?:boolean};
 export type Member={email:string;studentId:string;enabled:number};
 export const defaultSettings:Settings={kind:"settings",id:"settings",name:"Tribo do Corpo Academia",prizes:["Mensalidade grátis","50% de desconto","Kit de brindes"],attendance:20,workout:30,equipment:5,assessment:30,weekly:100,challenge:200,dailyCap:100,machineCap:6,minSeconds:30,autoClose:true};
 export const brl=(num:number)=>num.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});

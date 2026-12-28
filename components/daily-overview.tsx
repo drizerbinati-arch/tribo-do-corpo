@@ -19,6 +19,11 @@ export function DailyOverview({data,day,profile,student,go,add,open,schedule,rel
   const [agenda,setAgenda]=useState<Schedule|null>(null),[failed,setFailed]=useState(false),[retry,setRetry]=useState(0);
   const [minute,setMinute]=useState(()=>academyClock().minute),[i,setIndex]=useState(6);
   const [panel,setPanel]=useState<"present"|"trained"|"planned"|null>(null);
+  const unread=useMemo(()=>{
+    const ids=new Set(data.filter(e=>e.kind==="student"&&!e.demo).map(e=>e.id));
+    return data.flatMap(e=>e.kind==="session"&&ids.has(e.studentId)?e.items.filter(i=>i.feedback&&!i.feedback.readAt):[]);
+  },[data]);
+  const pains=unread.filter(i=>i.feedback?.level==="Dor ou desconforto").length;
   const admin=profile.role==="admin";
   const stats=useMemo(()=>dailySummary(data,day),[data,day]);
   useEffect(()=>{
@@ -62,6 +67,10 @@ export function DailyOverview({data,day,profile,student,go,add,open,schedule,rel
         <strong>{value}</strong><small>{note}<ChevronRight size={15}/></small>
       </button>)}
     </div>
+    {unread.length>0&&<button className="td-summary card" onClick={()=>go("Monitor")}>
+      <ClipboardList size={21}/><span><strong>Relatos de treino · {unread.length} pendente(s)</strong>
+      <small>{pains?pains+" com dor ou desconforto":"Conferir o retorno dos alunos"}</small></span><ArrowRight size={18}/>
+    </button>}
     {panel&&<section className="card daily-list">
       <div className="daily-head"><h2>{panel==="present"?"Presenças de hoje":panel==="planned"?"Com treino previsto hoje":"Com treino concluído hoje"}</h2>
         <button className="textbtn" onClick={()=>setPanel(null)}>Fechar lista</button></div>
