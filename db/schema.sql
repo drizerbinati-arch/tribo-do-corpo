@@ -283,3 +283,33 @@ CREATE TABLE IF NOT EXISTS rewards_redemption_events (
  PRIMARY KEY(owner,redemption_id,version),
  FOREIGN KEY(owner,redemption_id) REFERENCES rewards_redemptions(owner,id) ON DELETE CASCADE
 );
+
+-- Passkeys (WebAuthn): somente credenciais públicas e desafios descartáveis.
+CREATE TABLE IF NOT EXISTS auth_passkey_users (
+ user_id text PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+ handle text NOT NULL UNIQUE
+);
+CREATE TABLE IF NOT EXISTS auth_passkeys (
+ id text PRIMARY KEY,
+ user_id text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+ label text NOT NULL,
+ public_key text NOT NULL,
+ counter bigint NOT NULL CHECK(counter BETWEEN 0 AND 4294967295),
+ transports jsonb NOT NULL DEFAULT '[]',
+ device_type text NOT NULL,
+ backed_up boolean NOT NULL DEFAULT false,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ last_used_at timestamptz
+);
+CREATE INDEX IF NOT EXISTS auth_passkeys_user_idx ON auth_passkeys(user_id);
+CREATE TABLE IF NOT EXISTS auth_passkey_challenges (
+ flow_hash text PRIMARY KEY,
+ kind text NOT NULL CHECK(kind IN ('registration','authentication')),
+ challenge text NOT NULL,
+ user_id text REFERENCES auth_users(id) ON DELETE CASCADE,
+ session_hash text,
+ label text,
+ expires_at timestamptz NOT NULL
+);
+CREATE INDEX IF NOT EXISTS auth_passkey_challenges_exp_idx ON auth_passkey_challenges(expires_at);
+CREATE INDEX IF NOT EXISTS auth_passkey_challenges_user_idx ON auth_passkey_challenges(user_id);

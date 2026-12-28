@@ -1,7 +1,8 @@
 "use client";
 import {useEffect,useState,type FormEvent} from "react";
-import {ArrowRight,Eye,EyeOff,LockKeyhole,Mail,ScanLine} from "lucide-react";
+import {ArrowRight,Eye,EyeOff,LockKeyhole,Mail,ScanLine,Fingerprint} from "lucide-react";
 import {Brand} from "@/components/brand";
+import {loginWithPasskey,passkeySupported,passkeyError} from "@/components/passkeys";
 import {cardCodePattern,cardPath} from "@/lib/student-card";
 
 function PasswordField({confirm=false,activation=false}:{confirm?:boolean;activation?:boolean}){
@@ -36,14 +37,28 @@ export default function Login(){
    return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",tick)};
  },[retry]);
  const [token,setToken]=useState(""),[staff,setStaff]=useState(false),[card,setCard]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
+ const [biometric,setBiometric]=useState(false),[passkeyBusy,setPasskeyBusy]=useState(false);
  useEffect(()=>{
+   setBiometric(passkeySupported());
    const u=new URL(location.href),s=u.searchParams.get("staff")||"",t=s||u.searchParams.get("invite")||"",qr=u.searchParams.get("ficha")||"";
    if(t){setStaff(!!s);setToken(t);history.replaceState(null,"",u.pathname)}
    if(!t&&cardCodePattern.test(qr))setCard(qr);
  },[]);
+ function redirect(role:string){
+    let dest="";
+    try{dest=sessionStorage.getItem("tribo-return")||"";sessionStorage.removeItem("tribo-return")}catch{}
+    const machine=new URL(location.href).searchParams.get("machine");
+    if(machine&&machine.length<=160)dest="/aluno?machine="+encodeURIComponent(machine);
+    location.replace(role==="admin"||role==="teacher"?(card?cardPath(card):"/"):dest.startsWith("/aluno?")?dest:"/aluno");
+ }
+ async function enterPasskey(){
+  if(busy||passkeyBusy||token)return;
+  setPasskeyBusy(true);setError("");
+  try{const d=await loginWithPasskey();redirect(d.role)}catch(e){setError(passkeyError(e));setPasskeyBusy(false)}
+ }
  async function submit(e:FormEvent<HTMLFormElement>){
   e.preventDefault();
-  if(busy||seconds>0)return;
+  if(busy||passkeyBusy||seconds>0)return;
   setBusy(true);setError("");
   try{
     const f=new FormData(e.currentTarget);
@@ -61,11 +76,7 @@ export default function Login(){
       }
     }
     if(!r.ok)throw Error(d.error||"Não foi possível entrar.");
-    let dest="";
-    try{dest=sessionStorage.getItem("tribo-return")||"";sessionStorage.removeItem("tribo-return")}catch{}
-    const machine=new URL(location.href).searchParams.get("machine");
-    if(machine&&machine.length<=160)dest="/aluno?machine="+encodeURIComponent(machine);
-    location.replace(d.role==="admin"||d.role==="teacher"?(card?cardPath(card):"/"):dest.startsWith("/aluno?")?dest:"/aluno");
+    redirect(d.role);
   }catch(e){
     setError(e instanceof TypeError||e instanceof SyntaxError?"Não foi possível conectar. Verifique a internet e tente novamente.":(e as Error).message);
     setBusy(false);
@@ -86,8 +97,9 @@ export default function Login(){
       <PasswordField activation={!!token}/>
       {token&&<PasswordField activation confirm/>}
       {error&&<p className="formerror" role="alert">{error}</p>}
-      <button className="btn lime" disabled={busy||seconds>0}>{busy?"Aguarde…":seconds>0?"Tente em "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):token?"Ativar conta":"Entrar"}<ArrowRight size={19}/></button>
+      <button className="btn lime" disabled={busy||passkeyBusy||seconds>0}>{busy?"Aguarde…":seconds>0?"Tente em "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):token?"Ativar conta":"Entrar"}<ArrowRight size={19}/></button>
     </form>
+    {!token&&biometric&&<div className="access-passkey"><div className="access-passkey-divider"><span/> ou entre sem senha <span/></div><button type="button" className="access-biometric" disabled={busy||passkeyBusy} onClick={()=>void enterPasskey()}><Fingerprint size={24}/><span>{passkeyBusy?"Confirme no dispositivo…":"Entrar com digital ou Face ID"}<small>Use uma chave de acesso já cadastrada</small></span><ArrowRight size={18}/></button></div>}
     {card&&<a href="/aluno">Voltar ao portal do aluno</a>}
     <div className="access-help"><strong>Precisa de ajuda para entrar?</strong><p>Para o primeiro acesso ou para trocar uma senha esquecida, peça um novo convite à recepção.</p></div>
    </div>

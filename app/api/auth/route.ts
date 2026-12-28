@@ -32,7 +32,7 @@ export async function POST(req:Request){
      if(!await allowAttempt("profile:"+u.id))return json({error:"Aguarde alguns minutos."},429);
      const r=await db.query<{password_hash:string}>("SELECT password_hash FROM auth_users WHERE id=$1",[u.id]);
      if(old.length>128||!r.rows[0]||!verifyPassword(old,r.rows[0].password_hash))return json({error:"Senha atual inválida."},400);
-     const client=await db.connect();try{await client.query("BEGIN");const changed=await client.query("UPDATE auth_users SET display_name=$1,password_hash=$2 WHERE id=$3 AND password_hash=$4",[name,hashPassword(password),u.id,r.rows[0].password_hash]);if(!changed.rowCount){await client.query("ROLLBACK");return json({error:"Senha alterada em outra sessão."},409)}await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.id]);await client.query("UPDATE staff_invites SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[u.id]);await client.query("COMMIT");}catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
+     const client=await db.connect();try{await client.query("BEGIN");const changed=await client.query("UPDATE auth_users SET display_name=$1,password_hash=$2 WHERE id=$3 AND password_hash=$4",[name,hashPassword(password),u.id,r.rows[0].password_hash]);if(!changed.rowCount){await client.query("ROLLBACK");return json({error:"Senha alterada em outra sessão."},409)}await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.id]);await client.query("DELETE FROM auth_passkeys WHERE user_id=$1",[u.id]);await client.query("DELETE FROM auth_passkey_challenges WHERE user_id=$1",[u.id]);await client.query("UPDATE staff_invites SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[u.id]);await client.query("COMMIT");}catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
      await db.query("DELETE FROM auth_attempts WHERE subject=$1",["profile:"+u.id]);
      return json({user:{...u,name}},200,{"Set-Cookie":cookieHeader(await createSession(u))});
    }
@@ -53,7 +53,7 @@ export async function POST(req:Request){
     if(!u){await client.query("ROLLBACK");return json({error:"Conta inválida."},400)}
     await client.query("UPDATE staff_accounts SET activated_at=now() WHERE user_id=$1",[u.id]);
     await client.query("UPDATE staff_invites SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[u.id]);
-    await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.id]);
+    await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.id]);await client.query("DELETE FROM auth_passkeys WHERE user_id=$1",[u.id]);await client.query("DELETE FROM auth_passkey_challenges WHERE user_id=$1",[u.id]);
     await client.query("COMMIT");return json({role:u.role},200,{"Set-Cookie":cookieHeader(await createSession(u))});
    }catch(e){await client.query("ROLLBACK");throw e}finally{client.release()}
  }
@@ -62,7 +62,7 @@ export async function POST(req:Request){
    if(!await allowAttempt("invite:"+hashToken(token)))return json({error:"Aguarde antes de tentar novamente."},429);
    const client=await db.connect();try{await client.query("BEGIN");const r=await client.query<{email:string;owner:string}>("SELECT email,owner FROM auth_invites WHERE token_hash=$1 AND used_at IS NULL AND expires_at>now() FOR UPDATE",[hashToken(token)]);const inv=r.rows[0];if(!inv||!(await client.query("SELECT 1 FROM club_members WHERE email=$1 AND owner=$2 AND enabled=1",[inv.email,inv.owner])).rowCount){await client.query("ROLLBACK");return json({error:"Convite expirado ou revogado."},400);}
    const u=await client.query<User>("INSERT INTO auth_users(id,email,password_hash,role) VALUES($1,$2,$3,'student') ON CONFLICT(email) DO UPDATE SET password_hash=excluded.password_hash WHERE auth_users.role='student' RETURNING id,email,role",[newId(),inv.email,hashPassword(password)]);if(!u.rows[0]){await client.query("ROLLBACK");return json({error:"Conta inválida."},400);}
-   await client.query("UPDATE auth_invites SET used_at=now() WHERE email=$1 AND owner=$2 AND used_at IS NULL",[inv.email,inv.owner]);await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.rows[0].id]);await client.query("COMMIT");return json({role:"student"},200,{"Set-Cookie":cookieHeader(await createSession(u.rows[0]))});}catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}
+   await client.query("UPDATE auth_invites SET used_at=now() WHERE email=$1 AND owner=$2 AND used_at IS NULL",[inv.email,inv.owner]);await client.query("DELETE FROM auth_sessions WHERE user_id=$1",[u.rows[0].id]);await client.query("DELETE FROM auth_passkeys WHERE user_id=$1",[u.rows[0].id]);await client.query("DELETE FROM auth_passkey_challenges WHERE user_id=$1",[u.rows[0].id]);await client.query("COMMIT");return json({role:"student"},200,{"Set-Cookie":cookieHeader(await createSession(u.rows[0]))});}catch(e){await client.query("ROLLBACK");throw e;}finally{client.release();}
  }
  return json({error:"Operação inválida."},400);
 }

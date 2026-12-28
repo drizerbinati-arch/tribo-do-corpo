@@ -278,9 +278,24 @@ export async function POST(req:Request){
  if(action==="member"){
    const p=z.object({email:z.string().email().max(254),studentId:id,enabled:z.boolean()}).safeParse(b);if(!p.success||!student(p.data.studentId)||p.data.email.toLowerCase()===s.email)return respond({error:"Informe outro e-mail válido e um aluno."},400);
    const e=p.data.email.trim().toLowerCase();
-   if(await db().prepare("SELECT id FROM auth_users WHERE email=? AND role IN ('admin','teacher')").bind(e).first())return respond({error:"Este e-mail pertence à equipe."},409);
-   const result=await db().prepare("INSERT INTO club_members(email,owner,student_id,enabled) VALUES(?,?,?,?) ON CONFLICT(email) DO UPDATE SET student_id=excluded.student_id,enabled=excluded.enabled WHERE club_members.owner=excluded.owner").bind(e,s.owner,p.data.studentId,p.data.enabled?1:0).run();
-   return result.meta.changes?respond({ok:true}):respond({error:"E-mail já vinculado a outra academia."},409);
+   const c=await database().connect();
+   try{
+    await c.query("BEGIN");
+    const account=(await c.query<{id:string;role:string}>("SELECT id,role FROM auth_users WHERE email=$1 FOR UPDATE",[e])).rows[0];
+    if(account&&account.role!=="student"){await c.query("ROLLBACK");return respond({error:"Este e-mail pertence à equipe."},409)}
+    const previous=(await c.query<{student_id:string;enabled:number}>("SELECT student_id,enabled FROM club_members WHERE email=$1 FOR UPDATE",[e])).rows[0];
+    const result=await c.query("INSERT INTO club_members(email,owner,student_id,enabled) VALUES($1,$2,$3,$4) ON CONFLICT(email) DO UPDATE SET student_id=excluded.student_id,enabled=excluded.enabled WHERE club_members.owner=excluded.owner",[e,s.owner,p.data.studentId,p.data.enabled?1:0]);
+    if(!result.rowCount){await c.query("ROLLBACK");return respond({error:"E-mail já vinculado a outra academia."},409)}
+    if(!p.data.enabled||(previous&&previous.student_id!==p.data.studentId)){
+     await c.query("UPDATE auth_invites SET used_at=now() WHERE email=$1 AND owner=$2 AND used_at IS NULL",[e,s.owner]);
+     if(account){
+      await c.query("DELETE FROM auth_sessions WHERE user_id=$1",[account.id]);
+      await c.query("DELETE FROM auth_passkeys WHERE user_id=$1",[account.id]);
+      await c.query("DELETE FROM auth_passkey_challenges WHERE user_id=$1",[account.id]);
+     }
+    }
+    await c.query("COMMIT");return respond({ok:true});
+   }catch(err){await c.query("ROLLBACK");throw err}finally{c.release()}
  }
  if(action==="close"){
    const m=month.safeParse(b.month);if(!m.success||m.data>=monthNow())return respond({error:"Só é possível encerrar meses anteriores."},422);

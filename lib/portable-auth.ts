@@ -1,4 +1,5 @@
 import {randomBytes,randomUUID,createHash,scryptSync,timingSafeEqual} from "node:crypto";
+import type {PoolClient} from "pg";
 import {database,initDb} from "@/db/portable";
 export type Role="admin"|"teacher"|"student";
 export type User={id:string;email:string;role:Role;owner:string;name:string;isOwner:boolean};
@@ -14,7 +15,7 @@ export function cookie(req:Request,name:string){return (req.headers.get("cookie"
 export async function currentUser(req:Request):Promise<User|null>{const token=cookie(req,"tribo_session");if(!/^[a-f0-9]{64}$/.test(token))return null;await initDb();const result=await database().query<User>("SELECT "+userColumns+" FROM auth_sessions s JOIN auth_users u ON u.id=s.user_id"+userJoins+"WHERE s.token_hash=$1 AND s.expires_at>now() AND "+userAllowed,[hashToken(token)]);return result.rows[0]||null;}
 export function sameOrigin(req:Request){const origin=req.headers.get("origin");if(!origin)return false;try{const allowed=new URL(process.env.APP_URL||req.url).origin;return origin===allowed;}catch{return false;}}
 export async function bootstrap(){await initDb();const email=normalize(process.env.ADMIN_EMAIL||""),p=process.env.ADMIN_PASSWORD||"";if(!email||!validPassword(p)||!email.includes("@"))return;if((await database().query("SELECT 1 FROM auth_users WHERE role='admin' LIMIT 1")).rowCount)return;await database().query("INSERT INTO auth_users(id,email,password_hash,role) SELECT $1,$2,$3,'admin' WHERE NOT EXISTS(SELECT 1 FROM auth_users WHERE role='admin') ON CONFLICT DO NOTHING",["academy-admin",email,hashPassword(p)]);}
-export async function createSession(user:{id:string}){const token=randomBytes(32).toString("hex");await database().query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hashToken(token),user.id]);return token;}
+export async function createSession(user:{id:string},client?:PoolClient){const token=randomBytes(32).toString("hex");await (client||database()).query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hashToken(token),user.id]);return token;}
 export function cookieHeader(token:string,remove=false){return "tribo_session="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age="+(remove?0:604800)+(process.env.APP_URL?.startsWith("http://")&&process.env.NODE_ENV!=="production"?"":"; Secure");}
 // A única atualização conta a tentativa e calcula a espera no relógio do banco.
 export async function attemptDelay(subject:string){

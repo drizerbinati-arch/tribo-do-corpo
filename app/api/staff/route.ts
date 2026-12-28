@@ -51,7 +51,7 @@ export async function POST(req:Request){
    if(v.action==="assign"){if(st.role!=="teacher")throw Error("not_teacher");await replaceForTeacher(c,u.owner,v.id,v.studentIds,v.expectedStudentIds)}
    if(v.action==="enabled"){
     await c.query("UPDATE staff_accounts SET enabled=$1 WHERE owner=$2 AND user_id=$3",[v.enabled,u.owner,v.id]);
-    if(!v.enabled){await c.query("DELETE FROM auth_sessions WHERE user_id=$1",[v.id]);await c.query("UPDATE staff_invites SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[v.id])}
+    if(!v.enabled){await c.query("SELECT id FROM auth_users WHERE id=$1 FOR UPDATE",[v.id]);await c.query("DELETE FROM auth_passkeys WHERE user_id=$1",[v.id]);await c.query("DELETE FROM auth_passkey_challenges WHERE user_id=$1",[v.id]);await c.query("DELETE FROM auth_sessions WHERE user_id=$1",[v.id]);await c.query("UPDATE staff_invites SET used_at=now() WHERE user_id=$1 AND used_at IS NULL",[v.id])}
    }
    if(v.action==="invite"){if(!st.enabled)throw Error("disabled");link=await invite(c,v.id,req)}
   }
