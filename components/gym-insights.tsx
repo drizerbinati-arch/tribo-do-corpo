@@ -34,7 +34,7 @@ function download(rows:string[][]){
  link.click()
  setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 }
-export function Management({data,students,openStudent,reload}:{data:Entry[];students:Student[];openStudent:(id:string,mode:"agenda"|"membership"|"presence")=>void;reload:()=>Promise<boolean>}) {
+export function Management({data,students,openStudent,reload,onFrequency}:{onFrequency?:()=>void;data:Entry[];students:Student[];openStudent:(id:string,mode:"agenda"|"membership"|"presence")=>void;reload:()=>Promise<boolean>}) {
  const date=today()
  const [unit,setUnit]=useState(""),[search,setSearch]=useState(""),[tab,setTab]=useState("Planos"),[filter,setFilter]=useState("Todos"),[month,setMonth]=useState(date.slice(0,7))
  const [records,setRecords]=useState<ClubRecord[]|null>(null),[editing,setEditing]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[note,setNote]=useState("")
@@ -102,6 +102,7 @@ export function Management({data,students,openStudent,reload}:{data:Entry[];stud
  </div>
  <section className="card">
  <nav className="desk-tabs" aria-label="Gestão">{["Planos","Caixa","Reavaliações","Frequência"].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>navigate(t)}>{t}</button>)}</nav>
+ {tab==="Frequência"&&onFrequency&&<div className="desk-tools"><button className="btn outline compact" onClick={onFrequency}>Abrir frequência inteligente <ChevronRight size={16}/></button></div>}
  {error&&<p role="alert" className="formerror">{error}</p>}{note&&<p className="club-success" role="status">{note}</p>}
  {ledger?<><div className="desk-tools"><label>Mês de recebimento <input type="month" value={month} onChange={e=>{if(e.target.value)setMonth(e.target.value)}}/></label><b>{records?brl(total):"—"}</b></div>
  {records&&[...new Set(cash.map(p=>p.method))].length>0&&<div className="desk-tools">{[...new Set(cash.map(p=>p.method))].map(m=><span key={m}>{m} · {brl(cash.filter(p=>p.method===m).reduce((a,p)=>a+p.amount,0))}</span>)}</div>}
@@ -122,7 +123,7 @@ export function Management({data,students,openStudent,reload}:{data:Entry[];stud
  <small>{plans?[due&&prettyDate(due,true),m&&brl(m.fee)].filter(Boolean).join(" · "):schedule?next&&prettyDate(next,true):count+" dias"+(last?" · Última em "+prettyDate(last,true):"")}</small></div>
  <div className="desk-actions">
  {plans&&due&&m&&m.fee>0&&m.status!=="Pausado"&&!s.demo&&<button className="btn outline compact" disabled={busy||!records} onClick={()=>{setEditing(editing===s.id?"":s.id);setError("");setNote("")}}>{editing===s.id?"Fechar":"Receber"}</button>}
- <button className="textbtn" disabled={busy} onClick={()=>openStudent(s.id,plans?"membership":schedule?"agenda":"presence")}>{plans?"Editar":schedule?"Avaliar":"Abrir ficha"}<ChevronRight size={15}/></button></div></div>
+ <button className="textbtn" disabled={busy} onClick={()=>openStudent(s.id,plans?"membership":schedule?"agenda":"presence")}>{plans?"Editar":schedule?"Avaliar":"Conferir presença"}<ChevronRight size={15}/></button></div></div>
  {editing===s.id&&plans&&m&&due&&<form className="desk-renew" key={due} onSubmit={async e=>{
  e.preventDefault()
  const f=new FormData(e.currentTarget)

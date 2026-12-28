@@ -16,5 +16,18 @@ export function sameOrigin(req:Request){const origin=req.headers.get("origin");i
 export async function bootstrap(){await initDb();const email=normalize(process.env.ADMIN_EMAIL||""),p=process.env.ADMIN_PASSWORD||"";if(!email||!validPassword(p)||!email.includes("@"))return;if((await database().query("SELECT 1 FROM auth_users WHERE role='admin' LIMIT 1")).rowCount)return;await database().query("INSERT INTO auth_users(id,email,password_hash,role) SELECT $1,$2,$3,'admin' WHERE NOT EXISTS(SELECT 1 FROM auth_users WHERE role='admin') ON CONFLICT DO NOTHING",["academy-admin",email,hashPassword(p)]);}
 export async function createSession(user:{id:string}){const token=randomBytes(32).toString("hex");await database().query("INSERT INTO auth_sessions(token_hash,user_id,expires_at) VALUES($1,$2,now()+interval '7 days')",[hashToken(token),user.id]);return token;}
 export function cookieHeader(token:string,remove=false){return "tribo_session="+token+"; Path=/; HttpOnly; SameSite=Lax; Max-Age="+(remove?0:604800)+(process.env.APP_URL?.startsWith("http://")&&process.env.NODE_ENV!=="production"?"":"; Secure");}
-export async function allowAttempt(subject:string){const r=await database().query<{attempts:number}>(`INSERT INTO auth_attempts(subject,attempts,reset_at) VALUES($1,1,now()+interval '15 minutes') ON CONFLICT(subject) DO UPDATE SET attempts=CASE WHEN auth_attempts.reset_at<=now() THEN 1 ELSE auth_attempts.attempts+1 END,reset_at=CASE WHEN auth_attempts.reset_at<=now() THEN now()+interval '15 minutes' ELSE auth_attempts.reset_at END RETURNING attempts`,[subject]);return r.rows[0].attempts<=8;}
+// A única atualização conta a tentativa e calcula a espera no relógio do banco.
+export async function attemptDelay(subject:string){
+ const result=await database().query<{attempts:number;seconds:number}>(`
+   INSERT INTO auth_attempts(subject,attempts,reset_at)
+   VALUES($1,1,now()+interval '15 minutes')
+   ON CONFLICT(subject) DO UPDATE SET
+     attempts=CASE WHEN auth_attempts.reset_at<=now() THEN 1 ELSE auth_attempts.attempts+1 END,
+     reset_at=CASE WHEN auth_attempts.reset_at<=now() THEN now()+interval '15 minutes' ELSE auth_attempts.reset_at END
+   RETURNING attempts,ceil(extract(epoch from (reset_at-now())))::integer AS seconds
+ `,[subject]);
+ const row=result.rows[0];
+ return row.attempts<=8?0:Math.max(1,row.seconds);
+}
+export async function allowAttempt(subject:string){return (await attemptDelay(subject))===0}
 export function newId(){return randomUUID();}

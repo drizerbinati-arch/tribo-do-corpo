@@ -1,0 +1,106 @@
+"use client";
+import {useEffect,useRef,useState} from "react";
+import {ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import type {Student} from "@/lib/gym";
+import type {User} from "@/lib/portable-auth";
+import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
+import {Brand} from "./brand";
+import {Logout} from "./logout";
+import {MobileNav} from "./mobile-nav";
+
+const icons:Record<Page,LucideIcon>={
+  Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,Avaliações:ClipboardList,Treinos:Dumbbell,
+  Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
+};
+const details:Record<Page,string>={
+  Hoje:"Resumo do dia",Painel:"Objetivos, treino e evolução",Alunos:"Cadastros e professores",Agenda:"Atendimentos e reavaliações",
+  Frequência:"Check-in e presença",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios",Aparelhos:"Ocupação, QR e manutenção",
+  Gestão:"Indicadores e mensalidades",Financeiro:"Recebimentos e despesas",Relacionamento:"Aniversários, renovações e WhatsApp",
+  "Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas e permissões",Perfil:"Dados pessoais e senha"
+};
+const label=(p:Page)=>p==="Painel"?"Ficha do aluno":p==="Perfil"?"Meu perfil":p;
+type Mode="all"|"student"|null;
+type Props={page:Page;profile:User|null;students:Student[];student?:Student;go:(p:Page)=>void;select:(s:Student)=>void;scan:()=>void;add:()=>void;mode:Mode;search:(m:Mode)=>void};
+export function WorkspaceNav(props:Props){
+  const {page,profile,go,scan,mode,search}=props;
+  const groups=areas.map(([name,pages])=>({name,items:pages.filter(p=>canOpen(p,profile))})).filter(g=>g.items.length);
+  const items=groups.flatMap(g=>g.items.map(key=>({key,label:label(key),icon:icons[key],description:details[key]})));
+  useEffect(()=>{
+    function shortcut(e:KeyboardEvent){
+      if(!profile||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="k"||document.querySelector("dialog[open]"))return;
+      e.preventDefault();search("all");
+    }
+    window.addEventListener("keydown",shortcut);
+    return()=>window.removeEventListener("keydown",shortcut);
+  },[profile,search]);
+  return <>
+    <a className="skip-main" href="#conteudo">Ir ao conteúdo</a>
+    <aside className="ws-sidebar">
+      <button className="ws-logo" aria-label="Tribo do Corpo, início" onClick={()=>go("Hoje")}><Brand/></button>
+      <nav aria-label="Navegação principal">{groups.filter(g=>g.name!=="Conta").map(g=>
+        <div key={g.name}><span>{g.name}</span>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p?"page":undefined} onClick={()=>go(p)}><Icon size={19}/>{label(p)}</button>})}</div>
+      )}</nav>
+      {profile&&<button className="ws-profile" aria-current={page==="Perfil"?"page":undefined} aria-label="Meu perfil" onClick={()=>go("Perfil")}>
+        <span className="avatar">{initials(profile.name)}</span><span><strong>{profile.name}</strong><small>{profile.role==="admin"?"Administrador":"Professor"}</small></span><ArrowUpRight size={16}/>
+      </button>}
+    </aside>
+    <header className="ws-tools"><div>
+      <button className="ws-mobile-brand" aria-label="Tribo do Corpo, início" onClick={()=>go("Hoje")}><Brand compact/></button>
+      <button className="ws-search" aria-label="Buscar aluno ou página" aria-haspopup="dialog" onClick={()=>search("all")} disabled={!profile}>
+        <Search size={19}/><span>Buscar aluno ou página</span><kbd>Ctrl K</kbd>
+      </button>
+      <button className="ws-scan" aria-label="Ler QR do aluno" onClick={scan} disabled={!profile}><ScanLine size={20}/><span>Ler QR</span></button>
+      <button className="ws-mobile-profile" onClick={()=>go("Perfil")} aria-label="Meu perfil">{profile?initials(profile.name):<UserRound size={17}/>}</button>
+      <Logout/>
+    </div></header>
+    {profile&&<MobileNav<Page> items={items} primary={["Hoje","Alunos","Agenda","Treinos"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",icon:ScanLine,onClick:scan}]}/>}
+    {mode&&profile&&<QuickSearch {...props} profile={profile} pages={items.map(i=>i.key)}/>}
+  </>;
+}
+type Choice={key:string;title:string;hint:string;icon:LucideIcon;run:()=>void;initials?:string};
+function QuickSearch({mode,search,students,student,select,pages,go,scan,add,profile}:Props&{pages:Page[];profile:User}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  const [query,setQuery]=useState(""),[index,setIndex]=useState(0);
+  const only=mode==="student",q=query.trim();
+  const people=students.filter(s=>matchesSearch(s.name+" "+(s.unit||""),q))
+    .sort((a,b)=>Number(a.demo)-Number(b.demo)||Number(b.id===student?.id)-Number(a.id===student?.id));
+  const result:Choice[]=people.slice(0,q||only?50:4).map(s=>({
+    key:"student-"+s.id,title:s.name,initials:initials(s.name),icon:Users,run:()=>select(s),
+    hint:[s.demo?"Demonstração":s.unit,s.id===student?.id?"Selecionado":only?"Selecionar aluno":"Abrir ficha"].filter(Boolean).join(" · ")
+  }));
+  if(!only){
+    const actions:Choice[]=[
+      {key:"qr",title:"Ler QR do aluno",hint:"Abrir ficha",icon:ScanLine,run:scan},
+      ...(profile.role==="admin"?[{key:"new",title:"Novo aluno",hint:"Cadastrar aluno",icon:Plus,run:add}]:[]),
+      ...pages.map(p=>({key:p,title:label(p),hint:details[p],icon:icons[p],run:()=>go(p)}))
+    ];
+    result.push(...actions.filter(a=>matchesSearch(a.title+" "+a.hint+" "+a.key,q)));
+  }
+  const active=Math.min(index,result.length-1),close=()=>search(null);
+  function choose(item:Choice){dialog.current?.close();close();item.run()}
+  useEffect(()=>{const el=dialog.current;el?.showModal();el?.querySelector("input")?.focus();return()=>el?.close()},[]);
+  useEffect(()=>{dialog.current?.querySelector('[aria-selected="true"]')?.scrollIntoView({block:"nearest"})},[active,query]);
+  return <dialog ref={dialog} className="ws-finder" aria-label={only?"Selecionar aluno":"Busca rápida"} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
+    <div className="finder-box">
+      <div className="finder-field"><Search size={21}/>
+        <input value={query} autoComplete="off" placeholder={only?"Nome do aluno ou unidade":"Buscar aluno, página ou ação"}
+          role="combobox" aria-label="Busca rápida" aria-autocomplete="list" aria-expanded="true" aria-controls="ws-options" aria-activedescendant={active>=0?"ws-result-"+active:undefined}
+          onChange={e=>{setQuery(e.target.value);setIndex(0)}}
+          onKeyDown={e=>{
+            if(!result.length||e.nativeEvent.isComposing)return;
+            if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();setIndex((active+(e.key==="ArrowDown"?1:-1)+result.length)%result.length)}
+            if(e.key==="Enter"){e.preventDefault();choose(result[active])}
+          }}/>
+        <button className="iconbtn" onClick={close} aria-label="Fechar busca"><X size={20}/></button>
+      </div>
+      <div role="listbox" id="ws-options" aria-label="Resultados">
+        {result.map((o,i)=><button key={o.key} id={"ws-result-"+i} role="option" tabIndex={-1} aria-selected={i===active} onClick={()=>choose(o)}>
+          {o.initials?<span className="avatar">{o.initials}</span>:<span className="finder-ico"><o.icon size={18}/></span>}
+          <span><strong>{o.title}</strong><small>{o.hint}</small></span><ArrowUpRight size={17}/>
+        </button>)}
+      </div>
+      {!result.length&&<p className="empty" role="status">Nenhum resultado. Tente outro nome.</p>}
+      <div className="finder-foot">{people.length>50&&(q||only)?"Digite mais letras para refinar a busca.":only?"Escolha um aluno para continuar nesta página.":"Use ↑ ↓ para navegar e Enter para abrir."}</div>
+    </div>
+  </dialog>;
+}

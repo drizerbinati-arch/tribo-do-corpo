@@ -1,6 +1,77 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
-## Instalação com Coolify
+
+## Atualização cumulativa do painel e do portal
+
+Esta atualização se aplica ao projeto independente Tribo do Corpo Academia que já contém o Dockerfile, o compose.yaml e a pasta public. Inclui as alterações anteriores de equipe, agenda, treinos, QR, financeiro, relacionamento, avaliações guiadas e evolução fotográfica. A interface mantém o logotipo, as fontes e as ilustrações do projeto. A atualização visual não acrescenta uma migração ao pacote de evolução fotográfica. Quem vier de versões anteriores receberá também o esquema cumulativo de banco.
+
+### Instalação no projeto existente
+
+1. Salve o arquivo Tribo_Design_Gestao_Portal.zip em Downloads. Confira o repositório no PowerShell do Windows, usando um comando de cada vez. Se houver alterações locais, guarde-as antes da extração. Se já personalizou arquivos em outros commits, compare o conteúdo e integre as diferenças que pretende manter.
+2. Guarde uma cópia do PostgreSQL e do volume de fotos da academia antes da publicação. Não apague os volumes nem substitua as variáveis do Coolify.
+
+```powershell
+git -C "C:\Projetos\tribo-do-corpo" status --short --branch
+```
+
+3. Na pasta correta e com os arquivos salvos, extraia o pacote. O parâmetro -Force substitui arquivos de mesmo nome. O pacote não inclui dados de alunos, senhas, .env, Dockerfile ou compose.yaml.
+
+```powershell
+Expand-Archive -LiteralPath "$HOME\Downloads\Tribo_Design_Gestao_Portal.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+```
+
+4. Entre na pasta do projeto. Confira os arquivos modificados e os novos. Conserve a estrutura de diretórios do ZIP.
+
+```powershell
+Set-Location -LiteralPath "C:\Projetos\tribo-do-corpo"
+```
+
+```powershell
+git status --short
+```
+
+5. Para conferir localmente, use Node.js 22.13 ou superior e execute as linhas abaixo em ordem. Com o arquivo de dependências já presente, o Coolify também pode instalar e compilar o projeto pelo Dockerfile. O teste local cria dados fictícios e grava a foto de teste em uma pasta temporária.
+
+```powershell
+npm.cmd ci
+node tests/revisao.mjs
+npm.cmd run check
+npm.cmd run build
+```
+
+6. Após conferir o resultado e confirmar que está na branch main do projeto, prepare as mudanças. Verifique o conteúdo selecionado antes de criar o commit. Se houver arquivos inesperados ou dados privados, interrompa antes de enviar.
+
+```powershell
+git add -- app components lib db tests/revisao.mjs package.json package-lock.json README.md
+git diff --cached --stat
+```
+
+7. Execute o commit. Se for bem-sucedido, publique a versão no seu repositório.
+
+```powershell
+git commit -m "Atualiza painel da academia, portal, treinos e avaliacoes"
+```
+
+```powershell
+git push origin main
+```
+
+8. No Coolify, abra a aplicação em produção e confira se a publicação do novo commit começou. Se estiver usando deploy manual, clique em **Deploy**. Acompanhe o resultado até **Finished** e confira os dois serviços. Mantenha as configurações de domínio, os volumes e as credenciais.
+9. Valide com contas de teste. Se um problema exigir retornar ao código anterior, use o último deploy funcional ou reverta o commit em uma nova publicação. Uma reversão de código não reverte alterações do banco de dados.
+
+### O que conferir
+
+- **Hoje** reúne agenda, presenças, treinos e reavaliações. A administração vê a agenda da equipe, e cada professor vê os próprios horários no resumo. A lista de alunos continua acessível a todos os professores ativos da academia.
+- As contagens excluem demonstrações. Presenças contam pessoas distintas a cada dia. Treino previsto conta cada aluno com ao menos uma ficha para o dia da semana. Treino concluído conta quem finalizou todos os exercícios de pelo menos uma sessão não vazia naquele dia. A soma de sete dias inclui hoje. As datas seguem o fuso de São Paulo.
+- Selecione um horário para abrir o atendimento. Marcar um atendimento como realizado e registrar a frequência são operações distintas. Os atalhos da ficha permitem acessar presença, contato e agendamento conforme a permissão da conta.
+- Use a lupa ou Ctrl+K no Windows e Cmd+K no Mac. Busque uma página ou um aluno sem depender de acentos ou da ordem dos nomes. Use as setas e Enter para abrir. No celular, a barra inferior prioriza as tarefas principais de cada perfil.
+- Em **Avaliações**, abra o histórico, os gráficos ou as fotos. Salve um rascunho antes de interromper a avaliação. Valide as permissões fotográficas e de WhatsApp de modo independente.
+- Em **Treino**, use **Minha semana** para trocar de ficha. O botão principal localiza o próximo exercício pendente. Em **Aparelhos**, combine **Da ficha** com **Só livres** e procure pelo nome do exercício, do aparelho ou pela área. Confira o exercício vinculado e a carga antes de registrar o uso. A ilustração só aparece para movimentos reconhecidos.
+- Na entrada, o botão com o olho permite conferir a senha. Ao atingir o limite de tentativas, o servidor informa o tempo restante. A contagem é informativa e a proteção continua ativa no servidor.
+- Em ambiente de teste com HTTPS, valide convite e redefinição de senha, leitura do QR do aluno por um professor, início e encerramento em uma etiqueta real, disponibilidade do equipamento em outro dispositivo, fotos e impressão da ficha. O envio pelo WhatsApp é manual.
+
+## Primeira instalação com Coolify
+
 1. Crie um repositório **privado** com o conteúdo deste diretório (sem node_modules, dados, senhas ou .env).
 2. Em Coolify, crie um projeto e selecione o repositório privado; escolha Docker Compose com arquivo compose.yaml.
 3. Defina as variáveis no painel de ambiente do projeto:
@@ -13,10 +84,10 @@ Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e
 6. Cadastre os alunos, planos, aparelhos. Em Clube VIP > Acessos, vincule o aluno a seu e-mail e gere um convite individual. O aluno cria a senha pelo link de ativação, válido por 24 horas; novo convite permite redefinir a senha. Revogar vínculo bloqueia o acesso.
 ## Dados e persistência
 - PostgreSQL é exclusivo da aplicação, separado do banco interno do Coolify; volume postgres_data.
-- Volume photos guarda imagens de avaliação fora da pasta pública, acessíveis pelo API autenticado de administração.
+- Volume photos guarda imagens de avaliação fora da pasta pública. A API autenticada aplica a autorização fotográfica do aluno e as permissões detalhadas na seção Evolução fotográfica.
 - A aplicação inicia com os registros marcados como demonstração já presentes no projeto inicial. Dados reais do ambiente anterior **não estão neste ZIP**. A migração de registros e fotos do site anterior precisa de exportação autorizada e validação separada. As duas instalações não sincronizam.
 - As etiquetas NFC e QR antigas com o domínio anterior deverão ser regravadas/geradas para o novo domínio.
-- Pagamentos são lançados manualmente. Não há gateway de pagamento nem envio de mensagens.
+- Pagamentos são lançados manualmente. O envio de mensagens pelo WhatsApp depende de confirmação manual. Não há gateway de pagamento.
 ## Manutenção e backups
 No diretório de uma implantação via Docker Compose:
 ```sh
@@ -35,5 +106,57 @@ O TypeScript e a compilação Next.js standalone passaram. As consultas PostgreS
 - Todos os professores habilitados acessam **todos os alunos reais da mesma academia**, podendo criar/editar fichas de treino e avaliações, registrar sessões e presença. O vínculo é pedagógico, não uma permissão de acesso. Professores não acessam financeiro, configurações, fotos de avaliação ou edição cadastral. QR válido de qualquer aluno real da academia abre a ficha para professor autenticado.
 - Vínculos são muitos-para-muitos: um aluno pode ter diversos professores e um professor diversos alunos. Administradores gerenciam em **Alunos > Professores**, no cadastro do aluno ou no botão Professores da sua ficha; a conta principal também gerencia em Equipe. A relação é única no banco, preservando os vínculos existentes e protegendo alterações concorrentes. Professores podem filtrar Todos, Meus alunos ou por responsável, sem restringir o atendimento.
 - O aluno visualiza os nomes de seus professores habilitados/ativados no portal de treino. Referências antigas digitadas em texto no cadastro são preservadas, mas não se tornam vínculos automaticamente: selecione as contas correspondentes.
-- Em **Meu perfil** (nome no topo ou Mais no celular), o membro da equipe altera nome e senha pessoal. A troca de senha invalida sessões anteriores; a desativação bloqueia login e revoga sessões. Convites devem ser enviados privadamente.
+- Em **Meu perfil** (nome no rodapé do menu lateral ou Mais no celular), o membro da equipe altera nome e senha pessoal. A troca de senha invalida sessões anteriores; a desativação bloqueia login e revoga sessões. Convites devem ser enviados privadamente.
 - Atualização: preserve os volumes PostgreSQL e fotos do Coolify. Faça backup antes do deploy. O esquema aditivo é aplicado no primeiro acesso, sem excluir registros existentes. Não altere ADMIN_EMAIL/ADMIN_PASSWORD para cadastrar membros da equipe.
+
+## Agenda de atendimentos e reavaliações
+- Abra **Agenda** com a conta de administração ou professor. O calendário semanal permite selecionar dias, pesquisar alunos e profissionais e filtrar por situação. A administração agenda para qualquer profissional ativo (inclusive administradores); o professor agenda e altera somente seus próprios horários, podendo consultar a agenda da equipe. Todos continuam tendo acesso às fichas dos alunos reais.
+- Tipos: avaliação física, reavaliação, montagem de treino, acompanhamento e outros atendimentos. Ao salvar, o PostgreSQL bloqueia sobreposições para o profissional **ou** o aluno, inclusive requisições concorrentes. Datas e horários são tratados no fuso America/Sao_Paulo.
+- A agenda apresenta reavaliações atrasadas ou previstas para os próximos 14 dias, com base na ficha mais recente e sem avaliação/reavaliação futura já reservada. É possível abrir o formulário com o aluno selecionado diretamente do painel ou de Avaliações. O agendamento não cria nem altera automaticamente uma avaliação física ou um check-in.
+- Agendado → Confirmado → Realizado/Faltou/Cancelado. Só é possível confirmar antes do início, concluir a partir do início e registrar falta após o fim. Alteração de aluno, horário, tipo ou responsável volta a situação para Agendado. Cancelamentos preservam o registro; o histórico identifica os responsáveis por cada alteração.
+- Em **Portal do aluno > Agenda**, o aluno vê exclusivamente seus próprios atendimentos, confirma ou cancela antes do horário. Observações internas não são enviadas ao portal. A prévia administrativa permite consultar, mas a administração deve usar a Agenda para efetivar alterações.
+- Não há notificação automática por e-mail, WhatsApp ou push, integração com calendários externos, recorrência ou bloqueios de expediente. O atendimento é reservado individualmente dentro dos próximos 365 dias. As tabelas novas são criadas sem apagar os dados existentes; mantenha o volume PostgreSQL.
+
+## Modelos visuais das fichas de treino
+- No cadastro do aluno (Alunos > Editar), a administração escolhe as ilustrações: **Feminino**, **Masculino** ou **Neutro**. Cadastros antigos sem preferência usam o modelo neutro; não há inferência por nome ou objetivo.
+- Em Treinos > Nova ficha/Editar ficha, professores e administradores podem manter a preferência do cadastro ou configurar outro modelo somente para aquela ficha. A mesma escolha é usada na sessão, nas miniaturas animadas do portal e na ficha impressa/PDF. A seleção não muda a prescrição, os exercícios, as cargas, os descansos, o histórico nem os vínculos.
+- No portal, o botão **Ficha PDF** abre a impressão do navegador, com as poses de início e fim. Escolha Salvar como PDF para guardar a ficha. As figuras são esquemáticas; movimentos não mapeados continuam sem animação em vez de receber demonstração incorreta.
+- A preferência é um campo opcional nos dados existentes. Nenhuma tabela, senha, foto, avaliação ou histórico precisa ser recriado.
+
+## Frequência inteligente e conferência na recepção
+- O menu **Frequência** está disponível para administradores e professores. Na aba Recepção, procure o aluno ou use **Ler QR de presença** com o cartão digital do aluno. Confira a identidade e pressione **Registrar e confirmar presença** (ou **Confirmar presença registrada**). O QR também pode abrir a ficha pela câmera nativa; escolha Confirmar presença na ficha. Colar o link/código ou usar a busca manual é uma alternativa quando a câmera integrada não é suportada.
+- O check-in do aluno no portal ou no início do uso de um aparelho é um registro autodeclarado. A equipe confere a presença separadamente, com hora, método (QR/manual) e responsável. Há apenas uma confirmação por aluno e dia; novas tentativas não substituem a confirmação original, e os registros anteriores não são apagados. A origem dos registros antigos fica como não informada. A data usada é a da academia, no fuso America/Sao_Paulo.
+- As telas de Recepção e Acompanhamento trazem os registros de hoje, confirmação presencial, tendência diária por 30 dias, busca, filtros por unidade/professor/situação e histórico individual. Administradores podem exportar a lista filtrada em CSV. Os professores mantêm acesso a todos os alunos reais. Dados de demonstração não entram neste módulo.
+- Alertas: 7 a 13 dias sem registro, 14 dias ou mais, ou redução para menos da metade das presenças em relação aos 30 dias anteriores (mínimo de 4 dias registrados naquele período). Alunos pausados ficam fora dos alertas; alunos sem histórico aparecem em categoria própria. Os indicadores contam dias distintos, e não a quantidade de entradas/saídas. Ausência de registro não comprova ausência física. Os critérios são fixados para a primeira versão.
+- No **Portal do aluno > Frequência** há check-in, atalho para Meu QR, calendário dos últimos 30 dias, dias com treino concluído e histórico recente. A prévia administrativa dessa tela é somente de consulta. O aluno não confirma a própria presença como equipe.
+- A atualização cria uma tabela adicional de confirmações, preservando as tabelas de registros diários, agenda, fichas, ranking, fotos e assinaturas. O ranking continua usando os critérios preexistentes. Não há controle de catraca, bloqueio por mensalidade, geolocalização, prova automática de presença ou envio de mensagens. A confirmação exige a conferência humana e não equivale a autorização de acesso.
+- Faça backup antes do deploy e preserve os volumes do banco e das fotos. Verifique em um celular real a leitura pela câmera, o fluxo manual e a conexão HTTPS.
+
+## Relacionamento: aniversários, renovações e WhatsApp
+- A administração abre **Relacionamento** (ou os lembretes em Hoje ou Gestão). Há quatro abas: Aniversários, Renovações, Contatos e Histórico. Os cards exibem aniversariantes de hoje, renovações pendentes até 7 dias, vencimentos atrasados e alunos com pelo menos uma autorização de contato. Os lembretes são calculados a partir dos registros atuais e atualizados enquanto a tela está aberta; não são notificações em segundo plano.
+- Em Contatos ou na ficha de um aluno real, cadastre o WhatsApp com DDD e, opcionalmente, dia/mês de aniversário (não é necessário registrar o ano). O aluno também pode preencher esses dados no próprio portal em **Contato e preferências**. Para números de fora do Brasil, informe o código internacional com +. O aplicativo normaliza o formato, mas não confirma a titularidade ou a existência da conta no WhatsApp.
+- Os lembretes consideram aniversários de hoje e dos próximos 7/30 dias, inclusive na virada do ano (29/02 é lembrado em 28/02 nos anos não bissextos). Renovações usam preferencialmente o vencimento da assinatura do Clube VIP, e o vencimento cadastral quando não existe assinatura. Planos pausados não geram lembretes de renovação. A lista exclui alunos demonstração e outros estabelecimentos.
+- O aluno autenticado pode autorizar separadamente **Mensagens de aniversário** e **Lembretes de renovação**. Nenhuma opção vem marcada para novos cadastros. A administração não pode conceder autorização em nome do aluno, apenas manter ou revogar uma existente. A alteração do telefone pela administração revoga as autorizações anteriores; o aluno pode autorizar novamente de forma explícita. Retirar a autorização bloqueia novas preparações de mensagem. A alteração não recolhe links que já tenham sido abertos ou mensagens que já tenham sido enviadas.
+- Cada alteração efetiva de preferências conserva versão, data/hora, ator, papel, finalidades autorizadas e últimos quatro dígitos do telefone na trilha de auditoria. O contato atual é separado das fichas de treino. A central está disponível somente para administradores; professores não recebem números nem informações de renovação por essa API. No portal, alunos acessam exclusivamente suas próprias preferências e a prévia administrativa é consultiva.
+- Na lista de lembretes autorizados, escolha **Mensagem**, revise ou personalize o texto no editor e clique em **Abrir WhatsApp**. Usa o recurso oficial de conversa em um clique (https://faq.whatsapp.com/5913398998672934?locale=pt_BR). Abre a conversa com texto preenchido; a equipe precisa pressionar Enviar no WhatsApp. Se o navegador bloquear a nova aba, habilite pop-ups ou utilize a opção Abrir nesta aba. Depois de realmente enviar, clique em **Registrar envio manual** (ou Informar envio na central). Não há token, API de envio automático, webhook, agendador externo nem confirmação de entrega.
+- A preparação só é permitida para a finalidade atualmente autorizada e para o lembrete vigente conferido no servidor. É possível revisar antes de informar envio; após informar, não se gera outro link para a mesma finalidade/aluno/data, preservando o registro. O histórico mostra data, finalidade e responsáveis pela preparação e pelo envio informado, com os últimos 100 registros e todos os estados dos lembretes vigentes. O corpo da mensagem não é armazenado no histórico.
+- A migração é aditiva: três tabelas novas não modificam fichas, planos, check-ins, contas ou volumes existentes. Faça backup do PostgreSQL e fotos, mantenha os volumes no Coolify e teste o fluxo de autorização e a abertura do WhatsApp em um celular e computador antes de utilizar com alunos reais.
+
+## Avaliação física guiada
+- Abra o aluno em **Ficha do aluno** ou **Avaliações** e clique em **Iniciar avaliação**. Se já existir uma ficha para hoje, o botão abre essa ficha; para uma avaliação retroativa, use **Outra data**. O menu de histórico continua disponível.
+- A coleta é dividida em cinco etapas: **Composição** (data, método, peso, altura, gordura e massa muscular), **Medidas** (circunferências com desenhos), **Dobras e postura**, **Acompanhamento** (avaliador, observações e reavaliação), **Revisão**. Avance pelo rodapé ou pelas etapas no topo. Apenas a data e o peso são obrigatórios; os demais dados podem ficar em branco. Não copie medidas antigas para a coleta por engano: a leitura anterior e a variação são exibidas como referência; a altura pode ser reaproveitada explicitamente.
+- Em Medidas, o modo **Guiado** destaca a região e informa o lado do aluno, mostra uma medida por vez e permite ir à próxima, voltar, pular leituras ou selecionar outra medida da lista. Também é possível usar o mapa corporal frontal/posterior ou o modo Lista. Extensões de até 30 medidas personalizadas são mantidas no catálogo do aluno. As unidades e vírgulas decimais são aceitas. Não confunda massa livre de gordura estimada com massa muscular.
+- Em Dobras e postura selecione o protocolo e registre as dobras coletadas em mm; as observações das três vistas são opcionais. Não há diagnóstico automático ou fórmula de estimativa de gordura pelas dobras. Em Acompanhamento há atalhos de retorno de 30, 60 ou 90 dias. A ficha não gera automaticamente um agendamento na agenda.
+- Antes de concluir, confira as leituras e as pendências na revisão. Os atalhos Editar retornam à etapa correspondente. A conclusão valida data, peso, formato das leituras, coerência básica da massa muscular e data de retorno; um campo em branco é armazenado como ausência de leitura, não zero. A ficha concluída entra no histórico e abre o relatório comparativo, com resumo de indicadores, distribuição estimada da massa, variações e tabelas detalhadas, além da opção de imprimir/PDF e da etapa opcional de fotos, com autorização do aluno.
+- **Salvar rascunho** grava os campos, inclusive os ainda incompletos, no PostgreSQL, no contexto do profissional, aluno e ficha. O botão é manual: salve antes de interromper. Ao reabrir, escolha Continuar rascunho ou Descartar rascunho. Não há persistência do rascunho em localStorage; o rascunho não aparece no histórico nem no portal. Há alerta de alterações não salvas ao fechar, com a limitação de avisos de navegador em certos dispositivos. A conclusão de uma ficha com rascunho salvo remove essa revisão de forma transacional; se houver conflito, reabra a ficha e confira a versão mais recente. Um rascunho criado para uma data nova não é transferido automaticamente para uma ficha concluída por outra pessoa.
+- Professores e administradores ativos continuam podendo avaliar conforme suas permissões existentes. Os rascunhos são particulares de cada profissional, com isolamento por academia e controle de revisões; o professor não avalia cadastros de demonstração. O módulo cria a tabela `assessment_drafts` de forma aditiva durante a inicialização. Faça backup e mantenha os volumes de PostgreSQL e fotos. Teste em um computador e celular reais antes de atender alunos; as validações são de consistência do registro, não aconselhamento clínico.
+
+
+## Evolução fotográfica e autorização do aluno
+- Esta versão reúne a avaliação guiada e o álbum fotográfico, além dos módulos incluídos nas atualizações cumulativas anteriores. A etapa de fotos é opcional: primeiro conclua a ficha de avaliação para criar o vínculo seguro da imagem com o aluno e a avaliação. O aplicativo abre **Fotos opcionais** após salvar. Use **Ver relatório** para voltar ao resumo; não é necessário registrar nenhuma foto para concluir a avaliação.
+- **O aluno deve autorizar pessoalmente** no Portal → Evolução → Privacidade das fotos → Autorizar fotos à equipe. O controle vem desligado por padrão e não está vinculado à autorização de WhatsApp. A decisão é versionada e tem data, responsável e histórico. Professores e administradores não conseguem autorizar em nome do aluno. Após autorização, os profissionais ativos da própria academia podem registrar/consultar fotos do aluno conforme o novo escopo. Não use fotos reais em cadastros de demonstração. Para menores, valide o procedimento e a autorização do responsável antes do uso; o sistema não contém um fluxo específico de consentimento de responsável legal.
+- Na ficha salva, escolha frente, costas, perfil esquerdo ou perfil direito. O botão Tirar foto usa o seletor/câmera compatível do dispositivo; Escolher da galeria permite selecionar JPEG, PNG ou WebP (até 12 MB, 32 megapixels). Confira a prévia local antes de Confirmar foto. É possível pular ângulos. Uma foto não confirmada não é enviada. A substituição exige confirmação e a revisão atual; arquivos alterados em outra tela não são sobrescritos. Registros antigos "Perfil" sem lado são preservados e exibidos como Perfil antigo, sem reclassificação automática.
+- Em Avaliações → Evolução fotográfica, abra o álbum privado para comparar por ângulo. A seleção inicial é a avaliação mais antiga e a mais recente disponíveis naquele ângulo entre as páginas carregadas. Carregar avaliações anteriores amplia o histórico (30 fichas por página). Escolha duas datas, compare lado a lado ou alterne as imagens e amplie se desejar. A observação é visual, não uma análise clínica de composição ou postura. As fotos são mantidas fora da impressão/PDF da ficha.
+- O aluno pode abrir seu próprio álbum e excluir imagens mesmo após retirar a autorização; essa consulta pessoal não depende da modalidade do plano contratado. A equipe pode registrar e substituir fotos somente com autorização vigente; a exclusão explícita é permitida ao aluno e administradores. Após revogação, novos acessos da equipe são bloqueados e uploads são recusados. A tela aberta reconsulta a autorização periodicamente e ao receber foco. A revogação não recupera imagens já vistas, copiadas ou capturadas, nem apaga arquivos ou backups anteriores. Administração pode remover um arquivo existente sem visualizá-lo quando não há consentimento. As conexões são autenticadas; não há URLs públicas de compartilhamento.
+- Novas fotos são decodificadas, orientadas e reprocessadas em JPEG de até 1600 pixels na maior dimensão, sem EXIF/GPS, com nome interno derivado do vínculo e sem nome original. As fotos anteriores continuam no volume original; a resposta ao navegador também é reprocessada para remover metadados. Não é possível reaproveitar uma ficha de avaliação de outro aluno para acessar suas imagens. A aplicação controla acesso, mas não implementa criptografia própria dos volumes em repouso ou política automática de retenção de backups.
+- A migração aditiva cria `photo_consents` e `photo_consent_events` sem excluir imagens ou alterar fichas. A nova dependência Sharp já está fixada no package.json e package-lock.json e será instalada no build normal do Dockerfile. Faça backup da base e do volume photos antes do deploy, preserve os volumes e valide em uma conta de aluno e de professor separadas. As fotos anteriores ficam preservadas, mas a equipe precisará de autorização registrada pelo aluno para vê-las novamente. Teste a câmera e a galeria em celulares reais; não foi testado no dispositivo ou VPS da academia.

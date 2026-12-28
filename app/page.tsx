@@ -1,49 +1,36 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useMemo } from "react";
 import {
-  Activity,
-  LayoutDashboard,
   Users,
   ClipboardList,
   Dumbbell,
-  Settings2,
-  UserRound,
   ChevronDown,
   CalendarDays,
+  CalendarCheck,
   Clock3,
-  Layers,
   Play,
   Plus,
   Scale,
   BicepsFlexed,
   Flame,
   TrendingUp,
-  TrendingDown,
   Check,
-  CheckCheck,
-  ChevronRight,
   Pencil,
   Printer,
   Search,
+  Camera,
   ClipboardCheck,
   ListChecks,
-  Timer,
   History,
   RefreshCw,
-  SlidersHorizontal,
   ArrowUpRight,
   ArrowDownRight,
   TriangleAlert,
-  Trophy,
-  Crown,
-  Wallet,
-  Radio,
   QrCode,
   ScanLine,
   X,
-  Shield,
   GraduationCap,
-  Link2,
+  MessageCircle,
 } from "lucide-react";
 import {
   type Entry,
@@ -61,6 +48,7 @@ import {
   week,
   fmt,
   sessionFor,
+  workoutProfile, illustrationLabels, type IllustrationProfile,
 } from "@/lib/gym";
 import {
   Modal,
@@ -77,31 +65,22 @@ import { previousAssessment } from "@/lib/assessment";
 import { Finance } from "@/components/gym-finance";
 import { Management, TrainingProgress } from "@/components/gym-insights";
 import { AssessmentPhotos, PhotoComparison } from "@/components/assessment-photos";
-import { Logout } from "@/components/logout";
 import { Brand } from "@/components/brand";
 import { Club } from "@/components/club";
-import {MobileNav} from "@/components/mobile-nav";
 import {StudentCard,CardScanner} from "@/components/student-card";
 import { Comparison, PhysicalChart } from "@/components/gym-chart";
+import {ExerciseThumbnail,MotionDialog} from "@/components/workout-motion";
+import {WorkoutPrintSheet} from "@/components/workout-print";
+import {RelationshipManager,RelationshipShortcut} from "@/components/gym-relationships";
+import {AttendanceManager} from "@/components/gym-attendance";
+import {GymAgenda,type AgendaSeed} from "@/components/gym-agenda";
 import {StaffTeam,StaffProfile} from "@/components/staff-team";
 import {ResponsibilityDialog,ResponsibilityLabels,TeacherDirectory,responsibleTeachers} from "@/components/teacher-directory";
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 import type {User} from "@/lib/portable-auth";
-const nav = [
-  ["Painel", LayoutDashboard],
-  ["Alunos", Users],
-  ["Avaliações", ClipboardList],
-  ["Treinos", Dumbbell],
-  ["Aparelhos", Settings2],
-  ["Gestão", CalendarDays],
-  ["Financeiro", Wallet],
-  ["Clube VIP", Crown],
-  ["Equipe", Shield],
-  ["Perfil", UserRound],
-] as const;
-type Page = (typeof nav)[number][0];
-const mobileDescriptions:Partial<Record<Page,string>>={Aparelhos:"Ocupação, QR e manutenção",Gestão:"Mensalidades, presença e reavaliações",Financeiro:"Recebimentos, despesas e fornecedores","Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas, permissões e vínculos",Perfil:"Minha conta e senha"};
-const mobileItems=nav.map(([key,icon])=>({key,label:key,icon,description:mobileDescriptions[key]}));
+import { WorkspaceNav } from "@/components/workspace-nav";
+import { DailyOverview } from "@/components/daily-overview";
+import { canOpen, matchesSearch, initials, selectedStudent, type Page } from "@/lib/workspace";
 
 type Dialog =
   | { kind: "student"; value?: Student }
@@ -110,19 +89,15 @@ type Dialog =
   | { kind: "plan"; value?: Plan }
   | { kind: "machine"; value?: Machine }
   | { kind: "session"; value: Session };
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .map((s) => s[0])
-    .filter((_, i, a) => i === 0 || i === a.length - 1)
-    .join("")
-    .toUpperCase();
 export default function Home() {
   const [rows, setRows] = useState<Row[]>([]),
-    [page, setPage] = useState<Page>("Painel"),
+    [page, setPage] = useState<Page>("Hoje"),
+    [finder, setFinder] = useState<"all"|"student"|null>(null),
+    [pageSize,setPageSize] = useState(24),
+    [view,setView] = useState<"Histórico"|"Evolução"|"Fotos">("Histórico"),
     [sid, setSid] = useState(""),
     [dlg, setDlg] = useState<Dialog | null>(null),
+    [reportView,setReportView]=useState<"summary"|"photos">("summary"),
     [busy, setBusy] = useState(false),
     [failure, setFailure] = useState(""),
     [notice, setNotice] = useState(""),
@@ -133,19 +108,27 @@ export default function Home() {
     [historyId, setHistoryId] = useState(""),
     [date, setDate] = useState(today),
     [printPlan, setPrintPlan] = useState<Plan | null>(null);
+  const [trainerMotion,setTrainerMotion]=useState<{exercise:Plan["exercises"][number];profile:IllustrationProfile}|null>(null);
   const [cardStudent,setCardStudent]=useState<Student|null>(null),[scanner,setScanner]=useState(false);
   const [qrNote,setQrNote]=useState(""),[qrError,setQrError]=useState(false),[qrPending,setQrPending]=useState(false);
   const [loaded,setLoaded]=useState(false);
   const [profile,setProfile]=useState<User|null>(null);
+  const [relationshipSeed,setRelationshipSeed]=useState<string|undefined>();
+  const [attendanceSeed,setAttendanceSeed]=useState<string|undefined>();
+  const [agendaSeed,setAgendaSeed]=useState<AgendaSeed|undefined>();
   const [teachers,setTeachers]=useState<TeacherLink[]>([]),[responsibilityStudent,setResponsibilityStudent]=useState<Student|null>(null);
   const [studentView,setStudentView]=useState<"students"|"teachers">("students"),[responsibleFilter,setResponsibleFilter]=useState("all");
   const isAdmin=profile?.role==="admin",isOwner=!!profile?.isOwner;
-  const allowed=(p:Page)=>p==="Equipe"?isOwner:["Painel","Alunos","Avaliações","Treinos","Perfil"].includes(p)||isAdmin;
-  const visibleNav=nav.filter(([p])=>allowed(p));
+  const allowed=(p:Page)=>canOpen(p,profile);
+  const refreshId = useRef(0);
+  const account = useRef("");
   const qrOpened = useRef(false);
+  const assessmentCloseGuard=useRef<(()=>boolean)|null>(null);
+  const photoCloseGuard=useRef<(()=>boolean)|null>(null);
   const lock = useRef(false),
     baseVersion = useRef(0);
   async function reload() {
+    const request = ++refreshId.current;
     try {
       const res = await fetch("/api/gym", { cache: "no-store" });
       if(res.status===401){window.location.assign("/login");return false;}
@@ -155,6 +138,10 @@ export default function Home() {
           "Não foi possível carregar as fichas. Confira sua conexão e sessão.",
         );
       const v = (await res.json()) as { rows: Row[]; profile:User;teachers:TeacherLink[] };
+      if(request!==refreshId.current)return false;
+      const key=JSON.stringify([v.profile.owner,v.profile.id,v.profile.role]);
+      if(account.current&&account.current!==key){window.location.replace("/");return false;}
+      account.current=key;
       setProfile(v.profile);
       setRows(v.rows);
       setTeachers(v.teachers||[]);
@@ -162,7 +149,7 @@ export default function Home() {
       setFailure("");
       return true;
     } catch (e) {
-      setFailure((e as Error).message);
+      if(request===refreshId.current)setFailure((e as Error).message);
       return false;
     }
   }
@@ -194,14 +181,11 @@ export default function Home() {
       setPrintPlan(null);
     }
   }, [printPlan]);
-  const data = rows.map((r) => r.data),
+  const data = useMemo(()=>rows.map(r=>r.data),[rows]),
     students = data
       .filter((e): e is Student => e.kind === "student")
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
-    student =
-      students.find((e) => e.id === sid) ||
-      students.find((e) => e.demo) ||
-      students[0],
+    student = selectedStudent(students,sid),
     machines = data
       .filter((e): e is Machine => e.kind === "machine")
       .sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
@@ -225,12 +209,12 @@ export default function Home() {
   const myStudents=teachers.find(t=>t.id===profile?.id)?.studentIds||[];
   const filteredStudents=students.filter(s=>{
     const linked=responsibleTeachers(teachers,s.id);
-    const q=query.trim().toLocaleLowerCase("pt-BR");
+
     return (responsibleFilter==="all"||(!s.demo&&(responsibleFilter==="unassigned"?!linked.some(t=>t.enabled):linked.some(t=>t.id===responsibleFilter))))&&
-      [s.name,...linked.map(t=>t.name)].join(" ").toLocaleLowerCase("pt-BR").includes(q);
+      matchesSearch([s.name,s.unit,...linked.map(t=>t.name)].join(" "),query);
   });
   const checkins = data.filter((e):e is Checkin=>e.kind==="checkin" && e.studentId===student?.id);
-  const checkedIn = checkins.some(e=>e.date===date);
+  const checkedIn = checkins.some(e=>e.date===today());
   const scheduled = plans.filter((p) => p.days.includes(weekdays(date))),
     activePlan =
       plans.find((p) => p.id === planPick) || scheduled[0] || plans[0],
@@ -240,17 +224,24 @@ export default function Home() {
         sessionFor(activePlan, date, machines)),
     finished = activeSession?.items.filter((e) => e.done).length || 0,
     isToday = !!activePlan && scheduled.some((p) => p.id === activePlan.id);
+  const activeVisual=workoutProfile(student?.illustrationProfile,activePlan?.illustrationProfile);
+  const printStudent=students.find(s=>s.id===printPlan?.studentId);
   const first = assess[0],
     last = assess.at(-1),
     total = sessions.filter(
       (s) =>
-        s.items.every((e) => e.done) &&
+        s.items.length>0 && s.items.every((e) => e.done) &&
         s.date >= shift(date, -29) &&
         s.date <= date,
     ).length;
   function go(p: Page) {
     if(!allowed(p))return;
     setPage(p);
+    setView("Histórico");
+    setPageSize(24);
+    if(p!=="Agenda")setAgendaSeed(undefined);
+    if(p!=="Frequência")setAttendanceSeed(undefined);
+    if(p!=="Relacionamento")setRelationshipSeed(undefined);
     if(p==="Alunos"){setStudentView("students");setResponsibleFilter("all")}
     setQrNote("");
     setQuery("");
@@ -263,6 +254,7 @@ export default function Home() {
       localStorage.setItem("pulso-aluno", id);
     } catch {}
     setSid(id);
+    setView("Histórico");
     setPlanPick("");
     setHistoryId("");
     setQuery("");
@@ -272,7 +264,12 @@ export default function Home() {
     baseVersion.current =
       rows.find((r) => r.data.id === d.value?.id)?.version || 0;
     setModalErr("");
+    if(d.kind==="report")setReportView("summary");
     setDlg(d);
+  }
+  function startAssessment(id:string){
+    const current=rows.map(r=>r.data).find((e):e is Assessment=>e.kind==="assessment"&&e.studentId===id&&e.date===today());
+    selectStudent(id);go("Avaliações");open(current?{kind:"assessment",value:current}:{kind:"assessment"});
   }
   useEffect(()=>{
     if(qrOpened.current || !loaded)return;
@@ -298,7 +295,7 @@ export default function Home() {
     if(item){go("Aparelhos");open({kind:"machine",value:item});}
     else {go("Aparelhos");setNotice("Este equipamento não foi encontrado na sua academia.");}
   },[loaded,rows.length]);
-  async function persist(e: Entry, form = true, links?:LinkSelection) {
+  async function persist(e: Entry, form = true, links?:LinkSelection,draftRevision?:number) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -310,16 +307,18 @@ export default function Home() {
       const res = await fetch("/api/gym", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, data: e, links }),
+        body: JSON.stringify({ version, data: e, links, draftRevision }),
       });
       const v = (await res.json()) as { version: number; error?: string };
       if (!res.ok) {
-        if (res.status === 409) {
+        if (res.status === 409 || (e.kind==="assessment"&&res.status===422&&v.error?.includes("Já existe"))) {
           await reload();
-          setDlg(null);
+          // Preserve an evaluator's unsaved readings on a conflicting write.
+          if(e.kind!=="assessment")setDlg(null);
         }
         throw Error(v.error || "Falha ao salvar. Tente novamente.");
       }
+      refreshId.current++;
       setRows((prev) => [
         ...prev.filter((r) => r.data.id !== e.id),
         { version: v.version, data: e },
@@ -331,7 +330,7 @@ export default function Home() {
       if (form) {
         setDlg(null);
         setNotice("Registro salvo.");
-        if (e.kind === "assessment") setDlg({ kind: "report", value: e });
+        if (e.kind === "assessment"){setReportView("photos");setDlg({ kind: "report", value: e });}
         if (e.kind === "student") {
           selectStudent(e.id);
           go("Painel");
@@ -490,24 +489,34 @@ export default function Home() {
       </section>
     );
   }
+  function schedule(seed:AgendaSeed) { setAgendaSeed(seed); go("Agenda"); }
+  function openPage(id:string,target:Page) { selectStudent(id); go(target); }
   const titles: Record<Page, string> = {
-    Painel: "Painel do aluno",
+    Hoje: "Hoje",
+    Painel: "Ficha do aluno",
     Alunos: "Alunos",
     Avaliações: "Avaliações físicas",
+    Agenda:"Agenda de atendimentos",
+    Frequência:"Frequência",
     Treinos: "Fichas de treino",
     Aparelhos: "Aparelhos",
     Gestão: "Gestão da academia",
+    Relacionamento:"Relacionamento com alunos",
     Financeiro: "Financeiro",
     "Clube VIP": "Clube VIP",
     Equipe:"Equipe da academia",
     Perfil:"Meu perfil",
   };
   const subs: Record<Page, string> = {
-    Painel: "Evolução física e rotina de treino em um só lugar.",
+    Hoje: "",
+    Painel: "Treino, metas e acompanhamento individual.",
     Alunos: "Acesse as fichas de todos os alunos e acompanhe os professores responsáveis.",
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
+    Agenda:"Organize horários, confirmações e reavaliações dos alunos.",
+    Frequência:"Confirme entradas e acompanhe a regularidade dos alunos.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
     Gestão: "Acompanhe vencimentos, recebimentos e a frequência dos alunos.",
+    Relacionamento:"Lembretes de aniversários, renovações e preferências de contato.",
     Financeiro: "Controle contas, fornecedores, recebimentos e despesas.",
     "Clube VIP": "Planos, ranking, premiações, equipamentos conectados e acesso dos alunos.",
     Equipe:"Gerencie contas, permissões e vínculos com os alunos.",
@@ -517,73 +526,31 @@ export default function Home() {
   };
   return (
     <>
-      <div className="app">
-        <header className="top">
-          <div className="topinner">
-            <button
-              className="brandbutton"
-              aria-label="Tribo do Corpo Academia, painel inicial"
-              onClick={() => go("Painel")}
-            >
-              <Brand />
-            </button>
-            <nav className="desktop-main-nav" aria-label="Navegação principal">
-              {visibleNav.filter(([n])=>n!=="Perfil").map(([n, I]) => (
-                <button
-                  key={n}
-                  className={n === page ? "current" : ""}
-                  onClick={() => go(n)}
-                  aria-current={n === page ? "page" : undefined}
-                >
-                  <I size={17} />
-                  {n}
-                </button>
-              ))}
-            </nav>
-            <div className="coach">
-              <span className="coachicon">
-                <UserRound size={17} />
-              </span>
-              <button className="coach-profile" onClick={()=>go("Perfil")} title="Meu perfil" aria-label="Meu perfil"><UserRound size={19}/><span>{profile?.name||"Minha conta"}</span><small>{profile?(isAdmin?"Administrador":"Professor"):""}</small></button><button className="mobile-header-scan iconbtn" aria-label="Ler QR de aluno" onClick={()=>setScanner(true)}><ScanLine size={20}/></button><Logout/>
-            </div>
-          </div>
-        </header>
-        <main>
+      <div className="app workspace">
+        <WorkspaceNav profile={profile} page={page} go={go} student={student} students={students}
+          scan={()=>setScanner(true)} add={()=>open({kind:"student"})}
+          mode={finder} search={setFinder} select={s=>finder==="student"?selectStudent(s.id):openPage(s.id,"Painel")}/>
+        <main id="conteudo" tabIndex={-1}>
+          {page!=="Hoje"&&
           <div className="pagehead">
             <div>
               <h1>{titles[page]}</h1>
               <p>{subs[page]}</p>
             </div>
             {student && !qrPending && ["Painel", "Treinos", "Avaliações"].includes(page) ? (
-              <div className="student-page-actions"><div className="studentpicker">
+              <div className="student-page-actions"><button className="studentpicker" aria-label={"Trocar aluno, atual "+student.name} aria-haspopup="dialog" onClick={()=>setFinder("student")}>
                 <span className="avatar">{initials(student.name)}</span>
-                <div>
-                  <small>Aluno selecionado</small>
-                  <strong>{student.name}</strong>
-                </div>
-                <ChevronDown size={16} />
-                <select
-                  aria-label="Aluno selecionado"
-                  value={student.id}
-                  onChange={(e) => selectStudent(e.target.value)}
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name}
-                    </option>
-                  ))}
-                </select>
-              </div>{isAdmin&&<button onClick={()=>setCardStudent(student)} className="btn outline student-card-shortcut" aria-label={"Cartão QR de "+student.name}><QrCode size={18}/> Cartão QR</button>}</div>
+                <span><small>{student.demo?"Demonstração":"Trocar aluno"}</small><strong>{student.name}</strong></span>
+                <ChevronDown size={16}/>
+              </button>{isAdmin&&<button onClick={()=>setCardStudent(student)} className="btn outline student-card-shortcut" aria-label={"Cartão QR de "+student.name}><QrCode size={18}/> Cartão QR</button>}</div>
             ) : page === "Alunos" ? (
               <div className="student-page-actions"><button className="btn outline" onClick={()=>setScanner(true)}><ScanLine size={18}/> Ler QR</button>{isAdmin&&buttonAdd("Novo aluno", "student")}</div>
             ) : page === "Aparelhos" ? (
               buttonAdd("Novo aparelho", "machine")
             ) : null}
-          </div>
-          {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button></div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
-          {student&&!student.demo&&!qrPending&&!failure&&page==="Painel"&&<section className="card responsibility-summary"><span className="team-symbol"><GraduationCap size={21}/></span><div className="grow"><h2>Professores responsáveis</h2><ResponsibilityLabels teachers={teachers} student={student}/></div>{isAdmin&&<button className="btn outline compact" onClick={()=>setResponsibilityStudent(student)}><Link2 size={16}/> Alterar vínculos</button>}</section>}
-          {student && !qrPending && !failure && page==="Painel" && <section className="card attendance-card"><div><h2>Presença de hoje</h2><p className="helper">{prettyDate(date,true)} · {checkins.filter(c=>c.date>=shift(date,-29)&&c.date<=date).length} dias de presença nos últimos 30 dias</p></div><button className={"btn "+(checkedIn?"outline":"lime")} disabled={busy||checkedIn} onClick={()=>void persist({kind:"checkin",id:"checkin:"+student.id+":"+date,studentId:student.id,date},false)}><Check size={17}/>{checkedIn?"Presença registrada":"Registrar check-in"}</button></section>}
-          {student && !qrPending && !failure && page==="Painel" && student.goal && <section className="card goal-card"><div><small>Objetivo individual</small><h2>{student.goal}</h2><p className="helper">{student.goalDate?"Data-alvo: "+prettyDate(student.goalDate,true):"Sem data-alvo"} · {student.goalStatus??"Em andamento"}</p></div>{isAdmin&&<button className="btn outline compact" onClick={()=>open({kind:"student",value:student})}><Pencil size={14}/> Atualizar objetivo</button>}</section>}
+          </div>}
+          {isAdmin&&loaded&&!qrPending&&!failure&&page==="Gestão"&&<RelationshipShortcut onOpen={()=>go("Relacionamento")}/>}
+          {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button>{student&&!student.demo&&<button className="btn outline compact" onClick={()=>{setAttendanceSeed(student.id);go("Frequência")}}><ClipboardCheck size={16}/> Confirmar presença</button>}</div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
           {failure ? (
             <div className="card empty" role="alert">
               <TriangleAlert />
@@ -596,7 +563,16 @@ export default function Home() {
           ) : qrPending ? (
             <div className="card empty" aria-live="polite"><ScanLine/> Localizando ficha do aluno…</div>
           ) : !loaded ? (
-            <div className="card empty">Carregando…</div>
+            <div className="ws-loading" role="status"><span>Carregando a academia…</span><div/><div/><div/><div/></div>
+          ) : page==="Hoje"&&profile ? (
+            <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
+              add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : page==="Relacionamento"&&isAdmin ? (
+            <RelationshipManager seedStudentId={relationshipSeed}/>
+          ) : page==="Frequência"&&profile ? (
+            <AttendanceManager admin={isAdmin} seedStudentId={attendanceSeed} onOpenStudent={id=>{selectStudent(id);go("Painel")}} onSaved={reload}/>
+          ) : page==="Agenda"&&profile ? (
+            <GymAgenda user={profile} students={students} teachers={teachers} seed={agendaSeed} onOpenStudent={id=>{selectStudent(id);go("Painel")}} onAssess={id=>{selectStudent(id);go("Avaliações")}}/>
           ) : page==="Equipe"&&isOwner&&profile ? (
             <StaffTeam profile={profile} onChange={()=>void reload()}/>
           ) : page==="Perfil"&&profile ? (
@@ -612,21 +588,23 @@ export default function Home() {
               {studentView==="teachers"?<TeacherDirectory teachers={teachers} students={students} admin={isAdmin} profileId={profile?.id||""} onSaved={reload} onViewStudents={id=>{setResponsibleFilter(id);setStudentView("students");setQuery("")}}/>:
                 <section className="card responsibility-list">
                   <div className="responsibility-list-head">
-                    <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar aluno ou professor"/></label></div>
+                    <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" value={query} onChange={e=>{setPageSize(24);setQuery(e.target.value)}} placeholder="Aluno, professor ou unidade"/></label></div>
                     <div className="responsibility-filters">
-                      <button type="button" className={"btn "+(responsibleFilter==="all"?"lime":"outline")} onClick={()=>setResponsibleFilter("all")}>Todos <span>{students.length}</span></button>
-                      {profile?.role==="teacher"&&<button type="button" className={"btn "+(responsibleFilter===profile.id?"lime":"outline")} onClick={()=>setResponsibleFilter(profile.id)}>Meus alunos <span>{myStudents.length}</span></button>}
-                      <label>Professor responsável<select value={responsibleFilter} onChange={e=>setResponsibleFilter(e.target.value)}><option value="all">Todos os professores</option><option value="unassigned">Sem responsável ativo</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}{!t.enabled?" (inativo)":""}</option>)}</select></label>
+                      <button type="button" className={"btn "+(responsibleFilter==="all"?"lime":"outline")} onClick={()=>{setResponsibleFilter("all");setPageSize(24)}}>Todos <span>{students.length}</span></button>
+                      {profile?.role==="teacher"&&<button type="button" className={"btn "+(responsibleFilter===profile.id?"lime":"outline")} onClick={()=>{setResponsibleFilter(profile.id);setPageSize(24)}}>Meus alunos <span>{myStudents.length}</span></button>}
+                      <label>Professor responsável<select value={responsibleFilter} onChange={e=>{setResponsibleFilter(e.target.value);setPageSize(24)}}><option value="all">Todos os professores</option><option value="unassigned">Sem responsável ativo</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}{!t.enabled?" (inativo)":""}</option>)}</select></label>
                     </div>
                   </div>
-                  {filteredStudents.map(s=><div className="personrow" key={s.id}>
+                  {filteredStudents.slice(0,pageSize).map(s=><div className="personrow" key={s.id}>
                     <span className="avatar">{initials(s.name)}</span><div className="grow"><strong>{s.name} {s.demo&&<span className="pill neutral">Demonstração</span>}</strong>
                     <small>{s.goal||"Objetivo não informado"}{s.unit?" · "+s.unit:""}</small><ResponsibilityLabels teachers={teachers} student={s}/></div>
-                    <div className="student-row-actions responsibility-row-actions"><button className="btn outline compact" onClick={()=>{selectStudent(s.id);go("Painel")}}>Abrir ficha</button>
+                    <div className="student-row-actions responsibility-row-actions"><button className="btn lime compact" onClick={()=>{selectStudent(s.id);go("Painel")}}>Abrir ficha</button>
                     {isAdmin&&<>{!s.demo&&<button className="btn outline compact" aria-label={"Professores de "+s.name} onClick={()=>setResponsibilityStudent(s)}><GraduationCap size={16}/> Professores</button>}<button className="btn outline compact" aria-label={"Cartão QR de "+s.name} onClick={()=>setCardStudent(s)}><QrCode size={16}/> QR</button>
                     <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a><button className="iconbtn" aria-label={"Editar "+s.name} onClick={()=>open({kind:"student",value:s})}><Pencil size={16}/></button></>}</div>
                   </div>)}
-                  {!filteredStudents.length&&<div className="empty">Nenhum aluno encontrado para este filtro.</div>}
+                  {filteredStudents.length>pageSize&&<div className="ws-more"><button className="btn outline" onClick={()=>setPageSize(n=>n+24)}>Mostrar mais alunos ({filteredStudents.length-pageSize})</button></div>}
+                  {!filteredStudents.length&&<div className="empty"><p>{students.length?"Nenhum aluno corresponde à busca.":"Nenhum aluno cadastrado."}</p>
+                    {!!students.length&&<button className="btn outline" onClick={()=>{setQuery("");setResponsibleFilter("all")}}>Limpar filtros</button>}</div>}
                 </section>}
             </div>
           ) : !student ? (
@@ -637,6 +615,23 @@ export default function Home() {
             <>
               {page === "Painel" && (
                 <>
+                  <div className="ws-student-grid">
+                    <section className="card ws-summary">
+                      <div className="daily-head"><h2>{student.demo?"Ficha de demonstração":"Acompanhamento"}</h2>
+                        {isAdmin&&<button className="textbtn" onClick={()=>open({kind:"student",value:student})}><Pencil size={15}/>Editar</button>}</div>
+                      <div className="ws-objective"><small>Objetivo</small><strong>{student.goal||"Ainda não definido"}</strong>
+                        {student.goal&&<small>{student.goalStatus||"Em andamento"}{student.goalDate?" · até "+prettyDate(student.goalDate,true):""}</small>}
+                      </div>
+                      {!student.demo&&<>
+                        <div className="ws-tutors"><GraduationCap size={18}/><ResponsibilityLabels teachers={teachers} student={student}/>{isAdmin&&<button className="textbtn" onClick={()=>setResponsibilityStudent(student)}>Vínculos</button>}</div>
+                        <p className="helper">{checkedIn?"Presença registrada hoje":"Sem presença hoje"} · {new Set(checkins.filter(c=>c.date>=shift(date,-29)&&c.date<=date).map(c=>c.date)).size} dias em 30</p>
+                        <div className="ws-summary-actions">
+                          <button className={"btn compact "+(checkedIn?"outline":"lime")} disabled={busy} onClick={()=>{setAttendanceSeed(student.id);go("Frequência")}}><ClipboardCheck size={16}/>{checkedIn?"Conferir":"Presença"}</button>
+                          <button className="btn outline compact" onClick={()=>schedule({studentId:student.id,kind:"orientation",day:date})}><CalendarCheck size={16}/>Agendar</button>
+                          {isAdmin&&<button className="btn outline compact" onClick={()=>{setRelationshipSeed(student.id);go("Relacionamento")}}><MessageCircle size={16}/>Contato</button>}
+                        </div>
+                      </>}
+                    </section>
                   <section className="hero">
                     <div className="herocontent">
                       <span className="heroeyebrow">
@@ -678,14 +673,15 @@ export default function Home() {
                       <i />
                     </div>
                   </section>
+                  </div>
                   <div className="sectionheading">
                     <h2>Indicadores de desempenho</h2>
                     <button
                       className="btn outline compact"
-                      onClick={() => open({ kind: "assessment" })}
+                      onClick={() => startAssessment(student.id)}
                     >
-                      <Plus size={15} />
-                      Nova avaliação
+                      <ClipboardCheck size={15} />
+                      {assess.some(a=>a.date===today())?"Avaliação de hoje":"Iniciar avaliação"}
                     </button>
                   </div>
                   <div className="metrics">
@@ -745,7 +741,7 @@ export default function Home() {
                             <>
                               <CalendarDays size={14} /> Últimos 30 dias
                             </>
-                          ) : delta != null && assess.length > 1 ? (
+                          ) : delta === 0 && assess.length > 1 ? <span>Sem variação desde o início</span> : delta != null && assess.length > 1 ? (
                             <>
                               <span className="delta">
                                 {delta < 0 ? (
@@ -760,7 +756,7 @@ export default function Home() {
                             </>
                           ) : (
                             <span>
-                              {last ? "Avaliação inicial" : "Sem avaliação"}
+                              {!last?"Sem avaliação":v==null?"Não informado":assess.length===1?"Avaliação inicial":"Sem medida inicial"}
                             </span>
                           )}
                         </div>
@@ -812,48 +808,17 @@ export default function Home() {
               )}
               {page === "Avaliações" && (
                 <>
-                  <div className="sectionheading firstsection">
-                    <h2>Histórico de {student.name.split(" ")[0]}</h2>
-                    {buttonAdd("Nova avaliação", "assessment")}
+                  <section className="assessment-start">
+                    <div className="assessment-start-main"><span className="assessment-start-symbol"><ClipboardCheck size={30}/></span><div><small>{prettyDate(today(),true)}</small><h2>Avaliação de {student.name.split(" ")[0]}</h2><p>{assess.some(a=>a.date===today())?"Uma ficha já foi registrada hoje. Abra a avaliação para revisar ou complementar.":"Inicie a coleta guiada de dados e revise a ficha antes de concluir."}</p></div><div className="assessment-start-actions"><button className="btn lime" onClick={()=>startAssessment(student.id)}><ClipboardCheck size={18}/> {assess.some(a=>a.date===today())?"Editar avaliação de hoje":"Iniciar avaliação"}</button>{assess.some(a=>a.date===today())&&<button className="btn outline assessment-start-secondary" onClick={()=>open({kind:"assessment"})}><CalendarDays size={17}/> Outra data</button>}</div></div>
+                    <div className="assessment-start-meta">{!student.demo&&<button className="btn outline assessment-start-secondary" onClick={()=>schedule({studentId:student.id,kind:last?"reassessment":"assessment",day:last?.nextDate&&last.nextDate>=date?last.nextDate:date})}><CalendarDays size={16}/>Agendar</button>}<div><small>Última avaliação</small><strong>{last?prettyDate(last.date,true):"Ainda não registrada"}</strong></div><div><small>Próxima reavaliação</small><strong>{last?.nextDate?prettyDate(last.nextDate,true):"A definir"}</strong></div>{last&&<button className="btn outline assessment-start-secondary" onClick={()=>open({kind:"report",value:last})}><ClipboardList size={17}/> Ver última ficha</button>}</div>
+                  </section>
+                  <div className="ws-switch" role="group" aria-label="Consultar avaliações">
+                    {(["Histórico","Evolução","Fotos"] as const).map((key,i)=>{const Icon=[History,TrendingUp,Camera][i];return <button key={key} aria-pressed={view===key} onClick={()=>setView(key)}><Icon size={17}/>{key}</button>})}
                   </div>
-                  {last && (
-                    <section className="latest-sheet">
-                      <div className="latest-symbol">
-                        <ClipboardCheck size={26} />
-                      </div>
-                      <div className="latest-text">
-                        <small>Última avaliação</small>
-                        <h3>{prettyDate(last.date, true)}</h3>
-                      </div>
-                      <div className="latest-return">
-                        <CalendarDays size={17} />
-                        <span>
-                          Próxima avaliação
-                          <strong>
-                            {last.nextDate
-                              ? prettyDate(last.nextDate, true)
-                              : "A definir"}
-                          </strong>
-                        </span>
-                      </div>
-                      <button
-                        className="btn lime"
-                        onClick={() => open({ kind: "report", value: last })}
-                      >
-                        <ClipboardList size={16} />
-                        Ver ficha
-                      </button>
-                    </section>
-                  )}
-                  <div className="dashgrid">
-                    <div className="stack">
+                  {view==="Evolução"?<div className="stack">
                       <PhysicalChart list={assess} />
-                      {isAdmin&&<PhotoComparison key={student.id+"-photos-"+assess.length} list={assess}/>}
-                      <Comparison
-                        key={student.id + "-" + assess.length}
-                        list={assess}
-                      />
-                    </div>
+                      <Comparison key={student.id+"-"+assess.length} list={assess}/>
+                    </div>:view==="Fotos"?<PhotoComparison key={student.id+"-photos-"+assess.length} studentId={student.id}/>:
                     <section className="card">
                       <div className="cardhead">
                         <h2>Avaliações registradas</h2>
@@ -871,7 +836,7 @@ export default function Home() {
                             <div>
                               <strong>{prettyDate(a.date, true)}</strong>
                               <small>
-                                {a.method} · {fmt(a.weight)} kg
+                                {a.method || a.protocol || "Avaliação física"} · {fmt(a.weight)} kg
                               </small>
                             </div>
                             <ClipboardList size={16} />
@@ -882,8 +847,7 @@ export default function Home() {
                           Registre a primeira avaliação do aluno.
                         </div>
                       )}
-                    </section>
-                  </div>
+                    </section>}
                 </>
               )}
               {page === "Treinos" && (
@@ -893,6 +857,13 @@ export default function Home() {
                     {buttonAdd("Nova ficha", "plan")}
                   </div>
                   {!!plans.length && (
+                    <div className="ws-plan-choice">
+                      {plans.length>1&&<label className="ws-pick-plan">Ficha selecionada
+                        <select value={activePlan?.id} onChange={e=>setPlanPick(e.target.value)}>
+                          {plans.map(p=><option key={p.id} value={p.id}>{p.name} · {p.focus}</option>)}
+                        </select>
+                        <small>{activePlan?.days.length?week.filter((_,i)=>activePlan.days.includes(i)).join(" · "):"Sem dia fixo"}</small>
+                      </label>}
                     <div className="planbuttons fit-plans">
                       {plans.map((p) => (
                         <button
@@ -901,7 +872,7 @@ export default function Home() {
                             "plancard " +
                             (p.id === activePlan?.id ? "selected" : "")
                           }
-                          onClick={() => setPlanPick(p.id)}
+                          aria-pressed={p.id===activePlan?.id} onClick={() => setPlanPick(p.id)}
                         >
                           <span className="tile green">
                             <Dumbbell size={19} />
@@ -922,6 +893,7 @@ export default function Home() {
                           </span>
                         </button>
                       ))}
+                    </div>
                     </div>
                   )}
                   <div className="dashgrid">
@@ -954,11 +926,12 @@ export default function Home() {
                           </div>
                           <div className="fit-list">
   <div className="fit-summary"><Clock3 size={17}/>{activePlan.minutes} min · {activePlan.exercises.length} exercícios <b>{finished} concluídos</b></div>
+  <div className="fit-visual-label"><span>Modelo {illustrationLabels[activeVisual].toLowerCase()}</span><small>Selecione uma ilustração para ver o movimento.</small></div>
   {activePlan.exercises.map((e,i)=>{
     const m=machines.find(x=>x.id===e.machineId)
     const item=activeSession?.items.find(x=>x.id===e.id)
-    return <article className={"fit-row "+(item?.done?"complete":"")} key={e.id}>
-      <span className="fit-index">{item?.done?"✓":i+1}</span>
+    return <article className={"fit-row fit-illustrated "+(item?.done?"complete":"")} key={e.id}>
+      <div className="fit-illustration"><ExerciseThumbnail name={e.name} profile={activeVisual} onClick={()=>setTrainerMotion({exercise:e,profile:activeVisual})}/><span className="fit-index">{item?.done?"✓":i+1}</span></div>
       <div><strong>{e.name}</strong><small>{m?.name||"Peso livre"}</small>
       <div className="fit-meta"><span>{e.sets} × {e.reps}</span><span>{fmt(item?.kg??e.kg,1)} kg</span><span>{e.rest}s pausa</span></div>
       {e.guide&&<p className="helper">{e.guide}</p>}</div>
@@ -990,18 +963,13 @@ export default function Home() {
                 </>
               )}
               {isAdmin&&page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
-              {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students.map(s=>({...s,instructor:responsibleTeachers(teachers,s.id).map(t=>t.name+(!t.enabled?" (inativo)":!t.activated?" (pendente)":"")).join(", ")||(s.instructor?s.instructor+" (referência antiga)":"")}))} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else go("Painel");}}/>}
+              {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students.map(s=>({...s,instructor:responsibleTeachers(teachers,s.id).map(t=>t.name+(!t.enabled?" (inativo)":!t.activated?" (pendente)":"")).join(", ")||(s.instructor?s.instructor+" (referência antiga)":"")}))} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else if(!students.find(s=>s.id===id)?.demo){setAttendanceSeed(id);go("Frequência")}else go("Painel");}} onFrequency={()=>go("Frequência")}/>}
               {isAdmin&&page === "Aparelhos" && (
                 <Club initial="Ocupação" inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>
               )}
             </>
           )}
         </main>
-        <footer className="sitefoot">
-          <Brand />
-          <span>Gestão de treino e desempenho</span>
-        </footer>
-        <MobileNav items={mobileItems.filter(i=>allowed(i.key))} primary={["Painel","Alunos","Treinos","Avaliações"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",description:"Abrir ficha por câmera ou link",icon:ScanLine,onClick:()=>setScanner(true)}]}/>
       </div>
       {isAdmin&&responsibilityStudent&&<ResponsibilityDialog student={responsibilityStudent} teachers={teachers} onClose={()=>setResponsibilityStudent(null)} onSaved={reload}/>}
       {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
@@ -1037,10 +1005,10 @@ export default function Home() {
               : undefined
           }
           onClose={() => {
-            if (!busy) setDlg(null);
+            if (!busy&&(dlg.kind!=="assessment"||assessmentCloseGuard.current?.()!==false)&&(dlg.kind!=="report"||photoCloseGuard.current?.()!==false)) setDlg(null);
           }}
         >
-          {modalErr && (
+          {modalErr && dlg.kind!=="assessment" && (
             <p className="formerror" role="alert">
               {modalErr}
             </p>
@@ -1049,7 +1017,8 @@ export default function Home() {
             <StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy} />
           ) : dlg.kind === "report" ? (
             <>
-              <AssessmentReport
+              <div className="photo-report-tabs" role="group" aria-label="Conteúdo da ficha"><button type="button" aria-pressed={reportView==="summary"} onClick={()=>{if(photoCloseGuard.current?.()!==false)setReportView("summary")}}><ClipboardList size={18}/> Resumo da ficha</button><button type="button" aria-pressed={reportView==="photos"} onClick={()=>setReportView("photos")}><Camera size={18}/> Fotos opcionais</button></div>
+              {reportView==="summary"?<AssessmentReport
                 value={dlg.value}
                 student={student}
                 previous={previousAssessment(
@@ -1058,16 +1027,12 @@ export default function Home() {
                   dlg.value.date,
                   dlg.value.id,
                 )}
-              />
-              {isAdmin&&<AssessmentPhotos assessment={dlg.value}/>}
+              />:<AssessmentPhotos key={dlg.value.id} assessment={dlg.value} closeGuard={photoCloseGuard}/>}
               <footer className="formfoot report-actions">
-                <button className="btn outline" onClick={() => window.print()}>
-                  <Printer size={16} />
-                  Imprimir / PDF
-                </button>
+                {reportView==="summary"?<button className="btn outline" onClick={() => window.print()}><Printer size={16}/> Imprimir / PDF</button>:<button className="btn outline" type="button" onClick={()=>{if(photoCloseGuard.current?.()!==false)setReportView("summary")}}><ClipboardList size={16}/> Ver relatório</button>}
                 <button
                   className="btn lime"
-                  onClick={() => open({ kind: "assessment", value: dlg.value })}
+                  onClick={() => {if(photoCloseGuard.current?.()!==false)open({ kind: "assessment", value: dlg.value })}}
                 >
                   <Pencil size={16} />
                   Editar avaliação
@@ -1079,8 +1044,12 @@ export default function Home() {
               value={dlg.value}
               student={student}
               existing={assess}
-              save={persist}
+              save={(entry,draftRevision)=>persist(entry,true,undefined,draftRevision)}
               busy={busy}
+              professional={profile?.name}
+              baseVersion={baseVersion.current}
+              closeGuard={assessmentCloseGuard}
+              saveError={modalErr}
             />
           ) : dlg.kind === "plan" ? (
             <PlanForm
@@ -1096,12 +1065,14 @@ export default function Home() {
             <SessionForm
               value={dlg.value}
               machines={machines}
+              profile={workoutProfile(student.illustrationProfile,plans.find(p=>p.id===dlg.value.planId)?.illustrationProfile)}
               save={persist}
               busy={busy}
             />
           )}
         </Modal>
       )}
+      {trainerMotion&&<MotionDialog key={trainerMotion.exercise.id} profile={trainerMotion.profile} name={trainerMotion.exercise.name} guide={trainerMotion.exercise.guide} onClose={()=>setTrainerMotion(null)}/>}
       {notice && (
         <div className="toast" role="status">
           {notice}
@@ -1122,49 +1093,7 @@ export default function Home() {
           />
         </article>
       )}
-      {printPlan && (
-        <article className="printonly">
-          <header className="print-brand"><Brand compact/><h1>Ficha de treino</h1></header>
-          <h2>
-            {student.name} — {printPlan.name} · {printPlan.focus}
-          </h2>
-          <p>
-            {printPlan.days.map((d) => week[d]).join(" · ")} |{" "}
-            {printPlan.minutes} min
-          </p>
-          <table>
-            <thead>
-              <tr>
-                <th>Feito</th>
-                <th>Exercício / aparelho</th>
-                <th>Séries × repetições</th>
-                <th>Carga</th>
-                <th>Pausa</th>
-              </tr>
-            </thead>
-            <tbody>
-              {printPlan.exercises.map((e) => (
-                <tr key={e.id}>
-                  <td>□</td>
-                  <td>
-                    {e.name}
-                    <small>
-                      {machines.find((m) => m.id === e.machineId)?.name ||
-                        "Peso livre"}
-                    </small>
-                  </td>
-                  <td>
-                    {e.sets} × {e.reps}
-                  </td>
-                  <td>{fmt(e.kg)} kg</td>
-                  <td>{e.rest} s</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>{printPlan.notes}</p>
-        </article>
-      )}
+      {printPlan&&printStudent&&<WorkoutPrintSheet plan={printPlan} student={printStudent} machines={machines}/>}
     </>
   );
 }

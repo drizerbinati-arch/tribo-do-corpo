@@ -74,3 +74,110 @@ CREATE TABLE IF NOT EXISTS staff_invites (
 
 -- Vínculos pedagógicos: consulta inversa aluno -> professores, sem alterar os vínculos existentes.
 CREATE INDEX IF NOT EXISTS staff_student_access_student ON staff_student_access(owner,student_id,teacher_id);
+
+-- Agenda de atendimentos: datas/horas locais da academia, sem modificar registros existentes.
+CREATE TABLE IF NOT EXISTS gym_appointments (
+ owner text NOT NULL REFERENCES auth_users(id),
+ id text NOT NULL, student_id text NOT NULL, professional_id text NOT NULL REFERENCES auth_users(id),
+ day date NOT NULL, start_min integer NOT NULL, end_min integer NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('assessment','reassessment','training','orientation','other')),
+ status text NOT NULL DEFAULT 'scheduled' CHECK(status IN ('scheduled','confirmed','completed','missed','cancelled')),
+ notes text NOT NULL DEFAULT '', version integer NOT NULL DEFAULT 1,
+ created_by text NOT NULL REFERENCES auth_users(id), updated_by text NOT NULL REFERENCES auth_users(id),
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id),
+ CHECK(start_min>=0 AND end_min<=1440 AND end_min-start_min BETWEEN 15 AND 180 AND start_min%5=0 AND end_min%5=0)
+);
+CREATE INDEX IF NOT EXISTS gym_appointments_day ON gym_appointments(owner,day,start_min);
+CREATE INDEX IF NOT EXISTS gym_appointments_professional ON gym_appointments(owner,professional_id,day,start_min) WHERE status IN ('scheduled','confirmed');
+CREATE INDEX IF NOT EXISTS gym_appointments_student ON gym_appointments(owner,student_id,day,start_min);
+CREATE TABLE IF NOT EXISTS gym_appointment_events (
+ owner text NOT NULL, appointment_id text NOT NULL, event_id bigint GENERATED ALWAYS AS IDENTITY,
+ actor_id text NOT NULL REFERENCES auth_users(id),
+ action text NOT NULL CHECK(action IN ('create','edit','confirm','complete','miss','cancel')),
+ day date NOT NULL, start_min integer NOT NULL, end_min integer NOT NULL,
+ professional_id text NOT NULL REFERENCES auth_users(id),
+ status text NOT NULL CHECK(status IN ('scheduled','confirmed','completed','missed','cancelled')),
+ at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,event_id),
+ FOREIGN KEY(owner,appointment_id) REFERENCES gym_appointments(owner,id)
+);
+CREATE INDEX IF NOT EXISTS gym_appointment_events_by_id ON gym_appointment_events(owner,appointment_id,event_id);
+
+-- Frequência: confirmação pela equipe separada do check-in diário existente.
+-- A presença canônica permanece em gym_entries (inclusive ranking e histórico).
+CREATE TABLE IF NOT EXISTS attendance_confirmations (
+ owner text NOT NULL REFERENCES auth_users(id),
+ student_id text NOT NULL,
+ day date NOT NULL,
+ method text NOT NULL CHECK(method IN ('qr','manual')),
+ confirmed_by text NOT NULL REFERENCES auth_users(id),
+ confirmed_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,day),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
+);
+CREATE INDEX IF NOT EXISTS attendance_confirmations_day ON attendance_confirmations(owner,day);
+CREATE INDEX IF NOT EXISTS gym_attendance_student_day ON gym_entries(owner,(payload::jsonb->>'studentId'),(payload::jsonb->>'date')) WHERE payload::jsonb->>'kind'='checkin';
+
+-- Relacionamento: telefone e dia/mês de aniversário separados das fichas de treino.
+-- A autorização é por finalidade e concedida somente pelo aluno autenticado.
+CREATE TABLE IF NOT EXISTS relationship_contacts (
+ owner text NOT NULL, student_id text NOT NULL,
+ phone text NOT NULL DEFAULT '', birth_month smallint, birth_day smallint,
+ birthday_consent_at timestamptz, renewal_consent_at timestamptz,
+ version integer NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ CHECK(phone='' OR phone ~ '^[1-9][0-9]{7,14}$'),
+ CHECK((birth_month IS NULL AND birth_day IS NULL) OR (birth_month IS NOT NULL AND birth_day IS NOT NULL AND birth_month BETWEEN 1 AND 12 AND birth_day BETWEEN 1 AND CASE WHEN birth_month=2 THEN 29 WHEN birth_month IN (4,6,9,11) THEN 30 ELSE 31 END)),
+ CHECK(phone<>'' OR (birthday_consent_at IS NULL AND renewal_consent_at IS NULL))
+);
+CREATE TABLE IF NOT EXISTS relationship_contact_audit (
+ owner text NOT NULL, student_id text NOT NULL, version integer NOT NULL,
+ actor_id text NOT NULL REFERENCES auth_users(id), actor_role text NOT NULL CHECK(actor_role IN ('admin','student')),
+ birthday_allowed boolean NOT NULL, renewal_allowed boolean NOT NULL,
+ phone_last4 text NOT NULL, phone_changed boolean NOT NULL,
+ recorded_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,version),
+ FOREIGN KEY(owner,student_id) REFERENCES relationship_contacts(owner,student_id) ON DELETE CASCADE
+);
+-- Preparação é distinta de envio manual informado; não há confirmação de entrega.
+CREATE TABLE IF NOT EXISTS relationship_messages (
+ owner text NOT NULL, student_id text NOT NULL, purpose text NOT NULL CHECK(purpose IN ('birthday','renewal')),
+ event_day date NOT NULL, draft_id uuid NOT NULL UNIQUE,
+ prepared_at timestamptz NOT NULL DEFAULT now(), prepared_by text NOT NULL REFERENCES auth_users(id),
+ consent_version integer NOT NULL, sent_at timestamptz, sent_by text REFERENCES auth_users(id),
+ PRIMARY KEY(owner,student_id,purpose,event_day),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ CHECK((sent_at IS NULL)=(sent_by IS NULL))
+);
+CREATE INDEX IF NOT EXISTS relationship_messages_recent ON relationship_messages(owner,prepared_at DESC);
+
+-- Rascunhos de avaliação: dados preliminares privados por profissional, aluno e ficha.
+-- Um rascunho não é uma avaliação concluída, nem aparece no portal/ranking.
+CREATE TABLE IF NOT EXISTS assessment_drafts (
+ owner text NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id), student_id text NOT NULL,
+ target text NOT NULL, base_version integer NOT NULL CHECK(base_version>=0),
+ revision integer NOT NULL DEFAULT 1 CHECK(revision>=1), payload jsonb NOT NULL,
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,actor_id,student_id,target),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ CHECK((target='new' AND base_version=0) OR (target LIKE 'edit:%' AND base_version>0))
+);
+
+-- Autorização fotográfica: decisão explícita do aluno, sem consentimento implícito.
+CREATE TABLE IF NOT EXISTS photo_consents (
+ owner text NOT NULL, student_id text NOT NULL,
+ allowed boolean NOT NULL, version integer NOT NULL CHECK(version>=1),
+ actor_id text NOT NULL REFERENCES auth_users(id), changed_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS photo_consent_events (
+ owner text NOT NULL, student_id text NOT NULL, version integer NOT NULL CHECK(version>=1),
+ allowed boolean NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id),
+ changed_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,version),
+ FOREIGN KEY(owner,student_id) REFERENCES photo_consents(owner,student_id) ON DELETE CASCADE
+);

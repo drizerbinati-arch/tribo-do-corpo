@@ -1,6 +1,6 @@
 import {randomBytes} from "node:crypto";
 import {database,initDb} from "@/db/portable";
-import {bootstrap,currentUser,sameOrigin,normalize,validPassword,hashPassword,verifyPassword,createSession,cookieHeader,hashToken,cookie,allowAttempt,newId,userColumns,userJoins,userAllowed,type User} from "@/lib/portable-auth";
+import {bootstrap,currentUser,sameOrigin,normalize,validPassword,hashPassword,verifyPassword,createSession,cookieHeader,hashToken,cookie,allowAttempt,attemptDelay,newId,userColumns,userJoins,userAllowed,type User} from "@/lib/portable-auth";
 const json=(v:unknown,status=200,headers:Record<string,string>={})=>Response.json(v,{status,headers:{"Cache-Control":"no-store",...headers}});
 export async function GET(req:Request){const u=await currentUser(req);return u?json({user:u}):json({error:"Entre para continuar."},401);}
 export async function POST(req:Request){
@@ -10,7 +10,8 @@ export async function POST(req:Request){
  if(action==="login"){
    await bootstrap();const email=normalize(typeof b.email==="string"?b.email:""),password=typeof b.password==="string"?b.password:"";
    if(!email||email.length>254||password.length>128)return json({error:"Credenciais inválidas."},401);
-   if(!await allowAttempt("login:"+hashToken(email)))return json({error:"Aguarde alguns minutos antes de tentar novamente."},429);
+   const delay=await attemptDelay("login:"+hashToken(email));
+   if(delay)return json({error:"Muitas tentativas. Aguarde para entrar com este e-mail."},429,{"Retry-After":String(delay)});
    const result=await db.query<User&{password_hash:string}>("SELECT "+userColumns+",u.password_hash FROM auth_users u"+userJoins+"WHERE u.email=$1 AND "+userAllowed,[email]);const u=result.rows[0];
    if(!u||!verifyPassword(password,u.password_hash))return json({error:"E-mail ou senha inválidos."},401);
    if(u.role==="student"&&!(await db.query("SELECT 1 FROM club_members WHERE email=$1 AND enabled=1",[email])).rowCount)return json({error:"Acesso não autorizado."},403);

@@ -11,12 +11,14 @@ import {
   today,
   week,
   prettyDate,
+  illustrationProfiles, illustrationLabels, workoutProfile, type IllustrationProfile,
   type Student,
   type Machine,
   type Plan,
   type Session,
   type Entry,
 } from "@/lib/gym";
+import {MotionDrawing, motionFor, ExerciseThumbnail, MotionDialog} from "./workout-motion";
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 export type SaveEntry = (e: Entry) => Promise<boolean>;
 export function Modal({
@@ -111,6 +113,7 @@ export function StudentForm({
       goalDate:fv(f,"goalDate")||null,
       goalStatus:fv(f,"goalStatus") as "Em andamento"|"Atingida"|"A revisar",
       notes: fv(f, "notes"),
+      illustrationProfile: workoutProfile(fv(f,"illustrationProfile") as IllustrationProfile),
       demo: value?.demo || false,
       instructor: value?.instructor || "",
       unit: fv(f,"unit"),
@@ -129,6 +132,17 @@ export function StudentForm({
             defaultValue={value?.name}
           />
         </label>
+        <fieldset className="wide illustration-field">
+          <legend>Modelo das ilustrações de treino</legend>
+          <p className="helper">Escolha a representação visual para as fichas do aluno. Não altera os exercícios prescritos.</p>
+          <div className="illustration-options">
+            {illustrationProfiles.map(profile=><label key={profile} className="illustration-option">
+              <input type="radio" name="illustrationProfile" value={profile} defaultChecked={workoutProfile(value?.illustrationProfile)===profile}/>
+              <MotionDrawing motion={motionFor("Elevação lateral")!} progress={.45} profile={profile}/>
+              <span>{illustrationLabels[profile]}</span>
+            </label>)}
+          </div>
+        </fieldset>
         <label className="wide">
           Objetivo
           <input
@@ -272,6 +286,9 @@ export function PlanForm({
   const [ex, setEx] = useState<Plan["exercises"]>(
     () => value?.exercises || [newEx()],
   );
+  const [visual,setVisual]=useState<IllustrationProfile|"student">(value?.illustrationProfile??"student");
+  const visualProfile=workoutProfile(student.illustrationProfile, visual==="student"?undefined:visual);
+  const [animation,setAnimation]=useState<Plan["exercises"][number]|null>(null);
   function update(i: number, p: Partial<Plan["exercises"][number]>) {
     setEx((old) => old.map((e, j) => (i === j ? { ...e, ...p } : e)));
   }
@@ -287,10 +304,11 @@ export function PlanForm({
       minutes: Number(fv(f, "minutes")),
       days: f.getAll("day").map(Number),
       exercises: ex,
+      illustrationProfile:visual==="student"?undefined:visual,
       notes: fv(f, "notes"),
     });
   }
-  return (
+  return (<>
     <form onSubmit={submit}>
       <div className="formgrid">
         <label>
@@ -324,6 +342,15 @@ export function PlanForm({
             defaultValue={value?.minutes || 45}
           />
         </label>
+        <div className="wide plan-illustration-choice">
+          <div><label>Modelo visual da ficha
+            <select value={visual} onChange={e=>setVisual(e.target.value as typeof visual)}>
+              <option value="student">Usar cadastro do aluno · {illustrationLabels[workoutProfile(student.illustrationProfile)]}</option>
+              {illustrationProfiles.map(p=><option value={p} key={p}>{illustrationLabels[p]}</option>)}
+            </select>
+          </label><p className="helper">A escolha se aplica somente às ilustrações desta ficha.</p></div>
+          <MotionDrawing motion={motionFor("Elevação lateral")!} progress={.45} profile={visualProfile}/>
+        </div>
         <fieldset className="wide">
           <legend>Dias da semana</legend>
           <div className="daychecks">
@@ -360,6 +387,7 @@ export function PlanForm({
                 <Trash2 size={16} />
               </button>
             </div>
+            {motionFor(e.name)&&<div className="plan-exercise-preview"><ExerciseThumbnail name={e.name} profile={visualProfile} onClick={()=>setAnimation(e)}/><div><strong>{motionFor(e.name)?.area}</strong><small>Modelo {illustrationLabels[visualProfile].toLowerCase()}</small><button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button></div></div>}
             <div className="formgrid">
               <label>
                 Exercício
@@ -438,15 +466,18 @@ export function PlanForm({
       </div>
       <Footer busy={busy} label="Salvar ficha de treino" />
     </form>
-  );
+    {animation&&<MotionDialog key={animation.id} name={animation.name} guide={animation.guide} profile={visualProfile} onClose={()=>setAnimation(null)}/>}
+  </>);
 }
 export function SessionForm({
   value,
   machines,
   save,
   busy,
-}: { value: Session; machines: Machine[] } & Props) {
+  profile="neutral",
+}: { value: Session; machines: Machine[]; profile?:IllustrationProfile } & Props) {
   const [items, setItems] = useState(value.items);
+  const [animation,setAnimation]=useState<Session["items"][number]|null>(null);
   const [timer,setTimer]=useState<{name:string;end:number}|null>(null);
   const [clock,setClock]=useState(Date.now);
   useEffect(()=>{if(!timer)return;const t=setInterval(()=>setClock(Date.now()),250);return()=>clearInterval(t)},[timer]);
@@ -455,7 +486,7 @@ export function SessionForm({
   function patch(i: number, p: Partial<Session["items"][number]>) {
     setItems(items.map((e, j) => (i === j ? { ...e, ...p } : e)));
   }
-  return (
+  return (<>
     <form
       onSubmit={(ev) => {
         ev.preventDefault();
@@ -484,6 +515,7 @@ export function SessionForm({
               </label>
               <span className="muted">{e.machineName}</span>
             </div>
+            {motionFor(e.name)&&<div className="plan-exercise-preview"><ExerciseThumbnail name={e.name} profile={profile} onClick={()=>setAnimation(e)}/><div><strong>{motionFor(e.name)?.area}</strong><small>Modelo {illustrationLabels[profile].toLowerCase()}</small><button type="button" className="textbtn" onClick={()=>setAnimation(e)}>Ver movimento</button></div></div>}
             {machines.some(
               (m) => m.id === e.machineId && m.status !== "Disponível",
             ) && (
@@ -532,5 +564,6 @@ export function SessionForm({
       </div>
       <Footer busy={busy} label="Salvar sessão" />
     </form>
-  );
+    {animation&&<MotionDialog key={animation.id} name={animation.name} guide={animation.guide} profile={profile} onClose={()=>setAnimation(null)}/>}
+  </>);
 }

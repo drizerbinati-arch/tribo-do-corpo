@@ -1,10 +1,94 @@
 "use client";
-import {useEffect,useState} from "react";
+import {useEffect,useState,type FormEvent} from "react";
+import {ArrowRight,Eye,EyeOff,LockKeyhole,Mail,ScanLine} from "lucide-react";
 import {Brand} from "@/components/brand";
 import {cardCodePattern,cardPath} from "@/lib/student-card";
+
+function PasswordField({confirm=false,activation=false}:{confirm?:boolean;activation?:boolean}){
+ const [show,setShow]=useState(false),[caps,setCaps]=useState(false);
+ const label=confirm?"Confirmar senha":activation?"Criar senha":"Senha";
+ const id=confirm?"confirm":"password";
+ return <div className="access-field"><label htmlFor={id}>{label}</label>
+  <div><LockKeyhole size={18}/>
+   <input id={id} required type={show?"text":"password"} name={id} autoComplete={activation?"new-password":"current-password"}
+    minLength={activation?12:1} maxLength={128} placeholder={activation?"De 12 a 128 caracteres":"Digite sua senha"}
+    onKeyUp={e=>setCaps(e.getModifierState("CapsLock"))} onBlur={()=>setCaps(false)}/>
+   <button type="button" aria-label={(show?"Ocultar ":"Mostrar ")+(confirm?"confirmação":"senha")} aria-pressed={show} onClick={()=>setShow(v=>!v)}>
+    {show?<EyeOff size={19}/>:<Eye size={19}/>}
+   </button>
+  </div>
+  {caps&&<small role="status">Caps Lock está ativado.</small>}
+ </div>;
+}
+
 export default function Login(){
+ const [retry,setRetry]=useState<{until:number;email:string}|null>(null);
+ const [seconds,setSeconds]=useState(0);
+ useEffect(()=>{
+   if(!retry)return;
+   function tick(){
+     const left=Math.max(0,Math.ceil((retry!.until-Date.now())/1000));
+     setSeconds(left);
+     if(left===0){setRetry(null);setError("")}
+   }
+   const timer=window.setInterval(tick,1000);
+   document.addEventListener("visibilitychange",tick);
+   return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",tick)};
+ },[retry]);
  const [token,setToken]=useState(""),[staff,setStaff]=useState(false),[card,setCard]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
- useEffect(()=>{const u=new URL(window.location.href);const st=u.searchParams.get("staff")||"";const t=st||u.searchParams.get("invite")||"";setStaff(!!st);setToken(t);const qr=u.searchParams.get("ficha")||"";if(!t&&cardCodePattern.test(qr))setCard(qr);if(t)history.replaceState(null,"",u.pathname)},[]);
- async function submit(e:React.FormEvent<HTMLFormElement>){e.preventDefault();setBusy(true);setError("");try{const f=new FormData(e.currentTarget);if(token&&f.get("password")!==f.get("confirm"))throw Error("As senhas não correspondem.");const r=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(token?{action:staff?"activateStaff":"activate",token,password:f.get("password")}:{action:"login",email:f.get("email"),password:f.get("password")})});const d=await r.json();if(!r.ok)throw Error(d.error||"Não foi possível entrar.");const dest=sessionStorage.getItem("tribo-return");sessionStorage.removeItem("tribo-return");location.assign(d.role==="admin"||d.role==="teacher"?(card?cardPath(card):"/"):dest?.startsWith("/aluno?")?dest:"/aluno");}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
- return <main className="portal login-page"><header className="portal-brand"><Brand/></header><section className="card club-panel"><h1>{token?"Ativar meu acesso":card?"Abrir ficha do aluno":"Bem-vindo à Tribo"}</h1><p className="helper">{token?"Crie uma senha pessoal para entrar com seu perfil.":card?"Este cartão exige uma conta autorizada da equipe. A leitura do QR não dá acesso à ficha.":"Entre com sua conta da academia."}</p>{error&&<p className="formerror" role="alert">{error}</p>}<form className="club-form" onSubmit={submit}>{!token&&<label>E-mail<input required type="email" autoComplete="username" name="email"/></label>}<label>Senha<input required type="password" autoComplete={token?"new-password":"current-password"} name="password" minLength={token?12:1} maxLength={128}/></label>{token&&<label>Repetir senha<input required type="password" name="confirm" autoComplete="new-password" minLength={12}/></label>}<button className="btn lime" disabled={busy}>{busy?"Aguarde…":token?"Ativar conta":"Entrar"}</button></form>{card&&<a className="btn outline" href="/aluno">Voltar ao portal do aluno</a>}<p className="helper">Não tem acesso ou esqueceu a senha? Solicite um novo convite à administração.</p></section></main>
+ useEffect(()=>{
+   const u=new URL(location.href),s=u.searchParams.get("staff")||"",t=s||u.searchParams.get("invite")||"",qr=u.searchParams.get("ficha")||"";
+   if(t){setStaff(!!s);setToken(t);history.replaceState(null,"",u.pathname)}
+   if(!t&&cardCodePattern.test(qr))setCard(qr);
+ },[]);
+ async function submit(e:FormEvent<HTMLFormElement>){
+  e.preventDefault();
+  if(busy||seconds>0)return;
+  setBusy(true);setError("");
+  try{
+    const f=new FormData(e.currentTarget);
+    const password=f.get("password");
+    if(token&&password!==f.get("confirm"))throw Error("As duas senhas precisam ser iguais.");
+    const r=await fetch("/api/auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(
+      token?{action:staff?"activateStaff":"activate",token,password}:{action:"login",email:String(f.get("email")).trim(),password}
+    )});
+    const d=await r.json();
+    if(!token&&r.status===429){
+      const wait=Number(r.headers.get("Retry-After"));
+      if(Number.isInteger(wait)&&wait>0){
+        setSeconds(wait);
+        setRetry({until:Date.now()+wait*1000,email:String(f.get("email")).trim().toLowerCase()});
+      }
+    }
+    if(!r.ok)throw Error(d.error||"Não foi possível entrar.");
+    let dest="";
+    try{dest=sessionStorage.getItem("tribo-return")||"";sessionStorage.removeItem("tribo-return")}catch{}
+    location.replace(d.role==="admin"||d.role==="teacher"?(card?cardPath(card):"/"):dest.startsWith("/aluno?")?dest:"/aluno");
+  }catch(e){
+    setError(e instanceof TypeError||e instanceof SyntaxError?"Não foi possível conectar. Verifique a internet e tente novamente.":(e as Error).message);
+    setBusy(false);
+  }
+ }
+ return <main className="access">
+  <div className="access-visual"><Brand/><div aria-hidden="true">TREINO.<br/>FOCO.<br/><em>EVOLUÇÃO.</em></div></div>
+  <section className="access-panel">
+   <div className="access-inner">
+    <div className="access-mobile"><Brand/></div>
+    {card&&<ScanLine size={30}/>}
+    <h1>{token?"Ativar meu acesso":card?"Abrir ficha do aluno":"Boas-vindas à Tribo"}</h1>
+    <p>{token?"Crie uma senha pessoal para ativar sua conta.":card?"Entre com uma conta autorizada da equipe para acessar a ficha.":"Entre com o e-mail cadastrado na academia."}</p>
+    <form onSubmit={submit}>
+      {!token&&<div className="access-field"><label htmlFor="email">E-mail</label><div><Mail size={18}/><input id="email" type="email" required maxLength={254} onChange={e=>{
+        if(retry&&e.target.value.trim().toLowerCase()!==retry.email){setRetry(null);setSeconds(0);setError("")}
+      }} autoComplete="username" autoCapitalize="none" placeholder="seu@email.com" name="email"/></div></div>}
+      <PasswordField activation={!!token}/>
+      {token&&<PasswordField activation confirm/>}
+      {error&&<p className="formerror" role="alert">{error}</p>}
+      <button className="btn lime" disabled={busy||seconds>0}>{busy?"Aguarde…":seconds>0?"Tente em "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0"):token?"Ativar conta":"Entrar"}<ArrowRight size={19}/></button>
+    </form>
+    {card&&<a href="/aluno">Voltar ao portal do aluno</a>}
+    <div className="access-help"><strong>Precisa de ajuda para entrar?</strong><p>Para o primeiro acesso ou para trocar uma senha esquecida, peça um novo convite à recepção.</p></div>
+   </div>
+  </section>
+ </main>;
 }

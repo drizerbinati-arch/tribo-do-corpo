@@ -59,7 +59,7 @@ export async function POST(req: Request) {
     return json({ error: "Origem inválida." }, 403);
   let body;
   try {
-    body = (await req.json()) as { data: unknown; version: number; links?:unknown };
+    body = (await req.json()) as { data: unknown; version: number; links?:unknown; draftRevision?:number };
   } catch {
     return json({ error: "Dados inválidos." }, 400);
   }
@@ -110,6 +110,7 @@ export async function POST(req: Request) {
     if (!st) return json({ error: "Aluno não encontrado." }, 400);
   }
   if (e.kind === "checkin" && (e.date !== today() || e.id !== "checkin:"+e.studentId+":"+e.date)) return json({error:"O check-in deve corresponder ao dia de hoje."},422);
+  if(e.kind==="checkin"&&body.version!==0)return json({error:"Presença já registrada. Use o módulo Frequência para confirmar."},409);
   if (e.kind === "assessment") {
     if (e.date > today())
       return json({ error: "A data da avaliação não pode ser futura." }, 422);
@@ -123,6 +124,32 @@ export async function POST(req: Request) {
         { error: "A massa muscular não pode ultrapassar o peso corporal." },
         422,
       );
+  }
+  // Finalizing a saved private draft and removing that exact revision is atomic.
+  if(body.draftRevision!==undefined){
+    if(e.kind!=="assessment"||!Number.isSafeInteger(body.draftRevision)||body.draftRevision<1)return json({error:"Rascunho inválido."},400);
+    const c=await database().connect();
+    const target=body.version===0?"new":"edit:"+e.id;
+    const stop=async(error:string,status:number)=>{await c.query("ROLLBACK");return json({error},status)};
+    try{
+      await c.query("BEGIN");await lockLinks(c,user);
+      const staff=await c.query("SELECT 1 FROM auth_users a LEFT JOIN staff_accounts s ON s.user_id=a.id WHERE a.id=$1 AND a.role=$2 AND ((a.id=$3 AND a.role='admin' AND s.user_id IS NULL) OR (s.owner=$3 AND s.enabled AND s.activated_at IS NOT NULL))",[identity.id,identity.role,user]);
+      if(!staff.rowCount)return await stop("Acesso não autorizado.",403);
+      const draft=await c.query<{revision:number;base_version:number}>("SELECT revision,base_version FROM assessment_drafts WHERE owner=$1 AND actor_id=$2 AND student_id=$3 AND target=$4 FOR UPDATE",[user,identity.id,e.studentId,target]);
+      if(!draft.rowCount||draft.rows[0].revision!==body.draftRevision||draft.rows[0].base_version!==body.version)return await stop("O rascunho mudou em outra tela. Salve ou reabra a versão atual antes de concluir.",409);
+      const st=await c.query("SELECT 1 FROM gym_entries WHERE owner=$1 AND id=$2 AND payload::jsonb->>'kind'='student'"+(teacher?" AND COALESCE(payload::jsonb->>'demo','false')='false'":""),[user,e.studentId]);
+      if(!st.rowCount)return await stop("Aluno não encontrado.",404);
+      const duplicate=await c.query("SELECT 1 FROM gym_entries WHERE owner=$1 AND id<>$2 AND payload::jsonb->>'kind'='assessment' AND payload::jsonb->>'studentId'=$3 AND payload::jsonb->>'date'=$4",[user,e.id,e.studentId,e.date]);
+      if(duplicate.rowCount)return await stop("Já existe uma avaliação deste aluno nesta data. Escolha outra data ou edite a ficha pelo histórico.",422);
+      const saved=body.version===0?await c.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",[user,e.id,JSON.stringify(e)]):await c.query("UPDATE gym_entries SET payload=$3,version=version+1 WHERE owner=$1 AND id=$2 AND version=$4 AND payload::jsonb->>'kind'='assessment' AND payload::jsonb->>'studentId'=$5",[user,e.id,JSON.stringify(e),body.version,e.studentId]);
+      if(!saved.rowCount)return await stop("A ficha foi alterada em outra tela ou já existe nesta data. Confira a versão mais recente.",409);
+      await c.query("DELETE FROM assessment_drafts WHERE owner=$1 AND actor_id=$2 AND student_id=$3 AND target=$4 AND revision=$5",[user,identity.id,e.studentId,target,body.draftRevision]);
+      await c.query("COMMIT");return json({version:body.version+1});
+    }catch(err){
+      await c.query("ROLLBACK");
+      if((err as {code?:string}).code==="23505")return json({error:"Já existe uma avaliação deste aluno nesta data."},422);
+      console.error("Avaliação: conclusão do rascunho",(err as {code?:string}).code);return json({error:"Não foi possível concluir a avaliação. Seu rascunho permanece salvo."},500);
+    }finally{c.release()}
   }
   // Check date uniqueness within the write so simultaneous requests cannot both insert.
   const sameDate =
@@ -144,9 +171,9 @@ export async function POST(req: Request) {
       : await db
           .prepare(
             "UPDATE gym_entries SET payload=?,version=version+1 WHERE owner=? AND id=? AND version=? AND json_extract(payload,'$.kind')=? AND " +
-              guard+(teacher?" AND json_extract(payload,'$.studentId')=?":""),
+              guard+((teacher||e.kind==="assessment")?" AND json_extract(payload,'$.studentId')=?":""),
           )
-          .bind(values, user, e.id, body.version, e.kind, ...dateParams,...accessParams,...(teacher&&"studentId" in e?[e.studentId]:[]))
+          .bind(values, user, e.id, body.version, e.kind, ...dateParams,...accessParams,...((teacher||e.kind==="assessment")&&"studentId" in e?[e.studentId]:[]))
           .run();
   if (
     !result.meta.changes &&

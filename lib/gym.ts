@@ -12,6 +12,14 @@ const day = z
   );
 const number = z.number().finite();
 const measure = number.positive().max(600).nullable();
+// Preferência de representação visual, sem classificação clínica.
+export const illustrationProfiles = ["neutral", "feminine", "masculine"] as const;
+export type IllustrationProfile = (typeof illustrationProfiles)[number];
+export const illustrationLabels:Record<IllustrationProfile,string> = {neutral:"Neutro",feminine:"Feminino",masculine:"Masculino"};
+export function workoutProfile(student?:IllustrationProfile,plan?:IllustrationProfile):IllustrationProfile {
+  const v=plan??student;
+  return v==="feminine"||v==="masculine"?v:"neutral";
+}
 const student = z.object({
   kind: z.literal("student"),
   id: key,
@@ -21,6 +29,7 @@ const student = z.object({
   goalStatus: z.enum(["Em andamento","Atingida","A revisar"]).optional(),
   notes: optionalText,
   demo: z.boolean(),
+  illustrationProfile: z.enum(illustrationProfiles).optional(),
   instructor: z.string().trim().max(90).optional(),
   unit: z.string().trim().max(90).optional(),
   membership: z.object({plan:z.string().trim().max(90),fee:number.min(0).max(100000),status:z.enum(["Ativo","Pendente","Pausado"]),due:day.nullable()}).optional(),
@@ -122,6 +131,7 @@ const plan = z.object({
   minutes: number.int().positive().max(600),
   days: z.array(number.int().min(0).max(6)).max(7),
   exercises: z.array(exercise).min(1).max(60),
+  illustrationProfile: z.enum(illustrationProfiles).optional(),
   notes: optionalText,
 });
 const session = z.object({

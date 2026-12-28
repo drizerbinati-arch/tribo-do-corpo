@@ -43,7 +43,7 @@ export function StudentCard({studentId,name,admin=false}:{studentId:string;name:
   }catch(e){if((e as Error).name!=="AbortError"){const copied=await copy();setNotice(copied?"O compartilhamento direto não foi concluído. Use o link copiado ou baixe o QR.":"Não foi possível compartilhar. Copie o endereço exibido ou baixe o QR.")}}finally{setSharing(false)}
  }
  return <div className="student-card-screen">
-  {!admin&&<div className="student-card-heading"><div><h2>Meu cartão digital</h2><p>Mostre ou envie este QR ao professor para abrir sua ficha.</p></div><QrCode size={27}/></div>}
+  {!admin&&<div className="student-card-heading"><div><h2>Meu cartão digital</h2><p>Mostre o QR à equipe para confirmar sua presença ou envie ao professor para abrir sua ficha.</p></div><QrCode size={27}/></div>}
   <section className="digital-student-card" aria-label={"Cartão de "+name}>
    <div className="digital-card-band"><Brand/><div className="digital-lock"><ShieldCheck size={16}/><span>Acesso protegido</span></div></div>
    <div className="digital-card-person"><span className="digital-avatar">{initials}</span><div><small>Aluno</small><h3>{name}</h3></div></div>
@@ -61,7 +61,7 @@ export function StudentCard({studentId,name,admin=false}:{studentId:string;name:
 type Detector={detect:(video:HTMLVideoElement)=>Promise<{rawValue:string}[]>};
 type DetectorCtor=new(options:{formats:string[]})=>Detector;
 function detectorCtor(){return (window as unknown as {BarcodeDetector?:DetectorCtor}).BarcodeDetector}
-export function CardScanner({onClose}:{onClose:()=>void}){
+export function CardScanner({onClose,onCode}:{onClose:()=>void;onCode?:(code:string)=>void}){
  const dialog=useRef<HTMLDialogElement>(null),video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),run=useRef(0),timer=useRef<ReturnType<typeof setTimeout>|null>(null);
  const [value,setValue]=useState(""),[message,setMessage]=useState(""),[available,setAvailable]=useState(false),[camera,setCamera]=useState(false);
  function shutdown(){
@@ -75,7 +75,7 @@ export function CardScanner({onClose}:{onClose:()=>void}){
  function navigate(raw:string){
   const code=parseCardInput(raw,window.location.origin);
   if(!code){setMessage("Este não é um QR de aluno desta academia. Confira o link.");return false}
-  shutdown();window.location.assign(cardPath(code));return true
+  shutdown();if(onCode){onCode(code);onClose()}else window.location.assign(cardPath(code));return true
  }
  async function scan(){
   if(camera)return;const C=detectorCtor();if(!C){setMessage("Use a câmera nativa do telefone ou cole o link.");return}
@@ -94,11 +94,11 @@ export function CardScanner({onClose}:{onClose:()=>void}){
    void tick();
   }catch{if(epoch===run.current){stop();setMessage("Não foi possível iniciar a câmera. Confira a permissão ou use o link do aluno.")}}
  }
- return <dialog ref={dialog} className="card-scanner-dialog" aria-label="Abrir ficha pelo QR" onCancel={e=>{e.preventDefault();close()}}>
-  <div className="card-scanner-head"><div><h2>Localizar aluno pelo QR</h2><p>Abra o cartão digital de um aluno ou cole o endereço que ele enviou.</p></div><button className="iconbtn" onClick={close} aria-label="Fechar leitor"><X size={21}/></button></div>
+ return <dialog ref={dialog} className="card-scanner-dialog" aria-label={onCode?"Ler cartão para frequência":"Abrir ficha pelo QR"} onCancel={e=>{e.preventDefault();close()}}>
+  <div className="card-scanner-head"><div><h2>{onCode?"Ler QR para presença":"Localizar aluno pelo QR"}</h2><p>{onCode?"Localize o aluno; confirme a presença somente após conferir sua identidade.":"Abra o cartão digital de um aluno ou cole o endereço que ele enviou."}</p></div><button className="iconbtn" onClick={close} aria-label="Fechar leitor"><X size={21}/></button></div>
   <div className={"scanner-preview "+(camera?"on":"")}><video ref={video} muted playsInline autoPlay/><div className="scanner-outline"/></div>
-  {available?<button className="btn lime" onClick={()=>camera?stop():void scan()}>{camera?<X size={18}/>:<Camera size={18}/>} {camera?"Parar câmera":"Ler QR com a câmera"}</button>:<div className="card-scanner-tip"><Camera size={22}/><p>Abra a câmera normal do celular e aponte para o QR do aluno. O endereço abrirá a ficha após o login.</p></div>}
-  <form className="card-scanner-form" onSubmit={e=>{e.preventDefault();navigate(value)}}><label>Link ou código do cartão<input value={value} onChange={e=>{setValue(e.target.value);setMessage("")}} autoCapitalize="none" autoCorrect="off" autoComplete="off" placeholder="Cole o link recebido" required/></label><button className="btn outline" type="submit"><ScanLine size={17}/> Abrir ficha</button></form>
+  {available?<button className="btn lime" onClick={()=>camera?stop():void scan()}>{camera?<X size={18}/>:<Camera size={18}/>} {camera?"Parar câmera":"Ler QR com a câmera"}</button>:<div className="card-scanner-tip"><Camera size={22}/><p>Abra a câmera normal do celular e aponte para o QR do aluno. O endereço abrirá a ficha após o login. {onCode&&"Na ficha, escolha Confirmar presença."}</p></div>}
+  <form className="card-scanner-form" onSubmit={e=>{e.preventDefault();navigate(value)}}><label>Link ou código do cartão<input value={value} onChange={e=>{setValue(e.target.value);setMessage("")}} autoCapitalize="none" autoCorrect="off" autoComplete="off" placeholder="Cole o link recebido" required/></label><button className="btn outline" type="submit"><ScanLine size={17}/> {onCode?"Localizar aluno":"Abrir ficha"}</button></form>
   {message&&<p className="formerror" role="alert">{message}</p>}
   <small className="helper">A leitura do QR não concede permissões. Apenas alunos da sua academia podem ser localizados com a sua conta.</small>
  </dialog>

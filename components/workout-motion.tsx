@@ -1,6 +1,8 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
 import {Dumbbell,Play,Pause,RotateCcw,X} from "lucide-react";
+import type {IllustrationProfile} from "@/lib/gym";
+const profileNames:Record<IllustrationProfile,string>={neutral:"Neutro",feminine:"Feminino",masculine:"Masculino"};
 
 type Point=[number,number];
 type Pose={head:Point;neck:Point;hip:Point;elbow:Point;hand:Point;knee:Point;foot:Point;elbow2?:Point;hand2?:Point;knee2?:Point;foot2?:Point};
@@ -72,44 +74,82 @@ function Weight({at,small=false}:{at:Point;small?:boolean}){
  const [x,y]=at,w=small?9:13;
  return <g><Line a={[x-w,y]} b={[x+w,y]} color="#465158" width={4}/><rect x={x-w-3} y={y-8} width="6" height="16" rx="2" fill="#59676e"/><rect x={x+w-3} y={y-8} width="6" height="16" rx="2" fill="#59676e"/></g>;
 }
-export function MotionDrawing({motion,progress=0}:{motion:Motion;progress?:number}){
- const s=interpolate(motion.start,motion.end,progress),skin="#c1a89c",shade="#94827c",shorts="#3b454a",shirt="#26353b",accent="#d3343b";
+// Três modelos originais: a representação muda, mas as poses e os equipamentos são os mesmos.
+const figureStyles={
+ neutral:{shoulder:14,waist:11,hip:13,thigh:18,calf:11,upperArm:12,forearm:10,head:14,top:"#31474e",bottom:"#4d6067",long:true},
+ feminine:{shoulder:12,waist:9,hip:15,thigh:19,calf:11,upperArm:11,forearm:10,head:13.5,top:"#40545c",bottom:"#33474e",long:true},
+ masculine:{shoulder:17,waist:13,hip:13,thigh:20,calf:13,upperArm:14,forearm:12,head:15,top:"#31474e",bottom:"#3c4b51",long:false}
+} as const;
+const mix=(a:Point,b:Point,t:number):Point=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];
+const axisAngle=(a:Point,b:Point)=>Math.atan2(a[0]-b[0],b[1]-a[1])*180/Math.PI;
+function FigureTorso({shoulder,hip,front,profile}:{shoulder:Point;hip:Point;front:boolean;profile:IllustrationProfile}){
+ const f=figureStyles[profile],h=Math.hypot(hip[0]-shoulder[0],hip[1]-shoulder[1]),w=f.shoulder*(front?1:.78),waist=f.waist*(front?1:.92),bottom=f.hip*(front?1:.92);
+ return <g transform={`translate(${shoulder.join(" ")}) rotate(${axisAngle(shoulder,hip)})`}>
+  <path d={`M ${-w} 0 Q ${-w*.92} -10 0 -8 Q ${w*.92} -10 ${w} 0 C ${w} ${h*.23} ${waist} ${h*.47} ${waist} ${h*.60} Q ${bottom} ${h*.86} ${bottom} ${h-1} Q ${bottom} ${h+5} 0 ${h+5} Q ${-bottom} ${h+5} ${-bottom} ${h-1} Q ${-bottom} ${h*.86} ${-waist} ${h*.60} C ${-waist} ${h*.47} ${-w} ${h*.23} ${-w} 0 Z`} fill={f.top} stroke="#273a40" strokeWidth="1.1"/>
+  <path d={`M ${-bottom*.83} ${h-3} Q 0 ${h+1} ${bottom*.83} ${h-3}`} stroke="#b1bcc0" strokeOpacity=".55" fill="none" strokeWidth="1.5"/>
+  {profile==="feminine"&&<path d={`M ${-waist} ${h*.51} Q 0 ${h*.58} ${waist} ${h*.51}`} stroke="#a4babe" strokeOpacity=".75" fill="none" strokeWidth="1.8"/>}
+  {profile==="masculine"&&<path d={`M ${-w*.7} 2 L ${-w*.43} ${h*.18} M ${w*.7} 2 L ${w*.43} ${h*.18}`} stroke="#a4babe" strokeOpacity=".6" fill="none" strokeWidth="2" strokeLinecap="round"/>}
+ </g>;
+}
+function FigureHead({head,neck,profile,skin}:{head:Point;neck:Point;profile:IllustrationProfile;skin:string}){
+ const f=figureStyles[profile],r=f.head,hair="#424447";
+ return <g transform={`translate(${head.join(" ")}) rotate(${axisAngle(head,neck)})`}>
+  {profile==="feminine"&&<><circle cx={-r*.87} cy={-r*.86} r="7" fill={hair}/><circle cx={-r*.77} cy={-r*.83} r="4.5" fill="#5e6064"/></>}
+  <ellipse cx="0" cy="0" rx={r*.89} ry={r*1.05} fill={skin} stroke="#9b8174" strokeWidth="1.2"/>
+  {profile==="feminine"?<path d={`M ${-r*.89} -1 Q ${-r*1.13} ${-r*1.16} 0 ${-r*1.07} Q ${r*.97} ${-r*1.12} ${r*.87} -2 Q ${r*.25} ${-r*.38} 1 ${-r*.66} Q ${-r*.35} -2 ${-r*.89} 2 Z`} fill={hair}/>:profile==="masculine"?<path d={`M ${-r*.86} -3 L ${-r*.92} ${-r*.6} Q ${-r*.74} ${-r*1.19} 2 ${-r*1.07} Q ${r*.95} ${-r*1.12} ${r*.85} -4 L 4 ${-r*.62} L ${-r*.4} ${-r*.45} Z`} fill={hair}/>:<path d={`M ${-r*.85} -3 Q ${-r*.9} ${-r*1.18} 0 ${-r*1.02} Q ${r*.86} ${-r*1.03} ${r*.84} -3 Q 0 ${-r*.48} ${-r*.85} -3 Z`} fill={hair}/>}
+ </g>;
+}
+export function MotionDrawing({motion,progress=0,profile="neutral",decorative=false}:{motion:Motion;progress?:number;profile?:IllustrationProfile;decorative?:boolean}){
+ const s=interpolate(motion.start,motion.end,progress),skin="#c9a99a",shade="#9e867b",accent="#d3343b",f=figureStyles[profile];
  const shoulder:Point=[s.neck[0],s.neck[1]+7],shoulder2:Point=[s.neck[0]+(s.elbow2?13:0),s.neck[1]+7],shoulder1:Point=[s.neck[0]-(s.elbow2?13:0),s.neck[1]+7];
  const hip1:Point=[s.hip[0]-(s.knee2?10:0),s.hip[1]],hip2:Point=[s.hip[0]+10,s.hip[1]];
- const leg=(hip:Point,knee:Point,foot:Point,back=false)=><g><Line a={hip} b={knee} color={back?"#68767a":shorts} width={19}/><Line a={knee} b={foot} color={back?shade:skin} width={13}/>{motion.highlight==="legs"&&(motion.gear==="step"?<Line a={[knee[0]+(foot[0]-knee[0])*.18,knee[1]+(foot[1]-knee[1])*.18]} b={[knee[0]+(foot[0]-knee[0])*.62,knee[1]+(foot[1]-knee[1])*.62]} color={accent} width={7}/>:<Line a={[hip[0]+(knee[0]-hip[0])*.2,hip[1]+(knee[1]-hip[1])*.2]} b={[hip[0]+(knee[0]-hip[0])*.82,hip[1]+(knee[1]-hip[1])*.82]} color={accent} width={7}/>)}<Line a={foot} b={motion.gear==="step"?[foot[0]+15,194]:[foot[0]+15,foot[1]+2]} color="#47575e" width={10}/></g>;
- const arm=(shoulder:Point,elbow:Point,hand:Point,back=false)=><g><Line a={shoulder} b={elbow} color={back?shade:skin} width={13}/>{motion.highlight==="arms"&&<Line a={[shoulder[0]+(elbow[0]-shoulder[0])*.18,shoulder[1]+(elbow[1]-shoulder[1])*.18]} b={[shoulder[0]+(elbow[0]-shoulder[0])*.8,shoulder[1]+(elbow[1]-shoulder[1])*.8]} color={accent} width={7}/>}<Line a={elbow} b={hand} color={back?shade:skin} width={11}/><circle cx={hand[0]} cy={hand[1]} r={6} fill={skin}/></g>;
- return <svg viewBox="0 0 300 220" role="img" aria-label={"Esquema de "+motion.label} className="motion-drawing">
-  <rect width="300" height="220" rx="16" fill="#f0f2f2"/>
-  <circle cx="155" cy="109" r="91" fill="#e5e9e9"/>
-  <Line a={[30,201]} b={[270,201]} color="#c0c9ca" width={2}/>
+ const leg=(hip:Point,knee:Point,foot:Point,back=false)=><g>
+  <Line a={hip} b={knee} color={back?"#6b7e84":f.bottom} width={f.thigh}/>
+  <Line a={knee} b={foot} color={f.long?(back?"#6b7e84":f.bottom):back?shade:skin} width={f.calf}/>
+  {!f.long&&<Line a={mix(hip,knee,.78)} b={knee} color={back?shade:skin} width={f.calf}/>}
+  {motion.highlight==="legs"&&(motion.gear==="step"?<Line a={mix(knee,foot,.18)} b={mix(knee,foot,.62)} color={accent} width={7}/>:<Line a={mix(hip,knee,.2)} b={mix(hip,knee,.78)} color={accent} width={7}/>)}
+  <Line a={foot} b={motion.gear==="step"?[foot[0]+15,194]:[foot[0]+15,foot[1]+2]} color="#35454c" width={10}/>
+  <Line a={[foot[0]+2,foot[1]+4]} b={[foot[0]+14,motion.gear==="step"?198:foot[1]+6]} color="#bcc9c9" width={2.4}/>
+ </g>;
+ const arm=(shoulder:Point,elbow:Point,hand:Point,back=false)=><g>
+  <Line a={shoulder} b={elbow} color={back?shade:skin} width={f.upperArm}/>
+  {profile!=="feminine"&&<Line a={shoulder} b={mix(shoulder,elbow,.35)} color={f.top} width={f.upperArm+2}/>}
+  {motion.highlight==="arms"&&<Line a={mix(shoulder,elbow,.36)} b={mix(shoulder,elbow,.82)} color={accent} width={7}/>}
+  <Line a={elbow} b={hand} color={back?shade:skin} width={f.forearm}/><circle cx={hand[0]} cy={hand[1]} r="5.8" fill={skin}/>
+ </g>;
+ return <svg viewBox="0 0 300 220" role={decorative?undefined:"img"} aria-hidden={decorative||undefined} aria-label={decorative?undefined:"Esquema de "+motion.label+" · modelo "+profileNames[profile].toLowerCase()} data-illustration-profile={profile} className="motion-drawing">
+  {!decorative&&<><rect width="300" height="220" rx="16" fill="#f0f2f2"/><circle cx="155" cy="109" r="91" fill="#e5e9e9"/><Line a={[30,201]} b={[270,201]} color="#c0c9ca" width={2}/></>}
   <GearDrawing gear={motion.gear} s={s}/>
   {s.knee2&&s.foot2&&leg(hip2,s.knee2,s.foot2,true)}
   {leg(hip1,s.knee,s.foot)}
-  <Line a={s.hip} b={shoulder} color={shirt} width={28}/>
-  {motion.highlight==="torso"&&<Line a={[s.neck[0]+(s.hip[0]-s.neck[0])*.18,s.neck[1]+(s.hip[1]-s.neck[1])*.18]} b={[s.neck[0]+(s.hip[0]-s.neck[0])*.48,s.neck[1]+(s.hip[1]-s.neck[1])*.48]} color={accent} width={10}/>}
-  <Line a={s.neck} b={s.head} color={skin} width={12}/>
-  <circle cx={s.head[0]} cy={s.head[1]} r="15" fill={skin} stroke="#a78f85" strokeWidth="1.5"/>
-  <path d={`M ${s.head[0]-14} ${s.head[1]-3} Q ${s.head[0]-12} ${s.head[1]-19} ${s.head[0]+9} ${s.head[1]-13} L ${s.head[0]+13} ${s.head[1]-5}`} fill="#4b4747"/>
+  <FigureTorso shoulder={shoulder} hip={s.hip} front={!!s.elbow2} profile={profile}/>
+  {motion.highlight==="torso"&&<Line a={mix(s.neck,s.hip,.18)} b={mix(s.neck,s.hip,.48)} color={accent} width={10}/>}
+  <Line a={s.neck} b={s.head} color={skin} width={11}/>
+  <FigureHead head={s.head} neck={s.neck} profile={profile} skin={skin}/>
   {s.elbow2&&s.hand2&&arm(shoulder2,s.elbow2,s.hand2,true)}
   {arm(shoulder1,s.elbow,s.hand)}
-  {motion.highlight==="shoulders"&&<><circle cx={shoulder1[0]} cy={shoulder1[1]} r="8" fill={accent}/>{s.elbow2&&<circle cx={shoulder2[0]} cy={shoulder2[1]} r="8" fill={accent}/>}</>}
+  {motion.highlight==="shoulders"&&<><circle cx={shoulder1[0]} cy={shoulder1[1]} r="7.5" fill={accent}/>{s.elbow2&&<circle cx={shoulder2[0]} cy={shoulder2[1]} r="7.5" fill={accent}/>}</>}
   {(motion.gear==="bar"||motion.gear==="dumbbell"||motion.gear==="bench"||motion.gear==="seat")&&<><Weight at={s.hand} small={motion.gear==="dumbbell"}/>{s.hand2&&<Weight at={s.hand2} small/>}</>}
  </svg>;
 }
-export function ExerciseThumbnail({name,onClick}:{name:string;onClick:()=>void}){
+export function ExerciseThumbnail({name,onClick,profile="neutral"}:{name:string;onClick:()=>void;profile?:IllustrationProfile}){
  const motion=motionFor(name);
- return motion?<button className="exercise-thumb" type="button" onClick={onClick} aria-label={"Ver demonstração de "+name}><MotionDrawing motion={motion} progress={.25}/><span className="motion-play"><Play size={16} fill="currentColor"/></span></button>:<div className="exercise-thumb unknown" aria-label="Sem ilustração cadastrada"><Dumbbell size={30}/><small>Sem animação</small></div>;
+ return motion?<button className="exercise-thumb" type="button" onClick={onClick} aria-label={"Ver demonstração de "+name}><MotionDrawing motion={motion} progress={.25} profile={profile}/><span className="motion-play"><Play size={16} fill="currentColor"/></span></button>:<div className="exercise-thumb unknown" aria-label="Sem ilustração cadastrada"><Dumbbell size={30}/><small>Sem animação</small></div>;
 }
-export function MotionDialog({name,guide,onClose}:{name:string;guide?:string;onClose:()=>void}){
+export function ExercisePrintGuide({name,profile="neutral"}:{name:string;profile?:IllustrationProfile}){
+ const motion=motionFor(name);
+ return motion?<div className="workout-print-guide"><figure><MotionDrawing motion={motion} progress={0} profile={profile}/><figcaption>Início</figcaption></figure><figure><MotionDrawing motion={motion} progress={1} profile={profile}/><figcaption>Final</figcaption></figure></div>:<small>Sem ilustração</small>;
+}
+export function MotionDialog({name,guide,onClose,profile="neutral"}:{name:string;guide?:string;onClose:()=>void;profile?:IllustrationProfile}){
  const motion=motionFor(name),ref=useRef<HTMLDialogElement>(null);
  const [playing,setPlaying]=useState(false),[progress,setProgress]=useState(0);
  useEffect(()=>{const el=ref.current;el?.showModal();if(!window.matchMedia("(prefers-reduced-motion: reduce)").matches)setPlaying(true);return()=>el?.close()},[]);
  useEffect(()=>{if(!playing)return;let frame=0,last=0,start=performance.now();const draw=(now:number)=>{if(now-last>32){setProgress((1-Math.cos((now-start)*2*Math.PI/3600))/2);last=now}frame=requestAnimationFrame(draw)};frame=requestAnimationFrame(draw);return()=>cancelAnimationFrame(frame)},[playing]);
  if(!motion)return null;
- return <dialog ref={ref} className="workout-motion-dialog" aria-label={"Demonstração de "+name} onCancel={e=>{e.preventDefault();onClose()}}>
-  <header><div><small>{motion.area}</small><h2>{name}</h2></div><button className="iconbtn" type="button" aria-label="Fechar demonstração" onClick={onClose}><X size={22}/></button></header>
-  <div className="motion-stage"><MotionDrawing motion={motion} progress={progress}/></div>
-  <div className="motion-controls"><button className="btn dark" onClick={()=>setPlaying(!playing)}>{playing?<Pause size={17}/>:<Play size={17}/>} {playing?"Pausar":"Reproduzir"}</button><button className="btn outline" onClick={()=>{setPlaying(false);setProgress(0)}}><RotateCcw size={15}/> Início</button><button className="btn outline" onClick={()=>{setPlaying(false);setProgress(1)}}>Final</button></div>
+ return <dialog ref={ref} className="workout-motion-dialog" aria-label={"Demonstração de "+name} onCancel={e=>{e.preventDefault();e.stopPropagation();onClose()}}>
+  <header><div><small>{motion.area} · Modelo {profileNames[profile].toLowerCase()}</small><h2>{name}</h2></div><button className="iconbtn" type="button" aria-label="Fechar demonstração" onClick={onClose}><X size={22}/></button></header>
+  <div className="motion-stage"><MotionDrawing motion={motion} progress={progress} profile={profile}/></div>
+  <div className="motion-controls"><button type="button" className="btn dark" onClick={()=>setPlaying(!playing)}>{playing?<Pause size={17}/>:<Play size={17}/>} {playing?"Pausar":"Reproduzir"}</button><button type="button" className="btn outline" onClick={()=>{setPlaying(false);setProgress(0)}}><RotateCcw size={15}/> Início</button><button type="button" className="btn outline" onClick={()=>{setPlaying(false);setProgress(1)}}>Final</button></div>
   {guide&&<div className="workout-guide"><strong>Orientação do professor</strong><p>{guide}</p></div>}
   <p className="helper">Ilustração esquemática do movimento, não uma demonstração individualizada. Siga a técnica e a amplitude orientadas pelo seu professor.</p>
  </dialog>;
