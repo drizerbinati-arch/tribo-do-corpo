@@ -205,3 +205,31 @@ CREATE TABLE IF NOT EXISTS portal_push_subscriptions (
  FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS portal_push_student ON portal_push_subscriptions(owner,student_id);
+
+-- Tribo Evolution: classificação técnica independente dos pontos do Clube VIP.
+CREATE TABLE IF NOT EXISTS evolution_config (
+ owner text PRIMARY KEY REFERENCES auth_users(id) ON DELETE CASCADE,
+ rules jsonb NOT NULL, version integer NOT NULL CHECK(version>=0),
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS evolution_students (
+ owner text NOT NULL, student_id text NOT NULL,
+ level text NOT NULL CHECK(level IN ('beginner','junior','experienced','master')),
+ level_day date NOT NULL, version integer NOT NULL CHECK(version>0),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS evolution_events (
+ owner text NOT NULL, student_id text NOT NULL, event_id uuid NOT NULL UNIQUE,
+ version integer NOT NULL CHECK(version>0),
+ from_level text NOT NULL CHECK(from_level IN ('beginner','junior','experienced','master')),
+ to_level text NOT NULL CHECK(to_level IN ('beginner','junior','experienced','master')),
+ mode text NOT NULL CHECK(mode IN ('promotion','placement','correction')),
+ reason text NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id),
+ actor_name text NOT NULL, day date NOT NULL, occurred_at timestamptz NOT NULL DEFAULT now(),
+ snapshot jsonb NOT NULL,
+ PRIMARY KEY(owner,student_id,version),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS evolution_event_recent ON evolution_events(owner,student_id,day DESC);

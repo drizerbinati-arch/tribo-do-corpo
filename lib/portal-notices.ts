@@ -1,10 +1,11 @@
 import {prettyDate,shift,weekdays,type Entry,type Plan,type Assessment,type Session} from "./gym";
+import {badgeLabels,levelLabels,type EvolutionEvent,type EvolutionSummary} from "./evolution";
 import type {Subscription} from "./club";
 import {clockLabel,kindLabels,type AppointmentKind} from "./appointments";
-export type NoticeTab="Treino"|"Agenda"|"Meu plano"|"Evolução";
-export type Notice={id:string;type:"training"|"assessment"|"renewal"|"appointment"|"feedback";title:string;detail:string;date:string;tab:NoticeTab;read:boolean};
+export type NoticeTab="Treino"|"Agenda"|"Meu plano"|"Evolução"|"Níveis";
+export type Notice={id:string;type:"training"|"assessment"|"renewal"|"appointment"|"feedback"|"evolution";title:string;detail:string;date:string;tab:NoticeTab;read:boolean};
 export type NoticeAppointment={id:string;day:string;start:number;end:number;kind:AppointmentKind;status:string;version:number};
-export function buildNotices(data:Entry[],sub:Subscription|undefined,appointments:NoticeAppointment[],day:string,minute:number,read:Set<string>=new Set()):Notice[]{
+export function buildNotices(data:Entry[],sub:Subscription|undefined,appointments:NoticeAppointment[],day:string,minute:number,read:Set<string>=new Set(),extra:Omit<Notice,"read">[]=[]):Notice[]{
  const notices:Notice[]=[];
  const add=(n:Omit<Notice,"read">)=>notices.push({...n,read:read.has(n.id)});
  const sessions=data.filter((e):e is Session=>e.kind==="session");
@@ -22,6 +23,15 @@ export function buildNotices(data:Entry[],sub:Subscription|undefined,appointment
    add({id:"appointment:"+a.id+":"+a.version,type:"appointment",title:kindLabels[a.kind],detail:prettyDate(a.day)+" às "+clockLabel(a.start)+(a.status==="scheduled"?" · Confirme na agenda":" · Confirmado"),date:a.day,tab:"Agenda"});
  for(const s of sessions.filter(s=>s.date>=shift(day,-30)&&s.date<=day))for(const i of s.items)if(i.feedback?.readAt)
    add({id:"feedback:"+s.id+":"+i.id+":"+i.feedback.readAt,type:"feedback",title:"Seu relato foi lido pela equipe",detail:i.name+" · "+prettyDate(s.date),date:s.date,tab:"Treino"});
- const order={appointment:0,renewal:1,assessment:2,training:3,feedback:4};
+ for(const n of extra)add(n);
+ const order={appointment:0,renewal:1,assessment:2,evolution:3,training:4,feedback:5};
  return notices.sort((a,b)=>Number(a.read)-Number(b.read)||order[a.type]-order[b.type]||a.date.localeCompare(b.date)).slice(0,100);
+}
+
+export function evolutionNotices(summary:EvolutionSummary,event:EvolutionEvent|undefined,day:string):Omit<Notice,"read">[]{
+ const result:Omit<Notice,"read">[]=[],recent=shift(day,-30);
+ if(event&&event.day>=recent&&event.day<=day)result.push({id:"level:"+event.id,type:"evolution",title:event.mode==="correction"?"Seu nível foi atualizado":"Novo nível: "+levelLabels[event.to],detail:"Confira sua trajetória no Tribo Evolution.",date:event.day,tab:"Níveis"});
+ for(const b of summary.badges)if(b.day&&b.day>=recent&&b.day<=day&&b.id!=="master")
+   result.push({id:"evolution-badge:"+b.id+":"+b.day,type:"evolution",title:"Conquista: "+badgeLabels[b.id],detail:"Veja a conquista no seu perfil de níveis.",date:b.day,tab:"Níveis"});
+ return result;
 }

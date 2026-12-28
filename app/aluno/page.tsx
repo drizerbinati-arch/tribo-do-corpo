@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell} from "lucide-react";
+import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt,workoutProfile} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -22,14 +22,16 @@ import {PhotoComparison} from "@/components/assessment-photos";
 import {MachineAccess} from "@/components/machine-access";
 import {stationCode,type ScanMethod} from "@/lib/machine-access";
 import {StudentAgenda} from "@/components/gym-agenda";
+import {useStudentEvolution,EvolutionShortcut,StudentEvolution} from "@/components/evolution";
 import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
-type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos";
+type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis";
 const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Treino",label:"Treino",icon:Dumbbell},
  {key:"Aparelhos",label:"Aparelhos",icon:QrCode},
  {key:"Evolução",label:"Evolução",icon:Activity},
  {key:"Cartão",label:"Meu QR",icon:ScanLine},
+ {key:"Níveis",label:"Meu nível",icon:Award,description:"Tribo Evolution, conquistas e níveis"},
  {key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
  {key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
  {key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
@@ -56,6 +58,7 @@ export default function StudentPortal(){
  const [pendingSeries,setPending]=useState<PendingSeries[]>([]),[syncConflict,setSyncConflict]=useState("");
  const conflictRef=useRef("");
  const outbox=serverInfo?.offlineScope;
+ const evolution=useStudentEvolution(serverInfo&&!serverInfo.student.demo?serverInfo.student.id:undefined);
  const pwa=usePortalPwa(!!serverInfo&&!serverInfo.admin,outbox);
  const info=serverInfo?{...serverInfo,rows:overlaySeries(serverInfo.rows,serverInfo.machines,pendingSeries.filter(c=>c.offlineScope===outbox))}:null;
  function readPending(scope=outbox){try{return scope?listPending(localStorage,scope):[]}catch{return []}}
@@ -181,7 +184,7 @@ export default function StudentPortal(){
  const linked=active?.usageOnly?undefined:active?.planId?matching.find(x=>x.p.id===active.planId&&x.e.id===active.exerciseId):availableExercises.find(x=>x.key===choice)??(choice===null&&pending.length===1?pending[0]:undefined)
  const remaining=active?Math.max(0,Math.ceil((active.started+info.settings.minSeconds*1000-clock)/1000)):0
  const plan=plans.find(p=>p.id===pick)??workout[0]
- function navigateTab(t:PortalTab){setTab(t);setMessage("");window.scrollTo({top:0,behavior:"instant"})}
+ function navigateTab(t:PortalTab){if(t==="Níveis")void evolution.refresh();setTab(t);setMessage("");window.scrollTo({top:0,behavior:"instant"})}
  function selectMachine(id:string,way:ScanMethod="Lista"){readBy(way);setMachine(id);setTag(way==="Lista"?"":id);setChoice(null);setTab("Aparelhos");setError("");setMessage("");history.replaceState(null,"",location.pathname+(info?.admin&&sid?"?student="+encodeURIComponent(sid):""));window.scrollTo(0,0)}
  function showDirectory(){setOnlyPlan(false);setFree(false);setSearch("");selectMachine("");requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".machine-options input")?.focus({preventScroll:true}))}
  const state=(m:Portal["machines"][number])=>info.occupied.includes(m.id)?"Em uso":m.status
@@ -229,7 +232,7 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
@@ -245,6 +248,7 @@ export default function StudentPortal(){
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Retomar <ChevronRight size={18}/></button>}
  {tab==="Treino"&&!info.admin&&<PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/>}
  {tab==="Treino"&&!active&&access}
+ {tab==="Treino"&&!info.student.demo&&<EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/>}
  {tab==="Treino"&&<StudentWorkout allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
  checkIn={()=>void act({action:"presence"},"Presença registrada.")}
@@ -257,6 +261,7 @@ export default function StudentPortal(){
    <div>{portalNav.filter(t=>["Agenda","Frequência","Contato"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
+ {tab==="Níveis"&&(info.student.demo?<section className="card club-panel"><h2>Tribo Evolution</h2><p>Esta área é disponível para alunos cadastrados.</p></section>:<StudentEvolution state={evolution}/>)}
  {tab==="Avisos"&&(info.admin?<section className="card club-panel"><h2>Portal do aluno</h2><p>Os avisos e as preferências de notificação estão disponíveis na conta do próprio aluno.</p></section>:<PortalNotices pwa={pwa} onNavigate={navigateTab}/>)}
  {tab==="Contato"&&<StudentContactPreferences key={info.student.id} studentId={info.student.id} preview={info.admin}/>}
  {tab==="Frequência"&&<StudentAttendance key={info.student.id} studentId={info.student.id} preview={info.admin} onCard={()=>navigateTab("Cartão")} onCheckIn={()=>act({action:"presence"},"Presença registrada.")} busy={busy}/>}

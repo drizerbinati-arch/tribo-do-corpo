@@ -8,7 +8,7 @@ function load(name,deps={}){
  new Function("exports","require",ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS}}).outputText)(exports,id=>deps[id]??req(id));
  return exports;
 }
-const g=load("gym"),o=load("series-outbox",{"./gym":g}),a=load("appointments",{"./gym":g}),n=load("portal-notices",{"./gym":g,"./appointments":a});
+const g=load("gym"),o=load("series-outbox",{"./gym":g}),a=load("appointments",{"./gym":g}),n=load("portal-notices",{"./gym":g,"./appointments":a,"./evolution":load("evolution",{"./gym":g})});
 let count=0;function check(v,m){assert.ok(v,m);console.log("PASS "+m);count++}
 const day="2026-12-28",data=g.demoData(day),plan={...data.find(e=>e.kind==="plan"),days:[g.weekdays(day)]};
 const e=plan.exercises[0],machines=data.filter(e=>e.kind==="machine"),scope="a".repeat(64);

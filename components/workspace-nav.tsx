@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {Activity,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import {Award,Activity,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
 import type {User} from "@/lib/portable-auth";
 import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
@@ -10,11 +10,11 @@ import {MobileNav} from "./mobile-nav";
 
 const icons:Record<Page,LucideIcon>={
   Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,Avaliações:ClipboardList,Treinos:Dumbbell,
-  Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
+  "Tribo Evolution":Award,Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
 };
 const details:Record<Page,string>={
   Monitor:"Relatos e acompanhamento de treinos",Hoje:"Resumo do dia",Painel:"Objetivos, treino e evolução",Alunos:"Cadastros e professores",Agenda:"Atendimentos e reavaliações",
-  Frequência:"Check-in e presença",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios",Aparelhos:"Ocupação, QR e manutenção",
+  Frequência:"Check-in e presença",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios",Aparelhos:"Ocupação, QR e manutenção","Tribo Evolution":"Níveis técnicos, conquistas e promoções",
   Gestão:"Indicadores e mensalidades",Financeiro:"Recebimentos e despesas",Relacionamento:"Aniversários, renovações e WhatsApp",
   "Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas e permissões",Perfil:"Dados pessoais e senha"
 };
