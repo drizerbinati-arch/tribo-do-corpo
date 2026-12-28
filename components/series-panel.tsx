@@ -38,7 +38,7 @@ export function useRestSignal(rest:RestTimer|null,clock:number):Sounds{
 }
 export type PanelControls={
  saveSeries:SaveSeries;busy:boolean;rest:RestTimer|null;clock:number;startRest:(label:string,seconds:number)=>void;
- stopRest:()=>void;sounds:Sounds;error?:string;
+ stopRest:()=>void;sounds:Sounds;error?:string;syncMessage?:string;
 };
 type Props=PanelControls&{
  plan:Plan;exercise:Exercise;sessions:Session[];day:string;profile:IllustrationProfile;station?:string;
@@ -98,6 +98,7 @@ export function SeriesPanel(props:Props){
  }
  const demo=motionFor(e.name,station,e.movementId);
  return <section className="td-series">
+   {props.syncMessage&&<p className="pwa-sync" role="status">{props.syncMessage}</p>}
    <header className="td-cover">
      <div className="td-copy">
        <small>{station||plan.name}</small><h2>{e.name}</h2>

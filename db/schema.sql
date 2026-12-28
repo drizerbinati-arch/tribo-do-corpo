@@ -181,3 +181,27 @@ CREATE TABLE IF NOT EXISTS photo_consent_events (
  PRIMARY KEY(owner,student_id,version),
  FOREIGN KEY(owner,student_id) REFERENCES photo_consents(owner,student_id) ON DELETE CASCADE
 );
+
+-- Portal instalável: comprovantes idempotentes, avisos e inscrições Web Push.
+CREATE TABLE IF NOT EXISTS series_receipts (
+ owner text NOT NULL, student_id text NOT NULL, request_id uuid NOT NULL,
+ command jsonb NOT NULL, result_version integer NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,request_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS portal_notice_reads (
+ owner text NOT NULL, student_id text NOT NULL, notice_id text NOT NULL,
+ read_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id,notice_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS portal_push_keys (
+ singleton boolean PRIMARY KEY CHECK(singleton), public_key text NOT NULL, private_key text NOT NULL
+);
+CREATE TABLE IF NOT EXISTS portal_push_subscriptions (
+ endpoint text PRIMARY KEY, owner text NOT NULL, student_id text NOT NULL, user_id text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+ subscription jsonb NOT NULL, last_push_day date, updated_at timestamptz NOT NULL DEFAULT now(),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS portal_push_student ON portal_push_subscriptions(owner,student_id);

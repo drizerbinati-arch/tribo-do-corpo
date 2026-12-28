@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle} from "lucide-react";
+import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt,workoutProfile} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -22,19 +22,22 @@ import {PhotoComparison} from "@/components/assessment-photos";
 import {MachineAccess} from "@/components/machine-access";
 import {stationCode,type ScanMethod} from "@/lib/machine-access";
 import {StudentAgenda} from "@/components/gym-agenda";
-type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato";
+import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
+import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
+type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos";
 const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Treino",label:"Treino",icon:Dumbbell},
  {key:"Aparelhos",label:"Aparelhos",icon:QrCode},
  {key:"Evolução",label:"Evolução",icon:Activity},
  {key:"Cartão",label:"Meu QR",icon:ScanLine},
+ {key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
  {key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
  {key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
  {key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
  {key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
  {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
-type Portal={admin:boolean;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
+type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
  const [motion,setMotion]=useState(false);
  const profile=workoutProfile(student.illustrationProfile,plan.illustrationProfile);
@@ -47,9 +50,59 @@ function MachineBrief({student,plan,exercise:e,station}:{station:string;student:
  </section>;
 }
 export default function StudentPortal(){
- const [info,setInfo]=useState<Portal|null>(null),[sid,setSid]=useState(""),[machine,setMachine]=useState(""),[tag,setTag]=useState(""),[tab,setTab]=useState<PortalTab>("Treino"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[clock,setClock]=useState(Date.now()),[loaded,setLoaded]=useState(false);
+ const [serverInfo,setInfo]=useState<Portal|null>(null),[sid,setSid]=useState(""),[machine,setMachine]=useState(""),[tag,setTag]=useState(""),[tab,setTab]=useState<PortalTab>("Treino"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[clock,setClock]=useState(Date.now()),[loaded,setLoaded]=useState(false);
  const [source,readBy]=useState<ScanMethod>("Lista");
  const actionLock=useRef(false),refreshId=useRef(0);
+ const [pendingSeries,setPending]=useState<PendingSeries[]>([]),[syncConflict,setSyncConflict]=useState("");
+ const conflictRef=useRef("");
+ const outbox=serverInfo?.offlineScope;
+ const pwa=usePortalPwa(!!serverInfo&&!serverInfo.admin,outbox);
+ const info=serverInfo?{...serverInfo,rows:overlaySeries(serverInfo.rows,serverInfo.machines,pendingSeries.filter(c=>c.offlineScope===outbox))}:null;
+ function readPending(scope=outbox){try{return scope?listPending(localStorage,scope):[]}catch{return []}}
+ function updatePending(scope=outbox){const q=readPending(scope);setPending(q);return q}
+ function stopSync(reason:string){conflictRef.current=reason;setSyncConflict(reason)}
+ async function syncPending(force=false){
+   if(!outbox||actionLock.current||!navigator.onLine||conflictRef.current&&!force)return;
+   let queue=updatePending();if(!queue.length)return;
+   actionLock.current=true;refreshId.current++;setBusy(true);stopSync("");
+   try{
+     // Replay in original order. An idempotency receipt covers a response lost after commit.
+     for(const c of queue){
+       const {created:_created,label:_label,...body}=c;
+       let r:Response;
+       try{r=await fetch("/api/club",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)})}
+       catch{break}
+       if(!r.ok){
+         if(r.status>=400&&r.status<500&&r.status!==429){
+           const d=await r.json().catch(()=>({}));stopSync(d.error||"A ficha mudou. Confira as séries guardadas antes de continuar.");
+         }
+         break;
+       }
+       // Keep the accepted series visible, including when the subsequent refresh fails.
+       setInfo(old=>old?.offlineScope===outbox?{...old,rows:overlaySeries(old.rows,old.machines,[c])}:old);
+       try{removePending(localStorage,c)}catch{stopSync("Não foi possível atualizar os registros locais. Tente novamente.");break}
+       updatePending();
+     }
+     if(!readPending().length){setMessage("Séries sincronizadas.");void pwa.refresh()}
+     if(navigator.onLine&&!conflictRef.current)await refresh();
+   }finally{actionLock.current=false;setBusy(false)}
+ }
+ useEffect(()=>{
+   if(!outbox)return;
+   updatePending();
+   const update=()=>{updatePending();if(!document.hidden)void syncPending()};
+   const ticker=setInterval(update,10000);
+   window.addEventListener("online",update);window.addEventListener("storage",update);
+   document.addEventListener("visibilitychange",update);
+   void syncPending();
+   return()=>{clearInterval(ticker);window.removeEventListener("online",update);window.removeEventListener("storage",update);document.removeEventListener("visibilitychange",update)};
+ },[outbox]);
+ async function discardPending(){
+   if(actionLock.current||!confirm("Descartar as séries pendentes salvas neste dispositivo? Os registros já confirmados no servidor não serão apagados."))return;
+   try{for(const c of readPending())removePending(localStorage,c);updatePending();stopSync("");await refresh()}
+   catch{setError("Não foi possível remover as pendências.")}
+ }
+
  const [rest,setRest]=useState<RestTimer|null>(null);
  const sounds=useRestSignal(rest,clock);
  const [printPlan,setPrintPlan]=useState<Plan|null>(null);
@@ -76,7 +129,9 @@ export default function StudentPortal(){
       }
     }
     if(!r.ok)throw Error(d.error||"Não foi possível abrir o portal.");
-    setInfo(d);setClock(Date.now());setError("");return true;
+    setInfo(d);
+    if(d.offlineScope!==outbox){stopSync("");if(d.offlineScope)updatePending(d.offlineScope);else setPending([])}
+    setClock(Date.now());setError("");return true;
   }catch(e){
     if(request===refreshId.current)setError(e instanceof TypeError?"Não foi possível atualizar o portal. Verifique a conexão.":(e as Error).message);
     return false;
@@ -87,7 +142,7 @@ export default function StudentPortal(){
   let student=u.searchParams.get("student")||"";
   if(!student)try{student=localStorage.getItem("pulso-aluno")||""}catch{}
   const m=u.searchParams.get("machine")||"";
-  setSid(student);setMachine(m);setTag(m);if(m){readBy("Link");setTab("Aparelhos")}
+  setSid(student);setMachine(m);setTag(m);if(m){readBy("Link");setTab("Aparelhos")}else if(u.searchParams.get("tab")==="avisos")setTab("Avisos")
   void refresh(student);
   return()=>{refreshId.current++};
  },[]);
@@ -99,7 +154,7 @@ export default function StudentPortal(){
  },[tracking]);
  useEffect(()=>{
   if(!loaded)return;
-  const update=()=>{if(!actionLock.current&&document.visibilityState==="visible")void refresh(sid)};
+  const update=()=>{if(!actionLock.current&&document.visibilityState==="visible"&&navigator.onLine)void refresh(sid)};
   const timer=setInterval(update,20000);
   document.addEventListener("visibilitychange",update);
   return()=>{clearInterval(timer);document.removeEventListener("visibilitychange",update)};
@@ -109,7 +164,9 @@ export default function StudentPortal(){
   const t=setTimeout(()=>setMessage(""),4500);
   return()=>clearTimeout(t);
  },[message]);
- async function act(action:Record<string,unknown>,msg:string){if(actionLock.current)return false;actionLock.current=true;refreshId.current++;setBusy(true);setError("");setMessage("");try{await clubRequest({...action,studentId:info?.student.id||sid});const refreshed=await refresh();if(!refreshed&&["series","start","end"].includes(String(action.action))){setError("Registro salvo no servidor. Atualize a página antes de continuar.");return false}setMessage(refreshed?msg:"Registro salvo. Atualize a página para conferir.");return true;}catch(e){if(["series","start","end"].includes(String(action.action)))await refresh();setError((e as Error).message);return false;}finally{actionLock.current=false;setBusy(false);}}
+ async function act(action:Record<string,unknown>,msg:string){if(actionLock.current)return false;
+ if(readPending().length){setError("Sincronize as séries pendentes antes de iniciar, concluir ou alterar outro registro.");return false}
+ if(!navigator.onLine){setError("Reconecte-se à internet para realizar esta ação.");return false}actionLock.current=true;refreshId.current++;setBusy(true);setError("");setMessage("");try{await clubRequest({...action,studentId:info?.student.id||sid});const refreshed=await refresh();if(!refreshed&&["series","start","end"].includes(String(action.action))){setError("Registro salvo no servidor. Atualize a página antes de continuar.");return false}setMessage(refreshed?msg:"Registro salvo. Atualize a página para conferir.");return true;}catch(e){if(["series","start","end"].includes(String(action.action)))await refresh();setError((e as Error).message);return false;}finally{actionLock.current=false;setBusy(false);}}
  if(!info)return <main className="portal"><header className="portal-brand"><Brand/></header><section className="card club-panel"><h1>Portal do aluno</h1><p>{error||"Carregando seu perfil…"}</p>{loaded&&<><p className="helper">Entre com a conta vinculada pela academia. Caso seja administrador, abra o portal a partir do aluno selecionado.</p><div className="club-actions"><a className="btn lime" href="/login">Entrar</a><a className="btn outline" href="/">Voltar à administração</a></div></>}</section></main>;
  const data=info.rows.map(r=>r.data),plans=data.filter((e):e is Plan=>e.kind==="plan"),sessions=data.filter((e):e is Session=>e.kind==="session"),checks=data.filter((e):e is Checkin=>e.kind==="checkin"),assess=data.filter((e):e is Assessment=>e.kind==="assessment").sort((a,b)=>a.date.localeCompare(b.date)),active=info.usage.find(u=>!u.ended),selected=info.machines.find(m=>m.id===machine),latest=assess.at(-1);
  const todayKey=today();
@@ -144,10 +201,23 @@ export default function StudentPortal(){
  const blocked=!canUse?"Seu plano não inclui aparelhos conectados. Você pode registrar as séries na ficha.":"Seu plano está pausado. Procure a recepção.";
  const blockedStation=selected&&state(selected)!=="Disponível";
  const alternate=blockedStation&&plan?.exercises.find(e=>e.machineId!==selected?.id&&info!.machines.some(m=>m.id===e.machineId&&state(m)==="Disponível")&&!todaysSession?.items.some(i=>i.id===e.id&&i.done));
- const controls:PanelControls={busy,clock,rest,sounds,error,startRest,stopRest:()=>setRest(null),
+ const controls:PanelControls={busy,clock,rest,sounds,error,syncMessage:pendingSeries.length?syncConflict||"Séries guardadas neste aparelho. Sincronize antes de concluir.":!pwa.online?"Sem conexão. As séries podem ser registradas localmente.":undefined,startRest,stopRest:()=>setRest(null),
   async saveSeries(p,e,change,usageId){
     const date=usageId&&active?active.day:todayKey;
     const version=info!.rows.find(r=>r.data.kind==="session"&&r.data.date===date&&r.data.planId===p.id)?.version??0;
+    if(change.op==="set"&&outbox){
+      if(actionLock.current||conflictRef.current){setError("Resolva a pendência de sincronização antes de registrar mais séries.");return false}
+      const queue=readPending();if(queue.length>=100){setError("Há muitas séries pendentes. Sincronize antes de continuar.");return false}
+      const localRows=overlaySeries(serverInfo!.rows,info!.machines,queue);
+      const localVersion=localRows.find(r=>r.data.kind==="session"&&r.data.date===date&&r.data.planId===p.id)?.version??0;
+      if(localVersion!==version){updatePending();setError("As séries mudaram neste dispositivo. Confira a sequência e tente novamente.");return false}
+      const c:PendingSeries={action:"series",offlineScope:outbox,requestId:crypto.randomUUID(),planId:p.id,exerciseId:e.id,usageId,change,date,version,planVersion:serverInfo!.rows.find(r=>r.data.kind==="plan"&&r.data.id===p.id)?.version??0,created:Math.max(Date.now(),(queue.at(-1)?.created??0)+1),label:e.name};
+      try{enqueue(localStorage,c)}catch{
+        if(!navigator.onLine||queue.length){setError("Não foi possível guardar a série neste dispositivo. Libere espaço ou reconecte-se.");return false}
+        return await act({action:"series",planId:p.id,exerciseId:e.id,usageId,change,date,version},"Série registrada.");
+      }
+      updatePending();setError("");setMessage("");void syncPending();return true;
+    }
     const ok=await act({action:"series",planId:p.id,exerciseId:e.id,usageId,change,date,version},
       change.op==="finish"?"Exercício registrado.":change.op==="feedback"?"Relato enviado à equipe.":"");
     if(ok&&change.op==="finish"&&usageId){
@@ -159,9 +229,9 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
- <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}<Logout/></div></header>
+ <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
  <nav className="club-tabs portal-tabs desktop-portal-nav" aria-label="Menu do aluno">{portalNav.map(t=><button key={t.key} className={tab===t.key?"selected":""} aria-current={tab===t.key?"page":undefined} onClick={()=>navigateTab(t.key)}><t.icon size={17}/>{t.label}</button>)}</nav>
  <div className="portal-context"><div>
@@ -170,8 +240,10 @@ export default function StudentPortal(){
     {tab==="Treino"&&info.student.goal&&<p>{info.student.goal}</p>}
   </div>
   {tab==="Treino"&&info.offer?.ranking!==false&&<button onClick={()=>navigateTab("Ranking")} aria-label={"Ranking, "+(points?.points||0)+" pontos no mês"}><Trophy size={18}/><strong>{points?.points||0} pts</strong><ChevronRight size={15}/></button>}</div>
+ {!info.admin&&<><SyncBanner online={pwa.online} pending={pendingSeries} blocked={syncConflict} retry={()=>void syncPending(true)} discard={()=>void discardPending()} busy={busy}/>{pwa.status&&<p className="pwa-toast" role="status">{pwa.status}</p>}</>}
  {error&&<p className="formerror portal-error" role="alert">{error}<button className="textbtn" onClick={()=>setError("")}>Fechar</button></p>}{message&&<p className="club-success portal-feedback" role="status"><Check size={16}/>{message}</p>}
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Retomar <ChevronRight size={18}/></button>}
+ {tab==="Treino"&&!info.admin&&<PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/>}
  {tab==="Treino"&&!active&&access}
  {tab==="Treino"&&<StudentWorkout allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
@@ -185,6 +257,7 @@ export default function StudentPortal(){
    <div>{portalNav.filter(t=>["Agenda","Frequência","Contato"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
+ {tab==="Avisos"&&(info.admin?<section className="card club-panel"><h2>Portal do aluno</h2><p>Os avisos e as preferências de notificação estão disponíveis na conta do próprio aluno.</p></section>:<PortalNotices pwa={pwa} onNavigate={navigateTab}/>)}
  {tab==="Contato"&&<StudentContactPreferences key={info.student.id} studentId={info.student.id} preview={info.admin}/>}
  {tab==="Frequência"&&<StudentAttendance key={info.student.id} studentId={info.student.id} preview={info.admin} onCard={()=>navigateTab("Cartão")} onCheckIn={()=>act({action:"presence"},"Presença registrada.")} busy={busy}/>}
  {tab==="Agenda"&&<StudentAgenda key={info.student.id} studentId={info.student.id} preview={info.admin}/>}

@@ -1,5 +1,5 @@
 import {DB,database} from "@/db/portable";
-import {currentUser,sameOrigin} from "@/lib/portable-auth";
+import {currentUser,sameOrigin,hashToken} from "@/lib/portable-auth";
 import {z} from "zod";
 import {setEntry,responseEntry,summarizeRounds,today, type Entry, type Student, type Machine, type Plan, type Session, sessionFor} from "@/lib/gym";
 import {defaultSettings, rank, monthNow, type ClubRecord, type Offer, type Subscription, type Usage, type Member, type Settings, type Award} from "@/lib/club";
@@ -21,7 +21,7 @@ const recordSchema=z.discriminatedUnion("kind",[
 async function entries(owner:string){return (await db().prepare("SELECT payload,version FROM gym_entries WHERE owner=?").bind(owner).all<{payload:string;version:number}>()).results.map(x=>({data:JSON.parse(x.payload) as Entry,version:x.version}));}
 async function records(owner:string){return (await db().prepare("SELECT payload FROM club_records WHERE owner=?").bind(owner).all<{payload:string}>()).results.map(x=>JSON.parse(x.payload, (key,value)=>key==="name"&&value==="Pulso Academia"?"Tribo do Corpo Academia":value) as ClubRecord);}
 async function uses(owner:string){return (await db().prepare("SELECT id,machine_id,student_id,started,ended,day,payload FROM equipment_use WHERE owner=? ORDER BY started DESC").bind(owner).all<any>()).results.map(x=>({id:x.id,machineId:x.machine_id,studentId:x.student_id,started:x.started,ended:x.ended,day:x.day,...JSON.parse(x.payload)}) as Usage);}
-async function scope(req:Request,student?:string){const u=await currentUser(req);if(!u)return null;if(u.role==="admin")return {owner:u.owner,studentId:student||"",admin:true,email:u.email};if(u.role!=="student")return null;const m=await db().prepare("SELECT owner,student_id,enabled FROM club_members WHERE email=?").bind(u.email).first<{owner:string;student_id:string;enabled:number}>();return m?.enabled?{owner:m.owner,studentId:m.student_id,admin:false,email:u.email}:null;}
+async function scope(req:Request,student?:string){const u=await currentUser(req);if(!u)return null;if(u.role==="admin")return {owner:u.owner,studentId:student||"",admin:true,email:u.email,actorId:u.id};if(u.role!=="student")return null;const m=await db().prepare("SELECT owner,student_id,enabled FROM club_members WHERE email=?").bind(u.email).first<{owner:string;student_id:string;enabled:number}>();return m?.enabled?{owner:m.owner,studentId:m.student_id,admin:false,email:u.email,actorId:u.id}:null;}
 async function save(owner:string,r:ClubRecord){await db().prepare("INSERT INTO club_records(owner,id,payload) VALUES(?,?,?) ON CONFLICT(owner,id) DO UPDATE SET payload=excluded.payload WHERE json_extract(club_records.payload,'$.kind')=json_extract(excluded.payload,'$.kind')").bind(owner,r.id,JSON.stringify(r)).run();}
 export async function GET(req:Request){
  const url=new URL(req.url),s=await scope(req,url.searchParams.get("student")||undefined);if(!s)return respond({error:"Acesso não autorizado."},403);
@@ -47,7 +47,7 @@ export async function GET(req:Request){
    const settings=rs.find((r):r is Settings=>r.kind==="settings")||defaultSettings;
    const ranking=(offer?.ranking===false?[]:rank(data,usage,rs,monthNow())).filter(r=>r.points>0).map(r=>({position:r.position,name:r.studentId===student.id?student.name:r.name.split(" ")[0]+" "+(r.name.split(" ").at(-1)||"").slice(0,1)+".",points:r.points,isMe:r.studentId===student.id}));
    const teachers=(await db().prepare("SELECT COALESCE(NULLIF(u.display_name,''),'Professor') AS name FROM staff_student_access a JOIN staff_accounts st ON st.owner=a.owner AND st.user_id=a.teacher_id JOIN auth_users u ON u.id=st.user_id WHERE a.owner=? AND a.student_id=? AND u.role='teacher' AND st.enabled AND st.activated_at IS NOT NULL ORDER BY u.display_name,u.id").bind(s.owner,student.id).all<{name:string}>()).results.map(t=>t.name);
-   return respond({portal:true,publicOrigin,admin:s.admin,student,teachers,rows:rows.filter(r=>"studentId" in r.data&&r.data.studentId===student.id&&r.data.kind!=="assessment").concat(rows.filter(r=>r.data.kind==="assessment"&&r.data.studentId===student.id&&(s.admin||!offer||(offer.evolution??offer.vip)))),machines:data.filter((r):r is Machine=>r.kind==="machine").map(({id,name,area,status})=>({id,name,area,status})),usage:usage.filter(u=>u.studentId===student.id),occupied:usage.filter(u=>!u.ended).map(u=>u.machineId),sub,offer,settings,ranking,challenges:rs.filter(r=>r.kind==="challenge"&&r.active),awards:rs.filter((r):r is Award=>r.kind==="award").flatMap(r=>r.winners.filter(w=>w.studentId===student.id).map(w=>({...w,month:r.month,delivered:r.delivered.includes(w.studentId)})))});
+   return respond({portal:true,publicOrigin,admin:s.admin,offlineScope:s.admin?undefined:hashToken(JSON.stringify([s.owner,student.id,s.actorId])),student,teachers,rows:rows.filter(r=>"studentId" in r.data&&r.data.studentId===student.id&&r.data.kind!=="assessment").concat(rows.filter(r=>r.data.kind==="assessment"&&r.data.studentId===student.id&&(s.admin||!offer||(offer.evolution??offer.vip)))),machines:data.filter((r):r is Machine=>r.kind==="machine").map(({id,name,area,status})=>({id,name,area,status})),usage:usage.filter(u=>u.studentId===student.id),occupied:usage.filter(u=>!u.ended).map(u=>u.machineId),sub,offer,settings,ranking,challenges:rs.filter(r=>r.kind==="challenge"&&r.active),awards:rs.filter((r):r is Award=>r.kind==="award").flatMap(r=>r.winners.filter(w=>w.studentId===student.id).map(w=>({...w,month:r.month,delivered:r.delivered.includes(w.studentId)})))});
  }
  const members=(await db().prepare("SELECT email,student_id AS studentId,enabled FROM club_members WHERE owner=?").bind(s.owner).all<Member>()).results;
  return respond({admin:true,publicOrigin,records:rs,usage,members});
@@ -102,7 +102,7 @@ export async function POST(req:Request){
    }
    if(action==="series"){
      const command=z.object({
-       planId:id,exerciseId:id,date:day,version:z.number().int().min(0),usageId:id.optional(),
+       planId:id,exerciseId:id,date:day,version:z.number().int().min(0),usageId:id.optional(),requestId:z.string().uuid().optional(),planVersion:z.number().int().positive().optional(),offlineScope:z.string().regex(/^[a-f0-9]{64}$/).optional(),
        change:z.discriminatedUnion("op",[
          z.object({op:z.literal("set"),index:z.number().int().min(0).max(49),entry:setEntry}),
          z.object({op:z.literal("finish"),feedback:responseEntry.optional()}),
@@ -111,7 +111,8 @@ export async function POST(req:Request){
        ])
      }).safeParse(b);
      if(!command.success)return respond({error:"Confira carga, repetições e comentário."},400);
-     const {planId,exerciseId,version,date,usageId,change}=command.data;
+     const {planId,exerciseId,version,date,usageId,change,requestId,offlineScope,planVersion}=command.data;
+     if(requestId&&(s.admin||change.op!=="set"||!planVersion||offlineScope!==hashToken(JSON.stringify([s.owner,st.id,s.actorId]))))return respond({error:"Registro pertence a outra conta ou é inválido."},403);
      const plan=data.find((p):p is Plan=>p.kind==="plan"&&p.id===planId&&p.studentId===st.id);
      const e=plan?.exercises.find(e=>e.id===exerciseId);
      if(!plan||!e)return respond({error:"Exercício não encontrado na sua ficha."},404);
@@ -120,9 +121,24 @@ export async function POST(req:Request){
      const client=await database().connect();
      try{
        await client.query("BEGIN");
+       // O recibo participa da mesmíssima transação da série: uma resposta perdida pode ser repetida.
+       if(requestId){
+         const payload=JSON.stringify(command.data);
+         const claimed=await client.query("INSERT INTO series_receipts(owner,student_id,request_id,command,result_version) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING",[s.owner,st.id,requestId,payload,version+1]);
+         if(!claimed.rowCount){
+           const prior=await client.query("SELECT result_version,command=$4::jsonb AS identical FROM series_receipts WHERE owner=$1 AND student_id=$2 AND request_id=$3",[s.owner,st.id,requestId,payload]);
+           if(!prior.rows[0]?.identical)throw Error("changed");
+           await client.query("COMMIT");
+           return respond({ok:true,version:prior.rows[0].result_version,replayed:true});
+         }
+       }
        // Ordem de bloqueio idêntica à finalização simples. Nenhuma série cria uma nova utilização.
        const open=await client.query("SELECT id,started,day,machine_id,payload FROM equipment_use WHERE owner=$1 AND student_id=$2 AND ended IS NULL FOR UPDATE",[s.owner,st.id]);
        const usage=open.rows[0],meta=usage?JSON.parse(usage.payload):{};
+       if(requestId){
+         const locked=await client.query("SELECT version FROM gym_entries WHERE owner=$1 AND id=$2 AND payload::jsonb->>'kind'='plan' AND payload::jsonb->>'studentId'=$3 FOR SHARE",[s.owner,planId,st.id]);
+         if(locked.rows[0]?.version!==planVersion)throw Error("changed");
+       }
        if(usageId){
          if(!usage||meta.usageOnly||usage.id!==usageId||usage.day!==date||usage.machine_id!==e.machineId||
            (meta.planId&&(meta.planId!==planId||meta.exerciseId!==exerciseId)))throw Error("changed");
