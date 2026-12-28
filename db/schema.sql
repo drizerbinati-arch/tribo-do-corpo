@@ -313,3 +313,74 @@ CREATE TABLE IF NOT EXISTS auth_passkey_challenges (
 );
 CREATE INDEX IF NOT EXISTS auth_passkey_challenges_exp_idx ON auth_passkey_challenges(expires_at);
 CREATE INDEX IF NOT EXISTS auth_passkey_challenges_user_idx ON auth_passkey_challenges(user_id);
+
+-- Tribo Pay: cobranças estáticas Pix e baixa auditável. Sem gravar recebimentos
+-- em duplicidade: a baixa usa a mesma chave de renovação de club_records.
+CREATE TABLE IF NOT EXISTS pay_settings (
+ owner text PRIMARY KEY REFERENCES auth_users(id),
+ pix_key text NOT NULL, merchant text NOT NULL, city text NOT NULL,
+ version integer NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now(),
+ updated_by text NOT NULL REFERENCES auth_users(id)
+);
+CREATE TABLE IF NOT EXISTS pay_invoices (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL,
+ student_id text NOT NULL, due date NOT NULL, next_due date NOT NULL CHECK(next_due>due),
+ amount_cents integer NOT NULL CHECK(amount_cents BETWEEN 1 AND 10000000),
+ txid text NOT NULL UNIQUE, pix_payload text NOT NULL, merchant text NOT NULL,
+ status text NOT NULL DEFAULT 'open' CHECK(status IN ('open','paid','cancelled')),
+ version integer NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT now(),
+ created_by text NOT NULL REFERENCES auth_users(id),
+ paid_on date, bank_reference text, paid_by text REFERENCES auth_users(id),
+ closed_at timestamptz, closed_by text REFERENCES auth_users(id), cancel_reason text,
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id),
+ CHECK((status='paid')=(paid_on IS NOT NULL AND bank_reference IS NOT NULL AND paid_by IS NOT NULL))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pay_invoice_cycle ON pay_invoices(owner,student_id,due) WHERE status<>'cancelled';
+CREATE UNIQUE INDEX IF NOT EXISTS pay_bank_reference ON pay_invoices(owner,bank_reference) WHERE bank_reference IS NOT NULL;
+CREATE INDEX IF NOT EXISTS pay_invoice_student ON pay_invoices(owner,student_id,due DESC);
+CREATE TABLE IF NOT EXISTS pay_events (
+ owner text NOT NULL, invoice_id uuid NOT NULL, event_id bigint GENERATED ALWAYS AS IDENTITY,
+ actor_id text NOT NULL REFERENCES auth_users(id), action text NOT NULL CHECK(action IN ('issue','settle','cancel')),
+ details text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,event_id), FOREIGN KEY(owner,invoice_id) REFERENCES pay_invoices(owner,id)
+);
+
+-- Tribo Access: QR efêmero, dispositivos revogáveis, entradas e saídas.
+CREATE TABLE IF NOT EXISTS access_settings (
+ owner text PRIMARY KEY REFERENCES auth_users(id),
+ block_overdue boolean NOT NULL DEFAULT false, grace_days integer NOT NULL DEFAULT 0 CHECK(grace_days BETWEEN 0 AND 30),
+ version integer NOT NULL DEFAULT 1, updated_at timestamptz NOT NULL DEFAULT now(),
+ updated_by text NOT NULL REFERENCES auth_users(id)
+);
+CREATE TABLE IF NOT EXISTS access_devices (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL,
+ label text NOT NULL, direction text NOT NULL CHECK(direction IN ('entry','exit')),
+ token_hash text NOT NULL UNIQUE, enabled boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now(), last_seen_at timestamptz,
+ PRIMARY KEY(owner,id)
+);
+CREATE TABLE IF NOT EXISTS access_tokens (
+ token_hash text PRIMARY KEY, owner text NOT NULL, student_id text NOT NULL,
+ user_id text NOT NULL REFERENCES auth_users(id) ON DELETE CASCADE,
+ session_hash text NOT NULL, expires_at timestamptz NOT NULL,
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS access_tokens_exp ON access_tokens(expires_at);
+CREATE INDEX IF NOT EXISTS access_tokens_session ON access_tokens(user_id,session_hash);
+CREATE TABLE IF NOT EXISTS access_visits (
+ owner text NOT NULL, id uuid NOT NULL, student_id text NOT NULL,
+ entered_at timestamptz NOT NULL DEFAULT now(), exited_at timestamptz,
+ entry_source text NOT NULL CHECK(entry_source IN ('qr','manual','device')),
+ exit_source text CHECK(exit_source IN ('qr','manual','device')),
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id),
+ CHECK(exited_at IS NULL OR exited_at>=entered_at)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS access_one_open_visit ON access_visits(owner,student_id) WHERE exited_at IS NULL;
+CREATE TABLE IF NOT EXISTS access_events (
+ owner text NOT NULL, id uuid NOT NULL, student_id text,
+ direction text NOT NULL CHECK(direction IN ('entry','exit')),
+ source text NOT NULL CHECK(source IN ('qr','manual','device')),
+ allowed boolean NOT NULL, reason text NOT NULL, actor_id text REFERENCES auth_users(id), device_id uuid,
+ at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id)
+);
+CREATE INDEX IF NOT EXISTS access_events_recent ON access_events(owner,at DESC);

@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint} from "lucide-react";
+import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt,workoutProfile} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -15,6 +15,8 @@ import {SeriesPanel,useRestSignal,type PanelControls} from "@/components/series-
 import {TrainingChart} from "@/components/training-chart";
 import {StudentWorkout,type RestTimer} from "@/components/student-workout";
 import {MobileNav,type NavigationItem} from "@/components/mobile-nav";
+import {StudentPay} from "@/components/tribo-pay";
+import {StudentAccess} from "@/components/tribo-access";
 import {PasskeySettings} from "@/components/passkeys";
 import {StudentCard} from "@/components/student-card";
 import {StudentContactPreferences} from "@/components/gym-relationships";
@@ -27,7 +29,7 @@ import {useRewardsWallet,RewardsShortcut,StudentRewards} from "@/components/rewa
 import {useStudentEvolution,EvolutionShortcut,StudentEvolution} from "@/components/evolution";
 import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
-type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança";
+type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso";
 const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Treino",label:"Treino",icon:Dumbbell},
  {key:"Aparelhos",label:"Aparelhos",icon:QrCode},
@@ -40,6 +42,8 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
  {key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
  {key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
+ {key:"Acesso",label:"Acesso",icon:DoorOpen,description:"QR temporário para entrar e sair"},
+ {key:"Pagamentos",label:"Pagamentos",icon:Wallet,description:"Mensalidades e códigos Pix"},
  {key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
  {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
@@ -244,7 +248,7 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
@@ -271,9 +275,11 @@ export default function StudentPortal(){
  {tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
    <p>{info.teachers?.length?info.teachers.join(" · "):"Conte com os professores da academia."}</p></div></div>
-   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança"].includes(t.key)).map(t=>
+   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Pagamentos","Acesso"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
+ {tab==="Pagamentos"&&(info.admin?<section className="card club-panel"><p>O aluno deve entrar na própria conta para consultar cobranças.</p></section>:<StudentPay key={info.student.id}/>)}
+ {tab==="Acesso"&&(info.admin?<section className="card club-panel"><p>O QR temporário é gerado somente na conta do próprio aluno.</p></section>:<StudentAccess key={info.student.id}/>)}
  {tab==="Segurança"&&(info.admin?<section className="card club-panel"><h2>Segurança da conta</h2><p>O aluno deve acessar sua própria conta para cadastrar as chaves de acesso.</p></section>:<PasskeySettings key={info.student.id}/>)}
  {tab==="Níveis"&&(info.student.demo?<section className="card club-panel"><h2>Tribo Evolution</h2><p>Esta área é disponível para alunos cadastrados.</p></section>:<StudentEvolution state={evolution}/>)}
  {tab==="Rewards"&&(info.student.demo?<section className="card club-panel"><p>Área disponível para alunos cadastrados.</p></section>:<StudentRewards key={info.student.id} state={rewards} onNotice={()=>void pwa.refresh()}/>)}
@@ -362,6 +368,8 @@ export default function StudentPortal(){
  <section className="card club-panel"><h2>Minhas utilizações</h2>{info.usage.map(u=><div className="club-line" key={u.id}><div><strong>{info.machines.find(m=>m.id===u.machineId)?.name||"Aparelho"}</strong><small>{prettyDate(u.day)} · {duration(u.started,u.ended||clock)} · {u.cancelled?"Cancelado":u.ended?u.exercise+" · "+u.kg+" kg":"Em uso"}</small></div></div>)}{!info.usage.length&&<p className="helper">Seu histórico aparecerá aqui.</p>}</section></>}
  {tab==="Evolução"&&<>{(info.admin||!info.offer||(info.offer.evolution??info.offer.vip))&&<TrainingChart sessions={sessions} day={todayKey}/>}{latest?<><div className="club-grid"><section className="card club-stat"><small>Peso</small><strong>{fmt(latest.weight)} kg</strong></section><section className="card club-stat"><small>Massa muscular</small><strong>{fmt(latest.muscle)} kg</strong></section><section className="card club-stat"><small>Gordura corporal</small><strong>{fmt(latest.fat)} %</strong></section></div><PhysicalChart list={assess}/></>:<section className="card empty">{info.offer && !(info.offer.evolution??info.offer.vip)?"Seu plano não inclui o painel detalhado de evolução. Consulte a academia.":"Nenhuma avaliação física registrada."}</section>}<PhotoComparison key={info.student.id+"-photos"} studentId={info.student.id}/><section className="card club-panel"><h2>Meta pessoal</h2><p>{info.student.goal||"A definir"}</p><small>{info.student.goalStatus||"Em andamento"} {info.student.goalDate?"· "+prettyDate(info.student.goalDate,true):""}</small></section></>}
  {tab==="Ranking"&&<><section className="card club-panel"><div className="cardhead"><h2>Ranking do mês</h2><Trophy/></div>{info.ranking.map(r=><div key={r.position} className={"club-line "+(r.isMe?"portal-me":"")}><span className={"club-position pos"+r.position}>{r.position}º</span><div><strong>{r.name}{r.isMe?" (você)":""}</strong></div><b>{r.points} pts</b></div>)}{!info.ranking.length&&<p className="helper">{info.offer?.ranking===false?"Seu plano não inclui acesso ao ranking.":"Ainda não há pontuações neste mês."}</p>}<p className="helper">Pontuação por consistência e conclusão, com limites diários. Nomes de outros alunos são abreviados.</p></section><section className="card club-panel"><h2>Desafios</h2>{info.challenges.map(c=>{const progress=new Set((c.metric==="Presenças"?checks:sessions.filter(s=>s.items.every(i=>i.done))).filter(x=>x.date>=c.start&&x.date<=c.end).map(x=>x.date)).size;return <div className="club-offer" key={c.id}><h3>{c.name}</h3><p>{c.description}</p><div className="track"><i style={{width:Math.min(100,100*progress/c.target)+"%"}}/></div><small>{progress}/{c.target} dias · até {prettyDate(c.end)} · {progress>=c.target?"Meta cumprida":"Em andamento"}</small></div>})}{!info.challenges.length&&<p className="helper">Nenhum desafio ativo.</p>}</section><section className="card club-panel"><h2>Minhas premiações</h2>{info.awards.map(a=><div className="club-line" key={a.month}><Gift/><div><strong>{a.prize}</strong><small>{a.position}º lugar · {a.month} · {a.delivered?"Entregue":"A retirar"}</small></div></div>)}{!info.awards.length&&<p className="helper">Seus prêmios mensais aparecerão aqui.</p>}</section></>}
+ {tab==="Meu plano"&&!info.admin&&<button className="btn lime" onClick={()=>navigateTab("Pagamentos")}><Wallet size={18}/> Ver mensalidades e Pix</button>}
+ {tab==="Cartão"&&!info.admin&&<button className="btn lime" onClick={()=>navigateTab("Acesso")}><DoorOpen size={18}/> Gerar QR temporário de entrada</button>}
  {tab==="Meu plano"&&<section className="card club-panel"><h2>Minha assinatura</h2>{info.offer&&info.sub?<><div className={"club-offer "+(info.offer.vip?"vip":"")}><span className="pill neutral">{info.offer.vip?"VIP":"Plano regular"}</span><h2>{info.offer.name}</h2><strong>{brl(info.sub.price)}</strong><small>{info.offer.period} · {info.sub.due<today()&&info.sub.status==="Ativo"?"Vencido":info.sub.status}</small><p>Vencimento: {prettyDate(info.sub.due,true)}</p><ul>{info.offer.benefits.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul></div><p className="helper">Para pagamentos ou mudanças de plano, procure a recepção.</p></>:<p className="helper">Nenhum plano contratado no portal. Entre em contato com a academia.</p>}</section>}
  <MobileNav items={portalNav} primary={["Treino","Aparelhos","Evolução","Cartão"]} current={tab} onSelect={navigateTab}/>
  </main>{printPlan&&<WorkoutPrintSheet plan={printPlan} student={info.student} machines={info.machines}/>}</>;

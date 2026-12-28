@@ -3,9 +3,9 @@ import type {Appointment} from "./appointments";
 import type {User} from "./portable-auth";
 
 export const areas=[
-  ["Rotina",["Hoje","Monitor","Agenda","Frequência"]],
+  ["Rotina",["Hoje","Monitor","Agenda","Frequência","Tribo Access"]],
   ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos"]],
-  ["Academia",["Gestão","Financeiro","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
+  ["Academia",["Gestão","Financeiro","Tribo Pay","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
   ["Conta",["Perfil"]],
 ] as const;
 export type Page=(typeof areas)[number][1][number];

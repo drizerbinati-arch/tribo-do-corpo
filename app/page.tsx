@@ -78,6 +78,8 @@ import {WorkoutPrintSheet} from "@/components/workout-print";
 import {RelationshipManager,RelationshipShortcut} from "@/components/gym-relationships";
 import {AttendanceManager} from "@/components/gym-attendance";
 import {GymAgenda,type AgendaSeed} from "@/components/gym-agenda";
+import {PayManagement} from "@/components/tribo-pay";
+import {AccessManagement} from "@/components/tribo-access";
 import {StaffTeam,StaffProfile} from "@/components/staff-team";
 import {ResponsibilityDialog,ResponsibilityLabels,TeacherDirectory,responsibleTeachers} from "@/components/teacher-directory";
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
@@ -510,6 +512,7 @@ export default function Home() {
     Avaliações: "Avaliações físicas",
     Agenda:"Agenda de atendimentos",
     Frequência:"Frequência",
+    "Tribo Pay":"Tribo Pay","Tribo Access":"Tribo Access",
     Treinos: "Fichas de treino",
     "Tribo Evolution":"Tribo Evolution",
     "Tribo Rewards":"Tribo Rewards",
@@ -529,6 +532,7 @@ export default function Home() {
     Avaliações: "Compare a composição corporal e as medidas ao longo do tempo.",
     Agenda:"Organize horários, confirmações e reavaliações dos alunos.",
     Frequência:"Confirme entradas e acompanhe a regularidade dos alunos.",
+    "Tribo Pay":"Emita cobranças Pix e concilie mensalidades.","Tribo Access":"Registre entradas e saídas com QR temporário.",
     Treinos: "Organize os exercícios, registre cargas e acompanhe as sessões.",
     "Tribo Evolution":"Classifique alunos, valide promoções e acompanhe conquistas.",
     "Tribo Rewards":"Gerencie pontos, recompensas e fidelidade dos alunos.",
@@ -584,6 +588,10 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : page==="Tribo Pay"&&isAdmin ? (
+            <PayManagement onChange={()=>void reload()}/>
+          ) : page==="Tribo Access"&&isAdmin ? (
+            <AccessManagement onChange={()=>void reload()}/>
           ) : page==="Tribo Rewards"&&isAdmin ? (
             <RewardsManager seed={rewardsSeed}/>
           ) : page==="Tribo Evolution"&&profile ? (

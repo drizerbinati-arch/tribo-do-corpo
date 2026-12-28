@@ -239,6 +239,8 @@ export async function POST(req:Request){
    const client=await database().connect()
    try{
      await client.query("BEGIN")
+     await client.query("SELECT id FROM auth_users WHERE id=$1 FOR UPDATE",[s.owner])
+     if((await client.query("SELECT 1 FROM pay_invoices WHERE owner=$1 AND student_id=$2 AND due=$3::date AND status='open'",[s.owner,studentId,due])).rowCount)throw Error("pay_open")
      const subRow=await client.query("SELECT payload FROM club_records WHERE owner=$1 AND id=$2 FOR UPDATE",[s.owner,"sub:"+studentId])
      const row=await client.query("SELECT payload FROM gym_entries WHERE owner=$1 AND id=$2 FOR UPDATE",[s.owner,studentId])
      const st:Student|undefined=row.rowCount?JSON.parse(row.rows[0].payload):undefined
@@ -256,6 +258,7 @@ export async function POST(req:Request){
    }catch(err){
      await client.query("ROLLBACK")
      const reason=err instanceof Error?err.message:""
+     if(reason==="pay_open")return respond({error:"Existe uma cobrança aberta no Tribo Pay. Concilie ou cancele lá antes de renovar."},409)
      if(reason==="duplicate")return respond({error:"Já existe uma renovação para este vencimento."},409)
      if(reason==="changed")return respond({error:"Confira o valor, a situação e a data no cadastro e em Planos VIP. Atualize a página antes de tentar novamente."},409)
      throw err

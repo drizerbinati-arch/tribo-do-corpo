@@ -280,3 +280,43 @@ A senha continua disponível em navegadores incompatíveis, em máquinas compart
 - O build instala as dependências WebAuthn pelo `package-lock.json`. As três tabelas novas são criadas automaticamente pelo inicializador idempotente do banco; não é necessário apagar volumes ou alterar `POSTGRES_PASSWORD`.
 - Nenhuma nova variável de ambiente é necessária. Manter os volumes e as credenciais existentes. Fazer backup do banco antes de implantar.
 - Para validar tecnicamente em ambiente de desenvolvimento: `npm ci`, `npm run check`, `npm run test:passkeys`, `npm run build`. Os testes de passkey usam PostgreSQL em memória e assinaturas ECDSA reais produzidas por um autenticador virtual. Após a implantação, testar em pelo menos um Android e um iPhone (Chrome/Safari) e Windows Hello, se disponível. O navegador e o gerenciador de credenciais devem permitir WebAuthn. Login biométrico depende de conexão com o servidor, inclusive no PWA.
+
+## Tribo Pay — cobranças Pix e conciliação
+
+### Configuração e operação
+- Com o administrador principal, acesse **Academia > Tribo Pay > Configurar**. Informe a chave Pix da conta efetiva da academia, nome do recebedor (até 25 caracteres), cidade (até 15) e confirme a senha atual. Nunca informe credenciais bancárias no portal. O sistema usa Pix estático BR Code e CRC16, conforme o [Manual de Padrões para Iniciação do Pix do Banco Central](https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf).
+- Antes da primeira cobrança real, confira o recebedor, o valor e o código no aplicativo de um banco. A validação de formato não confirma a titularidade/existência da chave Pix.
+- Em **Nova cobrança**, selecione um aluno com plano e vencimento cadastrados. O valor vem do plano, sem edição livre; mensal, trimestral e anual seguem o período do Clube VIP (mensal quando não existe assinatura VIP). A nova data é calculada a partir do vencimento anterior, sem pular períodos atrasados. Uma cobrança por aluno/vencimento pode permanecer aberta ou recebida; cancelamentos são mantidos no histórico.
+- O aluno acessa **Mais > Pagamentos**, ou o atalho em Meu plano, para copiar o Pix ou ler o QR. O Pix estático não é um boleto e não expira automaticamente no banco. O cancelamento no portal não invalida códigos já copiados. Se o plano mudou, o código é ocultado e a administração precisa revisar a cobrança.
+- Após localizar o crédito no extrato real da academia, o administrador abre **Conciliar**, informa a data e o valor exato recebidos, o ID End-to-End do Pix do extrato (32 caracteres) e confirma a conferência. O servidor grava uma baixa, atualiza o plano e o próximo vencimento, e cria exatamente um registro de recebimento na estrutura existente de Clube VIP/Financeiro. O identificador bancário não pode ser reutilizado em outra cobrança da mesma academia. A renovação legada é impedida enquanto houver cobrança aberta para o mesmo vencimento. Não registre novamente o mesmo recebimento pelo formulário de pagamento avulso.
+- Não marque como recebido a partir de foto/comprovante enviado pelo aluno; confira o extrato. Para crédito parcial, em excesso, cancelado já pago, estorno ou devolução, confira fora do fluxo automático e trate com a instituição bancária; este módulo não movimenta dinheiro nem executa devoluções. O cancelamento é somente administrativo. Não há gateway/webhook ativo. Para Pix dinâmico, webhook e conciliação automática, é necessário escolher e autorizar a instituição de pagamento e testar em ambiente de homologação.
+- A troca de chave do recebedor exige senha do administrador principal e que todas as cobranças abertas sejam conciliadas ou canceladas. O QR de uma cobrança usa um snapshot da configuração.
+- O código da cobrança não contém dados pessoais do aluno. O aluno só consulta suas próprias cobranças; o ID bancário completo fica restrito à administração.
+
+## Tribo Access — recepção e interface de integração
+
+### Uso diário
+- No portal do aluno, acesse **Mais > Acesso** ou use o atalho no Cartão. Gere o QR temporário, que expira em 60 segundos, tem uso único, e depende de sessão ativa. Gerar outro QR invalida o anterior da mesma sessão; o cartão permanente existente continua sendo somente identificador de ficha.
+- No administrador, abra **Rotina > Tribo Access**, selecione Entrada/Saída e **Ler QR**. Use a câmera do celular/computador via HTTPS ou um leitor USB que digite o código no campo. Confira presencialmente a identidade do aluno; QR temporário não garante que o portador seja o titular.
+- Para aluno sem celular, use Registro manual com identificação presencial e motivo. Entrada registra uma visita e o check-in canônico na frequência existente (sem duplicar presença diária). Saída fecha a visita. Uma segunda entrada é recusada enquanto existir visita aberta; a recepção pode registrar manualmente a saída após conferir. Entradas em aberto podem vir de um dia anterior; não são encerradas automaticamente.
+- Por padrão, atraso gera aviso e não bloqueia entrada. O administrador principal pode configurar bloqueio de pendência/vencimento e dias de tolerância. Planos pausados, inconsistentes ou sem vencimento válido são recusados. Saídas jamais são condicionadas à mensalidade.
+- Professores continuam acompanhando frequência pelo módulo existente; configuração, movimentações de recepção e informações financeiras do acesso são restritas aos administradores. O histórico e a ocupação representam **registros declarados de entrada/saída**, não contagem física por sensores.
+
+### API de leitores (preparação para catracas)
+1. Em **Tribo Access > Política e leitores**, o administrador principal cadastra um leitor de entrada ou saída e confirma sua senha atual. Copie o token exibido uma única vez para o armazenamento seguro do controlador. O banco guarda somente seu hash. Cada leitor tem um sentido fixo; pode ser revogado a qualquer momento.
+2. O adaptador do equipamento deve realizar uma requisição HTTPS ao domínio oficial:
+   ```http
+   POST /api/access/device
+   Authorization: Bearer <TOKEN TD1 DO LEITOR>
+   Content-Type: application/json
+
+   {"code":"<QR TA1 TEMPORÁRIO LIDO DO ALUNO>"}
+   ```
+   Resposta em uma leitura processada: `{"allowed":true,"reason":"ok","direction":"entry","at":"..."}` ou `allowed:false` com o motivo. Não retorna dados pessoais. Credencial inválida/revogada: HTTP 401; consultas em intervalo menor que um segundo: HTTP 429; falha de processamento: HTTP 503. Não é aceito cookie de sessão nessa API.
+3. O adaptador só pode interpretar `allowed:true` e HTTP 200 como decisão de registro; falha/timeout não deve liberar entrada. Não repita o comando físico automaticamente em caso de resposta perdida: consulte a recepção. A decisão registra a visita no servidor; para um equipamento real, é necessário homologar a passagem física, eventual confirmação de sensor e protocolo de abertura com o fabricante. Esta versão não envia comando a relé/catraca nem cadastra biometria física. Mantenha saída de emergência e saída física livres, independentemente de energia/rede/aplicação ou estado financeiro. A API de saída apenas registra a saída, não autoriza travar portas.
+4. A conexão do controlador e a API devem usar HTTPS. Não coloque o token no navegador público, em link, QR de aluno, log ou repositório. Para trocar o token, revogue o leitor e cadastre outro.
+
+### Implantação e testes dos dois módulos
+- O pacote é cumulativo; preserve o banco e volumes atuais. As novas tabelas são aditivas, criadas pelo inicializador existente. Faça backup antes do deploy. Não há nova variável de ambiente obrigatória nem nova dependência de produção. O domínio HTTPS existente permanece.
+- Rode `npm ci`, `npm run check`, `npm run test:pay-access` e `npm run build`. O teste usa banco PostgreSQL em memória, credenciais fictícias e as rotas reais. Não dispara transações Pix nem comanda hardware.
+- Teste no VPS: configure uma chave própria, confira um Pix de teste no aplicativo bancário, faça a baixa só após crédito real, confira a renovação no Financeiro e no portal do aluno. Teste QR da recepção com outro celular, saída, expiração, revogação de leitor e bloqueio de plano em ambiente controlado antes de instalar uma catraca.

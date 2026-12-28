@@ -10,7 +10,8 @@
     "build": "next build",
     "start": "next start",
     "check": "tsc --noEmit",
-    "test:passkeys": "node tests/passkeys.mjs"
+    "test:passkeys": "node tests/passkeys.mjs",
+    "test:pay-access": "node tests/pay-access.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

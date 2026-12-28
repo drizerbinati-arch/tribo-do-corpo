@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {Gift,Award,Activity,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import {Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
 import type {User} from "@/lib/portable-auth";
 import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
@@ -9,12 +9,12 @@ import {Logout} from "./logout";
 import {MobileNav} from "./mobile-nav";
 
 const icons:Record<Page,LucideIcon>={
-  Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,Avaliações:ClipboardList,Treinos:Dumbbell,
+  Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,"Tribo Access":DoorOpen,"Tribo Pay":Receipt,Avaliações:ClipboardList,Treinos:Dumbbell,
   "Tribo Evolution":Award,"Tribo Rewards":Gift,Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
 };
 const details:Record<Page,string>={
   Monitor:"Relatos e acompanhamento de treinos",Hoje:"Resumo do dia",Painel:"Objetivos, treino e evolução",Alunos:"Cadastros e professores",Agenda:"Atendimentos e reavaliações",
-  Frequência:"Check-in e presença",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios",Aparelhos:"Ocupação, QR e manutenção","Tribo Evolution":"Níveis técnicos, conquistas e promoções",
+  Frequência:"Check-in e presença","Tribo Access":"Recepção, QR de entrada e leitores","Tribo Pay":"Cobranças Pix e conciliação",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios",Aparelhos:"Ocupação, QR e manutenção","Tribo Evolution":"Níveis técnicos, conquistas e promoções",
   Gestão:"Indicadores e mensalidades",Financeiro:"Recebimentos e despesas",Relacionamento:"Aniversários, renovações e WhatsApp",
   "Tribo Rewards":"Carteiras, catálogo e resgates","Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas e permissões",Perfil:"Dados pessoais e senha"
 };
