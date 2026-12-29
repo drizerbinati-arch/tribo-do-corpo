@@ -21,7 +21,7 @@ export function entryDecision(m:AccessMembership|undefined,enabled:boolean,polic
  if(policy.blockOverdue&&(m.due<shift(day,-policy.graceDays)||pending))return {allowed:false,reason:"overdue"};
  return {allowed:true,reason:late||pending?"financialWarning":"ok"};
 }
-export const decisionLabels:Record<string,string>={ok:"Acesso registrado",financialWarning:"Entrada registrada · regularize o plano",disabled:"Acesso do aluno desativado",noPlan:"Plano não configurado ou divergente",paused:"Plano pausado",overdue:"Plano pendente ou vencido",invalid:"QR inválido, expirado ou já utilizado",alreadyInside:"Entrada já registrada; registre a saída primeiro",notInside:"Nenhuma entrada em aberto",notFound:"Aluno não encontrado"};
+export const decisionLabels:Record<string,string>={ok:"Acesso registrado",enrollmentPending:"Matrícula pendente de aceite e primeiro pagamento",financialWarning:"Entrada registrada · regularize o plano",disabled:"Acesso do aluno desativado",noPlan:"Plano não configurado ou divergente",paused:"Plano pausado",overdue:"Plano pendente ou vencido",invalid:"QR inválido, expirado ou já utilizado",alreadyInside:"Entrada já registrada; registre a saída primeiro",notInside:"Nenhuma entrada em aberto",notFound:"Aluno não encontrado"};
 export type AccessDecision={allowed:boolean;reason:string;studentName?:string;direction:"entry"|"exit";at:string};
 export type AccessVisit={id:string;studentId:string;studentName:string;enteredAt:string;exitedAt:string|null};
 export type AccessEvent={id:string;studentName:string|null;direction:"entry"|"exit";source:string;allowed:boolean;reason:string;at:string};

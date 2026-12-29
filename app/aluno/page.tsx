@@ -1,6 +1,7 @@
 "use client";
+import {SuitePanel} from "@/components/tribo-suite";
 import {useEffect,useRef,useState} from "react";
-import {QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
+import {FileText,ShoppingBag,QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt,workoutProfile} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -29,7 +30,7 @@ import {useRewardsWallet,RewardsShortcut,StudentRewards} from "@/components/rewa
 import {useStudentEvolution,EvolutionShortcut,StudentEvolution} from "@/components/evolution";
 import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
-type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso";
+type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
 const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Treino",label:"Treino",icon:Dumbbell},
  {key:"Aparelhos",label:"Aparelhos",icon:QrCode},
@@ -43,6 +44,9 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
  {key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
  {key:"Acesso",label:"Acesso",icon:DoorOpen,description:"QR temporário para entrar e sair"},
+ {key:"Documentos",label:"Documentos",icon:FileText,description:"Leia e aceite documentos"},
+ {key:"Aulas",label:"Aulas",icon:CalendarDays,description:"Reservas de aulas coletivas"},
+ {key:"Loja",label:"Loja",icon:ShoppingBag,description:"Produtos da academia"},
  {key:"Pagamentos",label:"Pagamentos",icon:Wallet,description:"Mensalidades e códigos Pix"},
  {key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
  {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
@@ -248,7 +252,7 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
@@ -275,9 +279,10 @@ export default function StudentPortal(){
  {tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
    <p>{info.teachers?.length?info.teachers.join(" · "):"Conte com os professores da academia."}</p></div></div>
-   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Pagamentos","Acesso"].includes(t.key)).map(t=>
+   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Pagamentos","Acesso","Documentos","Aulas","Loja"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
+ {(["Documentos","Aulas","Loja"] as PortalTab[]).includes(tab)&&(info.admin?<section className="card club-panel"><p>Esta área está disponível na conta do próprio aluno.</p></section>:<SuitePanel key={tab+info.student.id} module={tab==="Documentos"?"sign":tab==="Aulas"?"classes":"store"} onChange={()=>void refresh()}/>)}
  {tab==="Pagamentos"&&(info.admin?<section className="card club-panel"><p>O aluno deve entrar na própria conta para consultar cobranças.</p></section>:<StudentPay key={info.student.id}/>)}
  {tab==="Acesso"&&(info.admin?<section className="card club-panel"><p>O QR temporário é gerado somente na conta do próprio aluno.</p></section>:<StudentAccess key={info.student.id}/>)}
  {tab==="Segurança"&&(info.admin?<section className="card club-panel"><h2>Segurança da conta</h2><p>O aluno deve acessar sua própria conta para cadastrar as chaves de acesso.</p></section>:<PasskeySettings key={info.student.id}/>)}

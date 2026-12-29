@@ -1,6 +1,52 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Tribo Suite — oito módulos integrados
+
+**Pacote cumulativo: Tribo_Suite_Completa.zip.** Inclui as versões anteriores, inclusive Pay, Access, Asaas, Evolution, Rewards, QR/NFC e PWA. Os novos módulos usam PostgreSQL da academia, não dados de demonstração. A inicialização cria as tabelas `suite_*` de forma aditiva; não apague ou recrie a base nem os volumes. Faça uma cópia separada do PostgreSQL e fotos antes de extrair/deploy. Se o repositório tem mudanças próprias, compare e preserve-as.
+
+### Implantação pelo PowerShell (Windows)
+
+Execute cada linha na ordem indicada. Primeiro entre no projeto e confira o status. Se houver alterações próprias, guarde-as e integre as diferenças; o ZIP sobrescreve os arquivos correspondentes. Não contém `.env`, chaves SSH, credenciais ou dados de alunos.
+
+```powershell
+cd C:\Projetos\tribo-do-corpo
+git status
+Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\Tribo_Suite_Completa.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+git add app components lib db hooks public tests scripts package.json package-lock.json README.md instrumentation.ts compose.yaml Dockerfile Dockerfile.backup .env.example
+git status
+git commit -m "Implanta Tribo Suite completa"
+git push origin main
+```
+
+No Coolify, abra a aplicação do projeto, clique em **Reload Compose**, mantenha as variáveis existentes e clique em **Deploy**. Verifique os containers app, db e backup. Não adicione domínio ao db ou backup. Apenas o app deve receber HTTPS. O terceiro container é o worker de backup, inicialmente desativado. Não apague os volumes `postgres_data` e `photos`. Não altere a senha atual do PostgreSQL na atualização.
+
+### Fluxos
+
+- **Connect**: cadastre interessados no funil; registre autorização e número completo (DDI e DDD) antes de abrir o WhatsApp manualmente. Não há envio automático. Próximo contato e aula experimental são datas de acompanhamento, não agendamentos automáticos. Converta para matrícula vinculada a um plano ativo do Clube VIP e primeiro vencimento. Depois envie o convite individual (Clube VIP → Acessos), publique documento de matrícula e emita a cobrança inicial no Pay. O acesso físico via Tribo Access exige as duas condições. O Pay continua sendo responsável pela baixa, e o contrato pelo aceite. Alunos preexistentes não entram nesse fluxo automaticamente. Não altere o plano/vencimento inicial enquanto houver matrícula pendente; revise antes de emitir ou publicar documento.
+- **Sign**: administrador publica texto revisado e pode designar o documento obrigatório da matrícula. Aluno lê, confirma nome e senha, e aceita a versão identificada pelo SHA-256. O documento aceito não é editável nem cancelável na interface. É um registro de aceite eletrônico autenticado, sem certificação qualificada, carimbo de tempo de terceiro ou verificação externa de identidade. Revise o conteúdo e a adequação do processo com profissional habilitado antes de uso comercial. Não inclui minuta jurídica padrão. O aluno pode baixar a cópia em texto no portal.
+- **Insights**: indicadores de frequência, matrículas, conversão, recebimentos de mensalidades, loja, saldo financeiro e pessoas presentes. Período (até 367 dias), unidade atual do aluno quando aplicável e financeiro geral por data da baixa (sem rateio entre unidades). As conversões são da coorte dos interessados cadastrados no período; a venda bruta não desconta devoluções, que são despesas no financeiro. Não some indicadores que representam a mesma receita.
+- **Store**: catálogo, SKU, preço, estoque, entradas/saídas, alerta de mínimo, venda presencial já recebida e devolução integral já paga, com possibilidade de reposição de estoque. Cada venda e devolução gera um lançamento financeiro; o lançamento integrado não pode ser revertido isoladamente pelo Financeiro. A loja do aluno é uma vitrine; não cobra online, não gera nota fiscal e não aciona a instituição de pagamento. Apenas administração registra vendas.
+- **Classes**: aulas por data, unidade, profissional, capacidade, reserva, fila de espera por ordem de chegada, cancelamento e presença/falta. Aluno com plano regular e matrícula liberada pode reservar. O professor vê suas próprias aulas, registra presenças e finaliza; os administradores gerenciam as reservas. Cancelar reserva antes do início promove a próxima pessoa elegível. Não há calendário recorrente automático ou envio externo de avisos.
+- **Coach AI**: sugestões de exercícios do catálogo, com IA externa opcional. O professor escolhe aluno, dias, séries, repetições, carga e descanso, confirma a revisão e publica uma ficha no módulo Treinos. Vincule os aparelhos e revise a execução nessa tela. A IA não prescreve as doses, não recebe avaliação/nome/medidas do aluno, não publica automaticamente e não substitui supervisão do profissional.
+- **Safe**: relatório de status das cópias locais e histórico das mutações dos novos módulos, exclusivo do proprietário. Não é auditoria retroativa de todo o sistema, nem guarda externa imutável.
+- **Multi**: unidades ativas/inativas, endereço, atribuição dos alunos e filtros de indicadores. A equipe e o banco permanecem compartilhados, conforme a regra existente de professores com acesso a todos os alunos. Não há isolamento de filial, contabilidade separada ou múltiplos bancos. As unidades inativas não recebem novos vínculos.
+
+### Configuração opcional: Coach AI
+
+O catálogo local funciona sem chave, e a integração externa vem desativada. Para ativar voluntariamente, em Environment Variables do Compose no Coolify, defina `TRIBO_AI_ENABLED=true`, `OPENAI_API_KEY` (segredo somente em runtime, nunca no Git, não mostrar) e `TRIBO_AI_MODEL` (identificador disponível em sua conta compatível com Responses API e saída estruturada). Mantenha a opção de runtime; não marque segredo como build argument. Após o deploy, teste primeiro sem dados reais. A chamada externa só ocorre ao clicar em Sugerir com IA externa, envia o grupo muscular e catálogo pré-definido, e tem limite de 20 solicitações por academia/dia. Pode gerar cobrança do provedor. Em caso de falha use a seleção local. Nenhuma chamada real à API foi realizada durante o desenvolvimento.
+
+### Configuração opcional: Safe / backup
+
+O serviço `backup` usa a imagem PostgreSQL 17 Alpine para executar pg_dump e arquivar o volume de fotos em um volume privado adicional `tribo_backups`. Quando `BACKUP_ENABLED=true` no Coolify (somente após conferir espaço, volumes e permissões), ele cria uma cópia no primeiro ciclo e depois uma por data UTC; verifica listagem do dump, leitura do tar e checksums SHA-256. `BACKUP_RETENTION_DAYS=7` por padrão (2 a 30 dias). Depois de uma cópia nova verificada, remove cópias completadas mais antigas que a retenção. O status é publicado em um volume separado somente leitura para o app. Não precisa mapear portas nem montar docker.sock.
+
+**Importante:** as cópias locais não são criptografadas pelo aplicativo e não protegem contra perda do próprio servidor. Faça cópia externa criptografada com acesso restrito; valide a capacidade e o espaço. O banco e as fotos são capturados em sequência, não em uma transação única; prefira uma janela sem escritas para cópia/restauração consistente. Antes de usar como backup único, restaure em ambiente de teste separado (nunca sobre a base de produção): confira SHA256SUMS, liste o dump com pg_restore --list, restaure o dump num banco PostgreSQL 17 vazio com pg_restore --exit-on-error --no-owner --no-privileges, e extraia photos.tar.gz em volume separado. Teste login e leitura de fotos. Não copie backup para repositório público. A instalação do container e restauração com dados reais devem ser testadas na VPS; não foram testadas aqui.
+
+### Testes e ativação
+
+`npm.cmd ci` (se necessário), `npm.cmd run check`, `npm.cmd run test:suite`, `npm.cmd run test:pay-access`, `npm.cmd run test:asaas` e `npm.cmd run build`. Foram realizados testes locais com PostgreSQL embarcado (PGlite), incluindo dados fictícios, migração repetível, autenticação, permissões e fluxos integrados; não substituem testes concorrentes na VPS. Teste com conta de administrador, professor e aluno próprios de teste. Valide pagamentos em ambiente de teste, as permissões, a recuperação de backup e os termos antes de abertura comercial. Nenhuma publicação na VPS, pagamento real, emissão de convite real ou chamada externa foi feita nesta entrega.
+
+
 ## Início rápido com câmera, NFC e código
 
 Esta atualização cumulativa inclui o Treino Inteligente e as simulações. Siga **Instalação no projeto existente** abaixo. O leitor usa a nova dependência `jsqr` fixada na versão 1.4.0. Envie também `package.json` e `package-lock.json`. O Dockerfile da academia instala o leitor no build. Em relação à versão de Treino Inteligente, esta mudança preserva o esquema do banco e as variáveis do Coolify.

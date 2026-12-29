@@ -1,6 +1,7 @@
 import {randomUUID,randomBytes} from "node:crypto";
 import {hashToken,cookie,type User,userAllowed,userJoins} from "./portable-auth";
 import {membership,type Q,memberStudent} from "./academy-account";
+import {enrollmentPending} from "./suite-enrollment";
 import {today} from "./gym";
 import {entryDecision,type AccessPolicy,type AccessDecision} from "./tribo-access";
 export const accessPolicy=async(c:Q,owner:string):Promise<AccessPolicy>=> (await c.query<AccessPolicy>('SELECT block_overdue AS "blockOverdue",grace_days AS "graceDays",version FROM access_settings WHERE owner=$1',[owner])).rows[0]||{blockOverdue:false,graceDays:0,version:0};
@@ -31,6 +32,7 @@ export async function recordAccess(c:Q,{owner,studentId,direction,source,actorId
     reason=open?"ok":"notInside";allowed=!!open;
     if(open)await c.query("UPDATE access_visits SET exited_at=now(),exit_source=$3 WHERE owner=$1 AND id=$2",[owner,open.id,source]);
    }else if(open)reason="alreadyInside";
+   else if(await enrollmentPending(c,owner,studentId))reason="enrollmentPending";
    else{
     const members=(await c.query<{enabled:number}>("SELECT enabled FROM club_members WHERE owner=$1 AND student_id=$2",[owner,studentId])).rows;
     const enabled=!members.length||members.some(m=>m.enabled===1);

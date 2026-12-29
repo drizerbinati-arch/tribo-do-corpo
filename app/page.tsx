@@ -1,4 +1,6 @@
 "use client";
+import {SuitePanel} from "@/components/tribo-suite";
+import {moduleFor} from "@/lib/tribo-suite";
 import { useEffect, useRef, useState, useMemo } from "react";
 import {
   Users,
@@ -505,6 +507,7 @@ export default function Home() {
   function schedule(seed:AgendaSeed) { setAgendaSeed(seed); go("Agenda"); }
   function openPage(id:string,target:Page) { selectStudent(id); go(target); }
   const titles: Record<Page, string> = {
+    "Tribo Connect":"Tribo Connect","Tribo Sign":"Tribo Sign","Tribo Insights":"Tribo Insights","Tribo Store":"Tribo Store","Tribo Classes":"Tribo Classes","Tribo Coach AI":"Tribo Coach AI","Tribo Safe":"Tribo Safe","Tribo Multi":"Tribo Multi",
     Hoje: "Hoje",
     Monitor:"Acompanhamento de treinos",
     Painel: "Ficha do aluno",
@@ -525,6 +528,7 @@ export default function Home() {
     Perfil:"Meu perfil",
   };
   const subs: Record<Page, string> = {
+    "Tribo Connect":"Matrículas e relacionamento.","Tribo Sign":"Documentos e aceites eletrônicos.","Tribo Insights":"Visão consolidada da academia.","Tribo Store":"Produtos e estoque.","Tribo Classes":"Aulas e lista de espera.","Tribo Coach AI":"Assistente de treino.","Tribo Safe":"Backups e registro de operações.","Tribo Multi":"Gestão de unidades.",
     Hoje: "",
     Monitor:"Veja os relatos dos alunos e escolha quais fichas revisar.",
     Painel: "Treino, metas e acompanhamento individual.",
@@ -588,6 +592,8 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : moduleFor(page)&&profile ? (
+            <SuitePanel key={page} module={moduleFor(page)!} go={go} onChange={()=>void reload()}/>
           ) : page==="Tribo Pay"&&isAdmin ? (
             <PayManagement onChange={()=>void reload()}/>
           ) : page==="Tribo Access"&&isAdmin ? (

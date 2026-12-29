@@ -12,7 +12,8 @@
     "check": "tsc --noEmit",
     "test:passkeys": "node tests/passkeys.mjs",
     "test:pay-access": "node tests/pay-access.mjs",
-    "test:asaas": "node tests/asaas-integration.mjs"
+    "test:asaas": "node tests/asaas-integration.mjs",
+    "test:suite": "node tests/suite.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.7.0",

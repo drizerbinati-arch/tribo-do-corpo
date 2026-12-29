@@ -54,6 +54,7 @@ export async function POST(req:Request){
    }
   }else{
    const old=(await c.query("SELECT "+columns+" FROM finance_entries WHERE owner=$1 AND id=$2 FOR UPDATE",[owner,v.id])).rows[0];
+   if((await c.query("SELECT 1 FROM suite_sales WHERE owner=$1 AND id::text||':1'=$2 UNION ALL SELECT 1 FROM suite_returns WHERE owner=$1 AND id::text||':1'=$2",[owner,v.id])).rowCount)throw new Invalid("Lançamento integrado ao Tribo Store. Registre devolução no módulo Loja.");
    if(!old||old.version!==v.version||old.cancelled)throw new Invalid("Lançamento indisponível ou alterado. Atualize a lista.");
    if(v.action==="reverse"){
     if(!old.settled_on)throw new Invalid("O lançamento não está liquidado.");

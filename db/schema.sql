@@ -416,3 +416,100 @@ CREATE TABLE IF NOT EXISTS pay_asaas_webhooks (
 );
 CREATE INDEX IF NOT EXISTS pay_asaas_webhooks_payment ON pay_asaas_webhooks(owner,mode,remote_id);
 ALTER TABLE access_devices ADD COLUMN IF NOT EXISTS last_heartbeat_at timestamptz;
+
+-- Tribo Suite: CRM, aceite eletrônico, loja, aulas, unidades e auditoria.
+CREATE TABLE IF NOT EXISTS suite_units (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, name text NOT NULL,
+ address text NOT NULL DEFAULT '', active boolean NOT NULL DEFAULT true,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS suite_unit_name ON suite_units(owner,lower(name));
+CREATE TABLE IF NOT EXISTS suite_leads (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, name text NOT NULL,
+ email text NOT NULL DEFAULT '', phone text NOT NULL DEFAULT '', contact_allowed boolean NOT NULL DEFAULT false,
+ consent_at timestamptz, source text NOT NULL DEFAULT '', stage text NOT NULL
+ CHECK(stage IN ('new','contact','trial','proposal','won','lost')), next_contact date, trial_day date,
+ notes text NOT NULL DEFAULT '', unit_id uuid, student_id text, version integer NOT NULL DEFAULT 1,
+ created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,unit_id) REFERENCES suite_units(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id), CHECK((stage='won')=(student_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS suite_lead_stage ON suite_leads(owner,stage,next_contact);
+CREATE TABLE IF NOT EXISTS suite_contracts (
+ owner text NOT NULL, id uuid NOT NULL, student_id text NOT NULL, title text NOT NULL,
+ body text NOT NULL, document_hash text NOT NULL, status text NOT NULL DEFAULT 'pending'
+ CHECK(status IN ('pending','signed','void')), created_by text NOT NULL REFERENCES auth_users(id),
+ created_at timestamptz NOT NULL DEFAULT now(), signed_at timestamptz, signed_by text REFERENCES auth_users(id),
+ signed_name text, void_reason text, PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id),
+ CHECK((status='signed')=(signed_at IS NOT NULL AND signed_by IS NOT NULL AND signed_name IS NOT NULL))
+);
+CREATE TABLE IF NOT EXISTS suite_enrollments (
+ owner text NOT NULL, student_id text NOT NULL, lead_id uuid NOT NULL, first_due date NOT NULL, contract_id uuid,
+ activated_at timestamptz, created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id), UNIQUE(owner,lead_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id), FOREIGN KEY(owner,lead_id) REFERENCES suite_leads(owner,id),
+ FOREIGN KEY(owner,contract_id) REFERENCES suite_contracts(owner,id)
+);
+CREATE TABLE IF NOT EXISTS suite_followups (
+ owner text NOT NULL, id uuid NOT NULL, student_id text NOT NULL, note text NOT NULL,
+ followup_day date, actor_id text NOT NULL REFERENCES auth_users(id), created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
+);
+CREATE INDEX IF NOT EXISTS suite_followup_student ON suite_followups(owner,student_id,created_at DESC);
+CREATE TABLE IF NOT EXISTS suite_products (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, sku text NOT NULL, name text NOT NULL,
+ price_cents integer NOT NULL CHECK(price_cents BETWEEN 1 AND 10000000),
+ stock integer NOT NULL DEFAULT 0 CHECK(stock BETWEEN 0 AND 1000000),
+ min_stock integer NOT NULL DEFAULT 0 CHECK(min_stock BETWEEN 0 AND 1000000),
+ active boolean NOT NULL DEFAULT true, version integer NOT NULL DEFAULT 1,
+ PRIMARY KEY(owner,id), UNIQUE(owner,sku)
+);
+CREATE TABLE IF NOT EXISTS suite_stock (
+ owner text NOT NULL, id uuid NOT NULL, product_id uuid NOT NULL, quantity integer NOT NULL CHECK(quantity<>0),
+ reason text NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id),
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,product_id) REFERENCES suite_products(owner,id)
+);
+CREATE TABLE IF NOT EXISTS suite_sales (
+ owner text NOT NULL, id uuid NOT NULL, product_id uuid NOT NULL, student_id text,
+ product_name text NOT NULL, quantity integer NOT NULL CHECK(quantity>0), unit_cents integer NOT NULL CHECK(unit_cents>0),
+ total_cents integer NOT NULL CHECK(total_cents=quantity*unit_cents), method text NOT NULL,
+ day date NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id), unit_id uuid,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,product_id) REFERENCES suite_products(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id), FOREIGN KEY(owner,unit_id) REFERENCES suite_units(owner,id)
+);
+CREATE TABLE IF NOT EXISTS suite_classes (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, name text NOT NULL,
+ day date NOT NULL, start_min integer NOT NULL, end_min integer NOT NULL,
+ capacity integer NOT NULL CHECK(capacity BETWEEN 1 AND 200), unit_id uuid, teacher_id text NOT NULL REFERENCES auth_users(id),
+ status text NOT NULL DEFAULT 'open' CHECK(status IN ('open','cancelled','done')),
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,unit_id) REFERENCES suite_units(owner,id),
+ CHECK(start_min>=0 AND end_min<=1440 AND start_min<end_min)
+);
+CREATE INDEX IF NOT EXISTS suite_classes_day ON suite_classes(owner,day);
+CREATE TABLE IF NOT EXISTS suite_bookings (
+ owner text NOT NULL, class_id uuid NOT NULL, student_id text NOT NULL,
+ status text NOT NULL CHECK(status IN ('booked','waiting','cancelled','attended','missed')),
+ booked_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,class_id,student_id), FOREIGN KEY(owner,class_id) REFERENCES suite_classes(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
+);
+CREATE INDEX IF NOT EXISTS suite_bookings_wait ON suite_bookings(owner,class_id,status,booked_at);
+CREATE TABLE IF NOT EXISTS suite_audit (
+ owner text NOT NULL REFERENCES auth_users(id), id bigint GENERATED ALWAYS AS IDENTITY, actor_id text NOT NULL REFERENCES auth_users(id),
+ module text NOT NULL, action text NOT NULL, entity text NOT NULL,
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id)
+);
+CREATE INDEX IF NOT EXISTS suite_audit_recent ON suite_audit(owner,created_at DESC);
+CREATE TABLE IF NOT EXISTS suite_ai_quota (
+ owner text NOT NULL REFERENCES auth_users(id), day date NOT NULL, requests integer NOT NULL DEFAULT 0,
+ PRIMARY KEY(owner,day)
+);
+CREATE TABLE IF NOT EXISTS suite_returns (
+ owner text NOT NULL, id uuid NOT NULL, sale_id uuid NOT NULL, reason text NOT NULL,
+ restock boolean NOT NULL, day date NOT NULL, actor_id text NOT NULL REFERENCES auth_users(id),
+ created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id), UNIQUE(owner,sale_id),
+ FOREIGN KEY(owner,sale_id) REFERENCES suite_sales(owner,id)
+);
