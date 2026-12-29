@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import {LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
 import type {User} from "@/lib/portable-auth";
 import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
@@ -21,12 +21,16 @@ const details:Record<Page,string>={
   "Tribo Rewards":"Carteiras, catálogo e resgates","Clube VIP":"Planos, ranking e benefícios",Equipe:"Contas e permissões",Perfil:"Dados pessoais e senha"
 };
 const label=(p:Page)=>p==="Monitor"?"Monitor de treinos":p==="Painel"?"Ficha do aluno":p==="Perfil"?"Meu perfil":p;
-type Mode="all"|"student"|null;
+type Mode="all"|"student"|"modules"|null;
 type Props={page:Page;profile:User|null;students:Student[];student?:Student;go:(p:Page)=>void;select:(s:Student)=>void;scan:()=>void;add:()=>void;mode:Mode;search:(m:Mode)=>void};
 export function WorkspaceNav(props:Props){
   const {page,profile,go,scan,mode,search}=props;
   const groups=areas.map(([name,pages])=>({name,items:pages.filter(p=>canOpen(p,profile))})).filter(g=>g.items.length);
-  const items=groups.flatMap(g=>g.items.map(key=>({key,label:label(key),icon:icons[key],description:details[key]})));
+  const items=groups.flatMap(g=>g.items.map(key=>({key,label:label(key),icon:icons[key],description:details[key],group:g.name})));
+  const activeGroup=groups.find(g=>g.items.includes(page))?.name;
+  const [expanded,setExpanded]=useState<string[]>(["Rotina"]);
+  useEffect(()=>{if(activeGroup)setExpanded(old=>old.includes(activeGroup)?old:[activeGroup])},[activeGroup]);
+  const activePage=items.find(i=>i.key===page);
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
       if(!profile||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="k"||document.querySelector("dialog[open]"))return;
@@ -39,15 +43,19 @@ export function WorkspaceNav(props:Props){
     <a className="skip-main" href="#conteudo">Ir ao conteúdo</a>
     <aside className="ws-sidebar">
       <button className="ws-logo" aria-label="Tribo do Corpo, início" onClick={()=>go("Hoje")}><Brand/></button>
-      <nav aria-label="Navegação principal">{groups.filter(g=>g.name!=="Conta").map(g=>
-        <div key={g.name}><span>{g.name}</span>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p?"page":undefined} onClick={()=>go(p)}><Icon size={19}/>{label(p)}</button>})}</div>
-      )}</nav>
+      {profile&&<button className="ws-module-launch" aria-haspopup="dialog" onClick={()=>search("modules")}><LayoutGrid size={19}/> Todos os módulos <ChevronRight size={16}/></button>}
+      <nav aria-label="Navegação principal">{groups.filter(g=>g.name!=="Conta").map((g,i)=>{
+        const visible=expanded.includes(g.name);
+        const id="ws-group-"+i;
+        return <div key={g.name}><button className={"ws-group-toggle "+(g.name===activeGroup?"group-current":"")} aria-expanded={visible} aria-controls={id} onClick={()=>setExpanded(old=>old.includes(g.name)?old.filter(n=>n!==g.name):[...old,g.name])}>{g.name}<ChevronDown size={15}/></button><div id={id} className="ws-group-items" hidden={!visible}>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p?"page":undefined} onClick={()=>go(p)}><Icon size={19}/>{label(p)}</button>})}</div></div>
+      })}</nav>
       {profile&&<button className="ws-profile" aria-current={page==="Perfil"?"page":undefined} aria-label="Meu perfil" onClick={()=>go("Perfil")}>
         <span className="avatar">{initials(profile.name)}</span><span><strong>{profile.name}</strong><small>{profile.role==="admin"?"Administrador":"Professor"}</small></span><ArrowUpRight size={16}/>
       </button>}
     </aside>
     <header className="ws-tools"><div>
       <button className="ws-mobile-brand" aria-label="Tribo do Corpo, início" onClick={()=>go("Hoje")}><Brand compact/></button>
+      <div className="ws-location"><small>{activeGroup}</small><strong>{activePage?.label||"Academia"}</strong></div>
       <button className="ws-search" aria-label="Buscar aluno ou página" aria-haspopup="dialog" onClick={()=>search("all")} disabled={!profile}>
         <Search size={19}/><span>Buscar aluno ou página</span><kbd>Ctrl K</kbd>
       </button>
@@ -56,7 +64,7 @@ export function WorkspaceNav(props:Props){
       <Logout/>
     </div></header>
     {profile&&<MobileNav<Page> items={items} primary={["Hoje","Alunos","Agenda","Treinos"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",icon:ScanLine,onClick:scan}]}/>}
-    {mode&&profile&&<QuickSearch {...props} profile={profile} pages={items.map(i=>i.key)}/>}
+    {mode==="modules"&&profile?<ModuleDirectory groups={groups} current={page} go={go} close={()=>search(null)}/>:mode&&profile&&<QuickSearch {...props} profile={profile} pages={items.map(i=>i.key)}/>}
   </>;
 }
 type Choice={key:string;title:string;hint:string;icon:LucideIcon;run:()=>void;initials?:string};
@@ -105,4 +113,11 @@ function QuickSearch({mode,search,students,student,select,pages,go,scan,add,prof
       <div className="finder-foot">{people.length>50&&(q||only)?"Digite mais letras para refinar a busca.":only?"Escolha um aluno para continuar nesta página.":"Use ↑ ↓ para navegar e Enter para abrir."}</div>
     </div>
   </dialog>;
+}
+
+function ModuleDirectory({groups,current,go,close}:{groups:{name:string;items:Page[]}[];current:Page;go:(p:Page)=>void;close:()=>void}){
+ const ref=useRef<HTMLDialogElement>(null),[query,setQuery]=useState("");
+ useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close()},[]);
+ const matches=groups.map(g=>({...g,items:g.items.filter(p=>matchesSearch(label(p)+" "+details[p]+" "+g.name,query))})).filter(g=>g.items.length);
+ return <dialog ref={ref} className="module-directory" aria-label="Todos os módulos" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}}><header><div><h2>Todos os módulos</h2><p>Encontre a área que precisa.</p></div><button className="iconbtn" aria-label="Fechar módulos" onClick={close}><X size={22}/></button></header><label className="module-search"><Search size={20}/><input type="search" placeholder="Buscar função ou módulo" aria-label="Buscar módulo" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="module-directory-body">{matches.map(g=><section key={g.name}><h3>{g.name}</h3><div>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={current===p?"page":undefined} onClick={()=>{close();go(p)}}><span className="module-icon"><Icon size={21}/></span><span><strong>{label(p)}</strong><small>{details[p]}</small></span><ChevronRight size={17}/></button>})}</div></section>)}{!matches.length&&<div className="empty">Nenhum módulo encontrado.</div>}</div></dialog>
 }

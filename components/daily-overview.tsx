@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useMemo,useState} from "react";
-import {ArrowRight,CalendarCheck,CalendarPlus,ChevronRight,ClipboardCheck,ClipboardList,Clock3,Dumbbell,Plus,RefreshCw,Users} from "lucide-react";
+import {Activity,DoorOpen,Wallet,LayoutGrid,ScanLine,FileCheck,BarChart3,ArrowRight,CalendarCheck,CalendarPlus,ChevronRight,ClipboardCheck,ClipboardList,Clock3,Dumbbell,Plus,RefreshCw,Users} from "lucide-react";
 import {prettyDate,weekdays,type Entry,type Student} from "@/lib/gym";
 import {academyClock,clockLabel,kindLabels,type Appointment,type DueAssessment} from "@/lib/appointments";
 import {dailySummary,initials,liveAgenda,type Page} from "@/lib/workspace";
@@ -67,6 +67,17 @@ export function DailyOverview({data,day,profile,student,go,add,open,schedule,rel
         <strong>{value}</strong><small>{note}<ChevronRight size={15}/></small>
       </button>)}
     </div>
+    <section className="card daily-workbench"><div className="daily-head"><h2>Operação da academia</h2></div><div className="daily-workbench-grid">{(admin?[
+      {page:"Tribo Access" as Page,label:"Recepção",sub:"Entrada e saída",icon:DoorOpen},
+      {page:"Tribo Connect" as Page,label:"Matrículas",sub:"Funil comercial",icon:Users},
+      {page:"Tribo Pay" as Page,label:"Cobranças",sub:"Mensalidades e Pix",icon:Wallet},
+      {page:"Tribo Insights" as Page,label:"Indicadores",sub:"Resultados da academia",icon:BarChart3}
+    ]:[
+      {page:"Monitor" as Page,label:"Relatos",sub:"Acompanhar sessões",icon:Activity},
+      {page:"Treinos" as Page,label:"Fichas",sub:"Rotina dos alunos",icon:Dumbbell},
+      {page:"Avaliações" as Page,label:"Avaliações",sub:"Medidas e evolução",icon:ClipboardList},
+      {page:"Tribo Classes" as Page,label:"Aulas",sub:"Minhas aulas coletivas",icon:CalendarCheck}
+    ]).map(({page,label,sub,icon:Icon})=><button key={page} onClick={()=>go(page)}><span className="workbench-icon"><Icon size={22}/></span><span><strong>{label}</strong><small>{sub}</small></span><ChevronRight size={16}/></button>)}</div></section>
     {unread.length>0&&<button className="td-summary card" onClick={()=>go("Monitor")}>
       <ClipboardList size={21}/><span><strong>Relatos de treino · {unread.length} pendente(s)</strong>
       <small>{pains?pains+" com dor ou desconforto":"Conferir o retorno dos alunos"}</small></span><ArrowRight size={18}/>

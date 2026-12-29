@@ -1,7 +1,7 @@
 "use client";
 import {SeriesDialog,type PanelControls} from "./series-panel";
 import {previousItem,describe,kgText} from "../lib/training";
-import {useRef,useState,type FormEvent} from "react";
+import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {CalendarDays,Check,CheckCircle2,ChevronDown,ChevronRight,Clock3,Dumbbell,Flag,Play,QrCode,Timer,X,History,ArrowRight,Activity,Printer} from "lucide-react";
 import type {Plan,Session,Machine,IllustrationProfile} from "@/lib/gym";
 import {fmt,prettyDate,week,weekdays,workoutProfile} from "@/lib/gym";
@@ -11,7 +11,7 @@ type Exercise=Plan["exercises"][number];
 type Station=Pick<Machine,"id"|"name"|"area"|"status">;
 export type RestTimer={label:string;seconds:number;end:number};
 type Props={
- allowEquipment?:boolean;controls?:PanelControls;
+ allowEquipment?:boolean;controls?:PanelControls;scanner?:ReactNode;
  studentProfile?:IllustrationProfile;onPrint?:()=>void;
  date:string;plans:Plan[];plan?:Plan;sessions:Session[];machines:Station[];
  occupied:string[];activeMachine?:string;busy:boolean;checked:boolean;clock:number;rest:RestTimer|null;
@@ -19,7 +19,7 @@ type Props={
  record:(planId:string,exerciseId:string,kg:number,sets:number,reps:string,done:boolean)=>Promise<boolean>;
  startRest:(label:string,seconds:number)=>void;stopRest:()=>void
 };
-export function StudentWorkout({allowEquipment=true,controls,studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
+export function StudentWorkout({allowEquipment=true,controls,scanner,studentProfile,onPrint,date,plans,plan,sessions,machines,occupied,activeMachine,busy,checked,clock,rest,choose,checkIn,openMachine,record,startRest,stopRest}:Props){
  const [filter,setFilter]=useState<"all"|"pending"|"done">("all"),[editing,setEditing]=useState("");
  const [logging,log]=useState("");
  const [motion,setMotion]=useState<Exercise|null>(null);
@@ -62,10 +62,11 @@ export function StudentWorkout({allowEquipment=true,controls,studentProfile,onPr
   {plan?<>
    <section className="workout-dashboard"><div className="workout-hero-model" aria-hidden="true"><MotionDrawing motion={motionFor("Elevação lateral")!} profile={visualProfile} progress={.85} decorative/></div>
     <div className="workout-dashboard-main"><span className="workout-overline">{scheduled.includes(plan)?"Programado para hoje":"Ficha selecionada"}</span><h2>{plan.name}</h2><p>{plan.focus}</p><div className="workout-hero-stats"><span><Clock3 size={18}/><b>{plan.minutes}</b> min previstos</span><span><Dumbbell size={18}/><b>{total}</b> exercícios</span></div>
-     {next?<button className="workout-primary" disabled={busy} onClick={jumpNext}><Play size={17} fill="currentColor"/> {finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
+     {next&&<div className="workout-next-line"><Flag size={15}/><span>Próximo: <strong>{next.name}</strong></span></div>}{next?<button className="workout-primary" disabled={busy} onClick={jumpNext}><Play size={17} fill="currentColor"/> {finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
     </div>
     <div className="workout-progress-block"><div className="workout-ring" style={{background:`conic-gradient(#e8555a ${progress}%, rgba(255,255,255,.18) 0)`}} role="img" aria-label={progress+" por cento concluído"}><div><strong>{progress}%</strong><small>concluído</small></div></div><b>{finished} de {total} feitos</b><small>{next?total-finished+" restantes":"Ficha completa"}</small></div>
    </section>
+   {scanner}
    <details ref={weekly} className="card workout-week workout-week-details">
     <summary><CalendarDays size={19}/><span>Minha semana<small>{scheduled.length===1?"1 ficha para hoje":scheduled.length?scheduled.length+" fichas para hoje":"Sem treino agendado hoje"}</small></span>
       <b>{plans.length>1?"Trocar ficha":"Ver dias"}</b><ChevronDown size={17}/></summary>
@@ -109,6 +110,7 @@ export function StudentWorkout({allowEquipment=true,controls,studentProfile,onPr
    })}{!shown.length&&<div className="card empty">{filter==="done"?"Nenhum exercício concluído ainda.":filter==="pending"?"Todos os exercícios já foram concluídos.":"Nenhum exercício cadastrado."}</div>}</div>
    {otherSessions.length>0&&<section className="card workout-history"><div className="workout-section-title"><h3><History size={18}/> Histórico desta ficha</h3></div>{otherSessions.slice(0,12).map(s=><div key={s.id}><button type="button" aria-expanded={history===s.id} onClick={()=>setHistory(history===s.id?"":s.id)}><div><strong>{prettyDate(s.date,true)}</strong><small>{s.items.filter(i=>i.done).length} de {s.items.length} exercícios concluídos</small></div><ChevronDown size={18}/></button>{history===s.id&&<div className="workout-history-items">{s.items.map(i=><p key={i.id}><span>{i.done?"✓ ":"○ "}{i.name}</span><b>{i.done||i.rounds?describe(i):"Pendente"}</b></p>)}</div>}</div>)}</section>}
   </>:<div className="card workout-empty"><Dumbbell size={38}/><h3>Sua ficha ainda não foi criada</h3><p>Peça ao professor para cadastrar sua rotina de treino.</p></div>}
+  {!plan&&scanner}
   {controls&&selected&&plan&&<SeriesDialog {...controls} key={plan.id+selected.id+date} plan={plan} exercise={selected} sessions={sessions} day={date} profile={visualProfile} station={machines.find(m=>m.id===selected.machineId)?.name} onClose={()=>log("")}/>}
   {motion&&<MotionDialog movementId={motion.movementId} station={machines.find(m=>m.id===motion.machineId)?.name} key={motion.id} name={motion.name} guide={motion.guide} profile={visualProfile} onClose={()=>setMotion(null)}/>}
  </section>

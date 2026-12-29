@@ -32,24 +32,24 @@ import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/com
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
 type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
 const portalNav:NavigationItem<PortalTab>[]=[
- {key:"Treino",label:"Treino",icon:Dumbbell},
- {key:"Aparelhos",label:"Aparelhos",icon:QrCode},
- {key:"Evolução",label:"Evolução",icon:Activity},
- {key:"Cartão",label:"Meu QR",icon:ScanLine},
- {key:"Níveis",label:"Meu nível",icon:Award,description:"Tribo Evolution, conquistas e níveis"},
- {key:"Rewards",label:"Rewards",icon:Gift,description:"Carteira de pontos e recompensas"},
- {key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
- {key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
- {key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
- {key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
- {key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
- {key:"Acesso",label:"Acesso",icon:DoorOpen,description:"QR temporário para entrar e sair"},
- {key:"Documentos",label:"Documentos",icon:FileText,description:"Leia e aceite documentos"},
- {key:"Aulas",label:"Aulas",icon:CalendarDays,description:"Reservas de aulas coletivas"},
- {key:"Loja",label:"Loja",icon:ShoppingBag,description:"Produtos da academia"},
- {key:"Pagamentos",label:"Pagamentos",icon:Wallet,description:"Mensalidades e códigos Pix"},
- {key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
- {key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
+ {group:"Treino e evolução",key:"Treino",label:"Treino",icon:Dumbbell},
+ {group:"Treino e evolução",key:"Aparelhos",label:"Aparelhos",icon:QrCode},
+ {group:"Treino e evolução",key:"Evolução",label:"Evolução",icon:Activity},
+ {group:"Academia",key:"Cartão",label:"Meu QR",icon:ScanLine},
+ {group:"Treino e evolução",key:"Níveis",label:"Meu nível",icon:Award,description:"Tribo Evolution, conquistas e níveis"},
+ {group:"Benefícios",key:"Rewards",label:"Rewards",icon:Gift,description:"Carteira de pontos e recompensas"},
+ {group:"Minha conta",key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
+ {group:"Treino e evolução",key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
+ {group:"Minha conta",key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
+ {group:"Academia",key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
+ {group:"Benefícios",key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
+ {group:"Academia",key:"Acesso",label:"Acesso",icon:DoorOpen,description:"QR temporário para entrar e sair"},
+ {group:"Minha conta",key:"Documentos",label:"Documentos",icon:FileText,description:"Leia e aceite documentos"},
+ {group:"Academia",key:"Aulas",label:"Aulas",icon:CalendarDays,description:"Reservas de aulas coletivas"},
+ {group:"Benefícios",key:"Loja",label:"Loja",icon:ShoppingBag,description:"Produtos da academia"},
+ {group:"Minha conta",key:"Pagamentos",label:"Pagamentos",icon:Wallet,description:"Mensalidades e códigos Pix"},
+ {group:"Minha conta",key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
+ {group:"Minha conta",key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
 type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
@@ -256,7 +256,7 @@ export default function StudentPortal(){
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
- <nav className="club-tabs portal-tabs desktop-portal-nav" aria-label="Menu do aluno">{portalNav.map(t=><button key={t.key} className={tab===t.key?"selected":""} aria-current={tab===t.key?"page":undefined} onClick={()=>navigateTab(t.key)}><t.icon size={17}/>{t.label}</button>)}</nav>
+ <MobileNav items={portalNav} primary={["Treino","Aparelhos","Evolução","Cartão"]} desktop desktopPrimary={["Treino","Aparelhos","Evolução","Acesso","Aulas","Pagamentos"]} current={tab} onSelect={navigateTab}/>
  <div className="portal-context"><div>
     {info.offer?.vip&&tab==="Treino"&&<span className="portal-vip"><Crown size={15}/> Membro VIP</span>}
     <h1>{portalTitles[tab]}</h1>
@@ -266,20 +266,24 @@ export default function StudentPortal(){
  {!info.admin&&<><SyncBanner online={pwa.online} pending={pendingSeries} blocked={syncConflict} retry={()=>void syncPending(true)} discard={()=>void discardPending()} busy={busy}/>{pwa.status&&<p className="pwa-toast" role="status">{pwa.status}</p>}</>}
  {error&&<p className="formerror portal-error" role="alert">{error}<button className="textbtn" onClick={()=>setError("")}>Fechar</button></p>}{message&&<p className="club-success portal-feedback" role="status"><Check size={16}/>{message}</p>}
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Retomar <ChevronRight size={18}/></button>}
- {tab==="Treino"&&!info.admin&&<PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/>}
- {tab==="Treino"&&!active&&access}
- {tab==="Treino"&&!info.student.demo&&<EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/>}
- {tab==="Treino"&&!info.student.demo&&<RewardsShortcut state={rewards} open={()=>navigateTab("Rewards")}/>}
- {tab==="Treino"&&<StudentWorkout allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
+ {tab==="Treino"&&!info.admin&&!info.student.demo&&(()=>{
+  const m=info.sub||info.student.membership;
+  const paused=m?.status==="Pausado",pending=m?.status==="Pendente"||!!m?.due&&m.due<todayKey;
+  return paused||pending?<div className="portal-membership-note" role="status"><Wallet size={20}/><div><strong>{paused?"Plano pausado":"Confira sua mensalidade"}</strong><small>{paused?"Fale com a recepção para regularizar.":m?.due?"Vencimento: "+prettyDate(m.due,true):"Há uma pendência no plano."}</small></div><button className="btn outline compact" onClick={()=>navigateTab(paused?"Contato":"Pagamentos")}>{paused?"Contato":"Pagamentos"}</button></div>:null;
+ })()}
+ {tab==="Treino"&&!info.admin&&<div className="portal-quick-actions" aria-label="Serviços rápidos">{portalNav.filter(t=>["Acesso","Aulas","Pagamentos","Documentos"].includes(t.key)).map(t=><button key={t.key} onClick={()=>navigateTab(t.key)}><span><t.icon size={21}/></span><strong>{t.key==="Acesso"?"Entrada":t.label}</strong></button>)}</div>}
+ {tab==="Treino"&&<StudentWorkout allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} scanner={!active?access:null} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
  checkIn={()=>void act({action:"presence"},"Presença registrada.")}
  openMachine={(machineId,planId,exerciseId)=>{if(active){selectMachine(active.machineId);return}selectMachine(machineId);setChoice(JSON.stringify([planId,exerciseId]));setPick(planId)}}
  record={(planId,exerciseId,kg,sets,reps,done)=>act({action:"session",planId,exerciseId,kg,sets,reps,done},done?"Exercício registrado.":"Exercício reaberto.")}
  startRest={startRest} stopRest={()=>setRest(null)}/>}
+ {tab==="Treino"&&!info.admin&&<><h2 className="portal-section-heading">Minha atividade</h2><PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/></>}
+ {tab==="Treino"&&!info.student.demo&&<div className="portal-achievements"><EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/><RewardsShortcut state={rewards} open={()=>navigateTab("Rewards")}/></div>}
  {tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
    <p>{info.teachers?.length?info.teachers.join(" · "):"Conte com os professores da academia."}</p></div></div>
-   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Pagamentos","Acesso","Documentos","Aulas","Loja"].includes(t.key)).map(t=>
+   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Loja"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
  {(["Documentos","Aulas","Loja"] as PortalTab[]).includes(tab)&&(info.admin?<section className="card club-panel"><p>Esta área está disponível na conta do próprio aluno.</p></section>:<SuitePanel key={tab+info.student.id} module={tab==="Documentos"?"sign":tab==="Aulas"?"classes":"store"} onChange={()=>void refresh()}/>)}
@@ -376,6 +380,6 @@ export default function StudentPortal(){
  {tab==="Meu plano"&&!info.admin&&<button className="btn lime" onClick={()=>navigateTab("Pagamentos")}><Wallet size={18}/> Ver mensalidades e Pix</button>}
  {tab==="Cartão"&&!info.admin&&<button className="btn lime" onClick={()=>navigateTab("Acesso")}><DoorOpen size={18}/> Gerar QR temporário de entrada</button>}
  {tab==="Meu plano"&&<section className="card club-panel"><h2>Minha assinatura</h2>{info.offer&&info.sub?<><div className={"club-offer "+(info.offer.vip?"vip":"")}><span className="pill neutral">{info.offer.vip?"VIP":"Plano regular"}</span><h2>{info.offer.name}</h2><strong>{brl(info.sub.price)}</strong><small>{info.offer.period} · {info.sub.due<today()&&info.sub.status==="Ativo"?"Vencido":info.sub.status}</small><p>Vencimento: {prettyDate(info.sub.due,true)}</p><ul>{info.offer.benefits.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul></div><p className="helper">Para pagamentos ou mudanças de plano, procure a recepção.</p></>:<p className="helper">Nenhum plano contratado no portal. Entre em contato com a academia.</p>}</section>}
- <MobileNav items={portalNav} primary={["Treino","Aparelhos","Evolução","Cartão"]} current={tab} onSelect={navigateTab}/>
+
  </main>{printPlan&&<WorkoutPrintSheet plan={printPlan} student={info.student} machines={info.machines}/>}</>;
 }

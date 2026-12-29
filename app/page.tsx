@@ -102,7 +102,7 @@ type Dialog =
 export default function Home() {
   const [rows, setRows] = useState<Row[]>([]),
     [page, setPage] = useState<Page>("Hoje"),
-    [finder, setFinder] = useState<"all"|"student"|null>(null),
+    [finder, setFinder] = useState<"all"|"student"|"modules"|null>(null),
     [pageSize,setPageSize] = useState(24),
     [view,setView] = useState<"Histórico"|"Evolução"|"Fotos">("Histórico"),
     [sid, setSid] = useState(""),
@@ -129,7 +129,7 @@ export default function Home() {
   const [attendanceSeed,setAttendanceSeed]=useState<string|undefined>();
   const [agendaSeed,setAgendaSeed]=useState<AgendaSeed|undefined>();
   const [teachers,setTeachers]=useState<TeacherLink[]>([]),[responsibilityStudent,setResponsibilityStudent]=useState<Student|null>(null);
-  const [studentView,setStudentView]=useState<"students"|"teachers">("students"),[responsibleFilter,setResponsibleFilter]=useState("all");
+  const [studentView,setStudentView]=useState<"students"|"teachers">("students"),[responsibleFilter,setResponsibleFilter]=useState("all"),[membershipFilter,setMembershipFilter]=useState("all"),[unitFilter,setUnitFilter]=useState("all");
   const isAdmin=profile?.role==="admin",isOwner=!!profile?.isOwner;
   const allowed=(p:Page)=>canOpen(p,profile);
   const refreshId = useRef(0);
@@ -219,11 +219,14 @@ export default function Home() {
       )
       .sort((a, b) => b.date.localeCompare(a.date));
   const myStudents=teachers.find(t=>t.id===profile?.id)?.studentIds||[];
+  const realStudents=students.filter(s=>!s.demo);
+  const memberStatus=(s:Student)=>s.demo?"Demonstração":!s.membership?"Sem plano":s.membership.status==="Pausado"?"Pausado":s.membership.status==="Pendente"?"Pendente":!s.membership.due?"Sem vencimento":s.membership.due<date?"Vencido":"Ativo";
+  const unitOptions=[...new Set(realStudents.map(s=>s.unit).filter((u):u is string=>!!u))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
   const filteredStudents=students.filter(s=>{
     const linked=responsibleTeachers(teachers,s.id);
 
     return (responsibleFilter==="all"||(!s.demo&&(responsibleFilter==="unassigned"?!linked.some(t=>t.enabled):linked.some(t=>t.id===responsibleFilter))))&&
-      matchesSearch([s.name,s.unit,...linked.map(t=>t.name)].join(" "),query);
+      (!isAdmin||membershipFilter==="all"||membershipFilter==="real"&&!s.demo||memberStatus(s)===membershipFilter)&&(unitFilter==="all"||s.unit===unitFilter)&&matchesSearch([s.name,s.unit,...linked.map(t=>t.name)].join(" "),query);
   });
   const checkins = data.filter((e):e is Checkin=>e.kind==="checkin" && e.studentId===student?.id);
   const checkedIn = checkins.some(e=>e.date===today());
@@ -256,7 +259,7 @@ export default function Home() {
     if(p!=="Agenda")setAgendaSeed(undefined);
     if(p!=="Frequência")setAttendanceSeed(undefined);
     if(p!=="Relacionamento")setRelationshipSeed(undefined);
-    if(p==="Alunos"){setStudentView("students");setResponsibleFilter("all")}
+    if(p==="Alunos"){setStudentView("students");setResponsibleFilter("all");setMembershipFilter("all");setUnitFilter("all")}
     setQrNote("");
     setQuery("");
     setHistoryId("");
@@ -574,6 +577,9 @@ export default function Home() {
               buttonAdd("Novo aparelho", "machine")
             ) : null}
           </div>}
+          {student&&["Painel","Treinos","Avaliações"].includes(page)&&!qrPending&&<nav className="student-context-nav" aria-label="Seções da ficha do aluno">
+            {([["Painel","Visão geral",Users],["Avaliações","Avaliações",ClipboardList],["Treinos","Treinos",Dumbbell]] as const).map(([target,title,Icon])=><button key={target} aria-current={page===target?"page":undefined} onClick={()=>go(target)}><Icon size={18}/>{title}</button>)}
+          </nav>}
           {isAdmin&&loaded&&!qrPending&&!failure&&page==="Gestão"&&<RelationshipShortcut onOpen={()=>go("Relacionamento")}/>}
           {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button>{student&&!student.demo&&<button className="btn outline compact" onClick={()=>{setAttendanceSeed(student.id);go("Frequência")}}><ClipboardCheck size={16}/> Confirmar presença</button>}</div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
           {failure ? (
@@ -624,27 +630,32 @@ export default function Home() {
                 <button aria-pressed={studentView==="teachers"} className={studentView==="teachers"?"selected":""} onClick={()=>{setStudentView("teachers");setQuery("")}}><GraduationCap size={18}/> Professores</button>
               </div>
               {studentView==="teachers"?<TeacherDirectory teachers={teachers} students={students} admin={isAdmin} profileId={profile?.id||""} onSaved={reload} onViewStudents={id=>{setResponsibleFilter(id);setStudentView("students");setQuery("")}}/>:
-                <section className="card responsibility-list">
+                <>{isAdmin&&<div className="directory-kpis" aria-label="Resumo dos alunos">{[["real","Alunos reais",realStudents.length],["Ativo","Planos ativos",realStudents.filter(s=>memberStatus(s)==="Ativo").length],["Vencido","Vencidos",realStudents.filter(s=>memberStatus(s)==="Vencido").length],["Pendente","Pendentes",realStudents.filter(s=>memberStatus(s)==="Pendente").length]].map(([key,title,count])=><button key={key} className="card" aria-pressed={membershipFilter===key} onClick={()=>{setMembershipFilter(String(key));setPageSize(24)}}><small>{title}</small><strong>{count}</strong></button>)}</div>}<section className="card responsibility-list">
                   <div className="responsibility-list-head">
                     <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" value={query} onChange={e=>{setPageSize(24);setQuery(e.target.value)}} placeholder="Aluno, professor ou unidade"/></label></div>
                     <div className="responsibility-filters">
                       <button type="button" className={"btn "+(responsibleFilter==="all"?"lime":"outline")} onClick={()=>{setResponsibleFilter("all");setPageSize(24)}}>Todos <span>{students.length}</span></button>
                       {profile?.role==="teacher"&&<button type="button" className={"btn "+(responsibleFilter===profile.id?"lime":"outline")} onClick={()=>{setResponsibleFilter(profile.id);setPageSize(24)}}>Meus alunos <span>{myStudents.length}</span></button>}
                       <label>Professor responsável<select value={responsibleFilter} onChange={e=>{setResponsibleFilter(e.target.value);setPageSize(24)}}><option value="all">Todos os professores</option><option value="unassigned">Sem responsável ativo</option>{teachers.map(t=><option key={t.id} value={t.id}>{t.name}{!t.enabled?" (inativo)":""}</option>)}</select></label>
+                      {isAdmin&&<label>Situação do plano<select value={membershipFilter} onChange={e=>{setMembershipFilter(e.target.value);setPageSize(24)}}><option value="all">Todas</option><option value="real">Alunos reais</option>{["Ativo","Vencido","Pendente","Pausado","Sem plano","Sem vencimento","Demonstração"].map(x=><option key={x}>{x}</option>)}</select></label>}
+                      {!!unitOptions.length&&<label>Unidade<select value={unitFilter} onChange={e=>{setUnitFilter(e.target.value);setPageSize(24)}}><option value="all">Todas</option>{unitOptions.map(x=><option key={x}>{x}</option>)}</select></label>}
+                      {(query||responsibleFilter!=="all"||membershipFilter!=="all"||unitFilter!=="all")&&<button className="btn outline compact" onClick={()=>{setQuery("");setResponsibleFilter("all");setMembershipFilter("all");setUnitFilter("all");setPageSize(24)}}>Limpar filtros</button>}
                     </div>
                   </div>
                   {filteredStudents.slice(0,pageSize).map(s=><div className="personrow" key={s.id}>
                     <span className="avatar">{initials(s.name)}</span><div className="grow"><strong>{s.name} {s.demo&&<span className="pill neutral">Demonstração</span>}</strong>
-                    <small>{s.goal||"Objetivo não informado"}{s.unit?" · "+s.unit:""}</small><ResponsibilityLabels teachers={teachers} student={s}/></div>
+                    <div className="directory-meta">{isAdmin&&!s.demo&&<span className={"directory-status "+(memberStatus(s)==="Ativo"?"good":memberStatus(s)==="Vencido"?"late":"muted")}>{memberStatus(s)}</span>}<small>{s.goal||"Objetivo não informado"}{s.unit?" · "+s.unit:""}</small></div><ResponsibilityLabels teachers={teachers} student={s}/></div>
                     <div className="student-row-actions responsibility-row-actions"><button className="btn lime compact" onClick={()=>{selectStudent(s.id);go("Painel")}}>Abrir ficha</button>
                     {isAdmin&&<>{!s.demo&&<button className="btn outline compact" aria-label={"Professores de "+s.name} onClick={()=>setResponsibilityStudent(s)}><GraduationCap size={16}/> Professores</button>}<button className="btn outline compact" aria-label={"Cartão QR de "+s.name} onClick={()=>setCardStudent(s)}><QrCode size={16}/> QR</button>
                     <a className="btn outline compact" href={"/aluno?student="+encodeURIComponent(s.id)}>Portal</a><button className="iconbtn" aria-label={"Editar "+s.name} onClick={()=>open({kind:"student",value:s})}><Pencil size={16}/></button></>}</div>
                   </div>)}
                   {filteredStudents.length>pageSize&&<div className="ws-more"><button className="btn outline" onClick={()=>setPageSize(n=>n+24)}>Mostrar mais alunos ({filteredStudents.length-pageSize})</button></div>}
                   {!filteredStudents.length&&<div className="empty"><p>{students.length?"Nenhum aluno corresponde à busca.":"Nenhum aluno cadastrado."}</p>
-                    {!!students.length&&<button className="btn outline" onClick={()=>{setQuery("");setResponsibleFilter("all")}}>Limpar filtros</button>}</div>}
-                </section>}
+                    {!!students.length&&<button className="btn outline" onClick={()=>{setQuery("");setResponsibleFilter("all");setMembershipFilter("all");setUnitFilter("all")}}>Limpar filtros</button>}</div>}
+                </section></>}
             </div>
+          ) : !student && isAdmin && ["Gestão","Clube VIP","Aparelhos"].includes(page) ? (
+            page==="Gestão"?<Management reload={reload} data={data} students={students} openStudent={()=>go("Alunos")} onFrequency={()=>go("Frequência")}/>:<Club key={page} initial={page==="Aparelhos"?"Ocupação":undefined} inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId=""/>
           ) : !student ? (
             <div className="card empty" aria-live="polite">
               {loaded?<><p>{isAdmin?"Nenhum aluno cadastrado.":"Nenhum aluno real cadastrado na academia."}</p>{isAdmin&&buttonAdd("Novo aluno","student")}</>:"Carregando fichas…"}

@@ -1,6 +1,36 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Tribo Experiência Pro — revisão de design e usabilidade
+
+**Pacote cumulativo: `Tribo_Experiencia_Pro.zip`.** Preserva todos os módulos da Tribo Suite, as rotas existentes, os cadastros e as permissões. A revisão é de interface; não exige novas dependências, tabelas ou variáveis em relação à Suite completa.
+
+- **Equipe:** menu lateral recolhível por área, diretório de módulos pesquisável e destaque da seção atual; a busca rápida continua com Ctrl+K. O painel Hoje prioriza as tarefas operacionais de cada perfil.
+- **Alunos:** lista pesquisável por aluno/professor/unidade com filtros por responsável e unidade; para a administração, também por situação do plano. Os indicadores administrativos da lista aplicam filtros. A ficha, as avaliações e os treinos compartilham uma navegação contextual.
+- **Portal:** navegação compacta em desktop e menu agrupado em celular. O treino do dia indica o próximo exercício; o início por QR, NFC ou código fica em destaque. A página inicial dá acesso rápido à entrada, documentos, aulas e pagamentos.
+- **Suite:** filtros em Connect, Sign, Store e Classes, organização visual dos indicadores, foco no formulário aberto, mensagens de resultado e estados vazios legíveis. A disponibilidade do menu continua dependente do perfil e das permissões já definidas no servidor.
+- **Identidade visual:** tipografia, contraste, cards, controles, formulários e diálogos mais consistentes; layout adaptado a telas pequenas, com destaque para o vermelho da academia e navegação escura. As regras de impressão são preservadas.
+
+### Atualizar a instalação
+
+Faça o backup do PostgreSQL e das fotos antes da atualização. Preserve quaisquer mudanças locais próprias: o arquivo cumulativo sobrescreve os arquivos que têm o mesmo caminho. Com o ZIP em Downloads, execute as linhas **na ordem**, no PowerShell:
+
+```powershell
+Set-Location C:\Projetos\tribo-do-corpo
+git status
+Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\Tribo_Experiencia_Pro.zip" -DestinationPath "C:\Projetos\tribo-do-corpo" -Force
+git add app components lib db hooks public tests scripts package.json package-lock.json README.md instrumentation.ts compose.yaml Dockerfile Dockerfile.backup .dockerignore .gitignore .npmrc .env.example next.config.ts tsconfig.json
+git status
+git commit -m "Revisao visual e usabilidade Tribo"
+git push origin main
+```
+
+No Coolify, mantenha ambiente e volumes existentes. Se ainda não instalou a Suite completa, clique em **Reload Compose** antes de **Deploy**; se já estiver na Suite, a revisão não altera Compose. Não exponha a base de dados. Teste cada perfil com uma conta de teste após o deploy. A revisão não faz modificações na VPS por si só.
+
+### Validação local
+
+Checagem TypeScript e build Next.js de produção, mais os 11 programas de teste existentes em `tests/`. A interface é avaliada com dados fictícios de teste, não com dados de alunos reais. Não substitui uma validação na VPS ou testes em aparelhos NFC/câmeras reais.
+
 ## Tribo Suite — oito módulos integrados
 
 **Pacote cumulativo: Tribo_Suite_Completa.zip.** Inclui as versões anteriores, inclusive Pay, Access, Asaas, Evolution, Rewards, QR/NFC e PWA. Os novos módulos usam PostgreSQL da academia, não dados de demonstração. A inicialização cria as tabelas `suite_*` de forma aditiva; não apague ou recrie a base nem os volumes. Faça uma cópia separada do PostgreSQL e fotos antes de extrair/deploy. Se o repositório tem mudanças próprias, compare e preserve-as.
