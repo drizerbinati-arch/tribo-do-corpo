@@ -222,3 +222,122 @@
  html[data-tribo=dark] body .student-portal .photo-album .photo-privacy-copy{background:#243249!important;color:#fff!important}
  html[data-tribo=dark] body .photo-album .photo-access-pill.yes{background:#12564a!important;color:#fff!important}
 }
+
+/* Tribo · superfícies e estados interativos da gestão */
+@media screen {
+ html[data-tribo=dark] {
+  color-scheme:dark;
+  --lv-hover:#293950;
+  --lv-control:#425571;
+  --lv-focus:#91c8ff;
+  --lv-warn-bg:#43321e;
+  --lv-warn:#ffcf8b;
+ }
+ html[data-tribo=dark].lv-contrast {
+  --lv-hover:#213754;
+  --lv-control:var(--lv-line);
+  --lv-focus:#ffda82;
+ }
+ html[data-tribo=dark] body :is(.responsibility-list,.personrow,.listrow,.team-person,.assessmentrow,.team-choice-list label,.team-between,.pagehead,.cardhead,.directory-kpis .card,.ws-more,.team-layout .card,.student-row-actions,.modalhead,.modalfoot,.finance-settle,td,tr) {
+  border-color:var(--lv-line);
+ }
+ html[data-tribo=dark] body :is(.responsibility-tabs,.responsibility-filters,.finance-nav,.finance-toolbar,.agenda-filters,.workout-filter,.segments,.pa-tabs,.pa-mode,.ws-switch,.td-tabs,.fit-filters) {
+  background:var(--paper);border:1px solid var(--lv-line);box-shadow:none;color:var(--lv-muted)
+ }
+ html[data-tribo=dark] body .team-layout .responsibility-list-head {
+  background:var(--lv-bg)!important;border-color:var(--lv-line)
+ }
+ html[data-tribo=dark] body .responsibility-list-head .responsibility-filters label,
+ html[data-tribo=dark] body .agenda-filters label {
+  color:var(--lv-muted)!important;background:transparent!important
+ }
+ html[data-tribo=dark] body :is(.responsibility-tabs,.finance-nav,.td-tabs) button:not([aria-pressed=true],.active,.selected) {
+  background:transparent!important;color:var(--lv-muted)!important
+ }
+ html[data-tribo=dark] body .team-layout .responsibility-tabs button[aria-pressed=true] {
+  background:var(--lv-tint)!important;color:#ffb4c0!important;box-shadow:inset 0 0 0 1px #964357
+ }
+ html[data-tribo=dark] .workspace .responsibility-filters select {
+  appearance:auto;background-image:none;padding-right:8px
+ }
+ html[data-tribo=dark] body .team-layout :is(input[type=search],input:not([type]),select) {
+  box-shadow:none;border-color:var(--lv-control)!important
+ }
+ html[data-tribo=dark] body .team-layout .directory-kpis button[aria-pressed=true] {
+  background:var(--lv-tint);border-color:var(--lv-red);box-shadow:inset 0 0 0 1px var(--lv-red)
+ }
+ html[data-tribo=dark] body .team-layout .directory-kpis button:hover {border-color:var(--lv-red)}
+ html[data-tribo=dark] body .team-layout>a.btn {text-decoration:none;color:var(--lv-muted);background:var(--lv-soft)}
+ html[data-tribo=dark] body .team-layout>a.btn svg {color:var(--lv-red)}
+ html[data-tribo=dark] body :is(.personrow,.listrow,.assessmentrow,.team-person) {
+  background:var(--lv-bg);color:var(--lv-text);border-color:var(--lv-line)
+ }
+ html[data-tribo=dark] body :is(.personrow,.listrow,.team-person,.assessmentrow) .grow strong {color:var(--lv-text)}
+ html[data-tribo=dark] body :is(.directory-meta,.team-person,.personrow,.listrow,.team-choice-list label) small {color:var(--lv-muted)}
+ html[data-tribo=dark] body .workspace :is(.personrow,.listrow,.team-person,.assessmentrow,.team-choice-list label):is(:hover,:focus-within),
+ html[data-tribo=dark] body :is(.rw-wallet-row,.rw-redemption,.ev-student-row,tbody tr):hover {
+  background:var(--lv-hover);color:var(--lv-text)
+ }
+ html[data-tribo=dark] body .team-layout .personrow:is(:hover,:focus-within) {box-shadow:inset 3px 0 var(--lv-red)}
+ html[data-tribo=dark] body .team-layout :is(.personrow,.team-person) .avatar {
+  background:#2a405f!important;color:#d7e9ff!important;border:1px solid #405879
+ }
+ html[data-tribo=dark] body :is(.team-layout,.workspace,.student-portal,dialog) :is(.directory-status,.pill.neutral,.responsibility-tag.inactive) {
+  background:#304059;color:#dbe6f6;border-color:#475b77
+ }
+ html[data-tribo=dark] body .workspace :is(.directory-status.good,.pill.active,.pill.good) {color:var(--lv-good);background:var(--lv-ok);border-color:#22665a}
+ html[data-tribo=dark] body .workspace :is(.directory-status.late,.pill.pending) {color:var(--lv-warn);background:var(--lv-warn-bg);border-color:#815828}
+ html[data-tribo=dark] body .workspace :is(.responsibility-tag:not(.inactive),.pill.late) {background:var(--lv-tint);color:#ffb2c0;border-color:#92425a}
+ html[data-tribo=dark] body :is(.workspace,.student-portal,dialog,.module-directory header) .iconbtn,
+ html[data-tribo=dark] body .workspace .btn.outline {
+  background:var(--lv-soft);border:1px solid var(--lv-control);color:var(--lv-text);box-shadow:none
+ }
+ html[data-tribo=dark] body .workspace .iconbtn svg {color:inherit}
+ html[data-tribo=dark] body .workspace .student-row-actions .iconbtn {min-height:36px;min-width:36px}
+ html[data-tribo=dark] body .workspace .ws-tools .ws-scan {
+  background:var(--lv-tint);color:#ffb8c4;border-color:#944459
+ }
+ html[data-tribo=dark] body .workspace .btn.lime {
+  background:#c61939;color:#fff;border-color:#e9405f;box-shadow:none
+ }
+ html[data-tribo=dark] body .workspace .btn.lime:hover:enabled {background:#d51f42}
+ html[data-tribo=dark] body :is(.workspace,.student-portal,dialog) :is(.iconbtn,.btn.outline,.textbtn,.ws-scan):hover {
+  color:#fff;background:#364967;border-color:#798faa
+ }
+ html[data-tribo=dark] body :is(dialog:not(.kin-dialog,.ma-dialog),dialog>.modalhead,dialog>.modalfoot,.module-directory,.module-directory header,.finance-dialog,.team-profile-form,.team-choice-list,.ws-results,.desktop-more-sheet,.mobile-menu-sheet) {
+  background:var(--lv-bg);color:var(--lv-text);border-color:var(--lv-line)
+ }
+ html[data-tribo=dark] dialog::backdrop {background:#040913b8}
+ html[data-tribo=dark] body :is(.module-directory-body section button,.team-choice-list label,.ws-results button,.finance-settle,.team-layout .team-person,.workspace .ws-objective,.workspace .ws-tutors) {
+  background:var(--lv-soft);color:var(--lv-text);border-color:var(--lv-line)
+ }
+ html[data-tribo=dark] body :is(.module-directory-body,.menu-group,.ws-results) :is(h3,small,button>svg) {color:var(--lv-muted)}
+ html[data-tribo=dark] body :is(.module-directory-body section,.menu-group,.ws-results) button:is(:hover,[aria-current=page],.selected) {
+  background:var(--lv-hover);border-color:#a96379;color:var(--lv-text)
+ }
+ html[data-tribo=dark] body :is(.module-directory-body section,.menu-group) button[aria-current=page] {background:var(--lv-tint);color:#ffbfca}
+ html[data-tribo=dark] body :is(.workspace,.student-portal,dialog) :is(button,a,input,select,textarea,[tabindex]):focus-visible {
+  outline:3px solid var(--lv-focus);outline-offset:2px
+ }
+ html[data-tribo=dark] body .team-layout .student-row-actions :is(button,a):focus-visible {outline-offset:1px}
+}
+@media screen {
+ html[data-tribo=dark] body :is(.workspace,dialog,.student-portal) label.search {
+  background:var(--lv-soft);color:var(--lv-muted);border-color:var(--lv-control);box-shadow:none
+ }
+ html[data-tribo=dark] body label.search svg {color:var(--lv-muted)}
+ html[data-tribo=dark] body label.search:focus-within {outline:2px solid var(--lv-focus);outline-offset:2px}
+ html[data-tribo=dark] body .workspace .team-layout .responsibility-list-head .search input {background:transparent!important;border:0;box-shadow:none}
+}
+@media screen and (max-width:700px) {
+ .workspace .team-layout {grid-template-columns:minmax(0,1fr);min-width:0;width:100%}
+ .workspace .team-layout>.btn {white-space:normal;text-align:center;line-height:1.45;padding:10px 12px;min-width:0}
+ .workspace .team-layout>.btn svg {flex:none}
+ .workspace .team-layout :is(.responsibility-list,.responsibility-tabs,.responsibility-list-head,.directory-kpis,.team-between,.search,.responsibility-filters,.responsibility-filters label,.responsibility-filters select,.personrow,.student-row-actions,.grow) {min-width:0;max-width:100%}
+ .workspace .team-layout .responsibility-filters {display:grid;grid-template-columns:minmax(0,1fr);padding:10px}
+ .workspace .team-layout .responsibility-filters>* {grid-column:1;width:100%}
+ .workspace .team-layout .responsibility-filters label {display:grid;grid-template-columns:minmax(0,1fr);gap:5px}
+ .workspace .team-layout .responsibility-tabs button {padding-inline:6px;font-size:14px;gap:5px;min-width:0;white-space:normal}
+ .workspace .team-layout .personrow .grow {overflow-wrap:anywhere}
+ .workspace .team-layout .student-row-actions {display:flex;flex-wrap:wrap}
+}
