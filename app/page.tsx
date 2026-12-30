@@ -637,6 +637,7 @@ export default function Home() {
             <Finance openPlans={()=>go("Gestão")}/>
           ) : page === "Alunos" ? (
             <div className="team-layout">
+              <a className="btn outline" href="/demonstracao" target="_blank" rel="noopener noreferrer"><Users size={17}/>Turma de demonstração · 10 alunos e 3 professores</a>
               <div className="responsibility-tabs" role="group" aria-label="Modo de acompanhamento">
                 <button aria-pressed={studentView==="students"} className={studentView==="students"?"selected":""} onClick={()=>{setStudentView("students");setQuery("")}}><Users size={18}/> Alunos</button>
                 <button aria-pressed={studentView==="teachers"} className={studentView==="teachers"?"selected":""} onClick={()=>{setStudentView("teachers");setQuery("")}}><GraduationCap size={18}/> Professores</button>
