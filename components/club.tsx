@@ -1,4 +1,6 @@
 "use client";
+import {MachineMark} from "@/components/tribo-art";
+import {preset} from "@/lib/floor-plan";
 import {useEffect,useState} from "react";
 import {Label} from "./machine-label";
 import {Trophy,Crown,Gift,Users,Check,Link2,Clock,Wallet,RefreshCw,Settings2,Plus,Smartphone,CalendarDays} from "lucide-react";
@@ -69,7 +71,7 @@ export function Club({data,students,machines,initial="Ranking",reload,studentId,
  const u=active.find(u=>u.machineId===m.id)
  return <article className="card fit-station" key={m.id}>
  <div className="fit-between"><small>{m.area}</small><span className={"pill "+(statusOf(m)==="Disponível"?"green":"orange")}>{statusOf(m)}</span></div>
- <h3>{m.name}</h3>
+ <div className="tc-machine-title"><MachineMark shape={preset(m)[0]}/><h3>{m.name}</h3></div>
  {u?<div><b>{studentName(u.studentId)} · {duration(u.started,clock)}</b> <button className="textbtn" disabled={busy} onClick={()=>{if(confirm("Cancelar o uso sem pontuar e liberar o aparelho?"))void act({action:"end",studentId:u.studentId,usageId:u.id,exercise:"",sets:0,reps:"",kg:0,cancel:true},"Aparelho liberado.")}}>Liberar</button></div>:<small>{usage.filter(x=>x.machineId===m.id&&x.ended&&!x.cancelled).length} usos concluídos</small>}
  {inspect&&<small>{m.checks.length?"Última verificação · "+prettyDate(m.checks.at(-1)!.date):"Sem verificação"}{m.nextCheck&&<b style={{color:m.nextCheck<today()?"#b52028":undefined}}> · Próxima {prettyDate(m.nextCheck,true)}</b>}</small>}
  <div className="fit-controls">{inspect&&<button className="btn outline compact" onClick={()=>inspect(m)}><Settings2 size={15}/> Verificar</button>}<Label machine={m} origin={publicOrigin}/></div>

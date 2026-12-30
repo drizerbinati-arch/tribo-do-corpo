@@ -55,10 +55,10 @@ export function TrainingChart({sessions,day}:{sessions:Session[];day:string}){
      }}>
       <defs><linearGradient id={"td"+uid} x1="0" x2="0" y1="0" y2="1"><stop stopColor="#fc5b62" stopOpacity=".35"/><stop offset="1" stopColor="#fc5b62" stopOpacity="0"/></linearGradient></defs>
       {[14,52,90,128].map(y=><line key={y} x1={0} x2={400} y1={y} y2={y} stroke="#3b4657" strokeDasharray="4 5"/>)}
-      {n>1&&<><polygon points={"12,136 "+coords+" 388,136"} fill={"url(#td"+uid+")"}/><polyline points={coords} fill="none" stroke="#ff737a" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/></>}
+      {n>1&&<><polygon points={"12,136 "+coords+" 388,136"} fill={"url(#td"+uid+")"}/><polyline points={coords} fill="none" stroke="#ff7784" strokeWidth="3" strokeLinejoin="round" strokeLinecap="round"/></>}
       <line x1={xs[index]} y1={ys[index]} x2={xs[index]} y2={134} stroke="#fff" strokeDasharray="3 4"/>
       {n<43&&values.map((value,i)=><circle key={i} cx={xs[i]} cy={ys[i]} r={3} fill="#ff9598"><title>{prettyDate(eligible[i].date)} · {kgText(value)}</title></circle>)}
-      <circle cx={xs[index]} cy={ys[index]} r="6" stroke="#fff" strokeWidth="3" fill="#e02739"/>
+      <circle cx={xs[index]} cy={ys[index]} r="11" fill="#ff58695e"/><circle cx={xs[index]} cy={ys[index]} r="5.6" stroke="#fff" strokeWidth="3" fill="#e02739"/>
      </svg>
      <div className="td-between"><small>{prettyDate(eligible[0].date)} · {kgText(values[0])}</small><small>{index+1} de {n}</small>{n>1&&<small>{prettyDate(eligible[n-1].date)} · {kgText(values[n-1])}</small>}</div>
      <p><Dumbbell size={16}/>{describe(current.item)}</p>

@@ -1,4 +1,5 @@
 "use client";
+import {StaffLive} from "@/components/tribo-live";
 import {StudioPanel} from "@/components/studio";
 import {FloorMap} from "@/components/floor-editor";
 import {MapPinned} from "lucide-react";
@@ -565,6 +566,7 @@ export default function Home() {
           scan={()=>setScanner(true)} add={()=>open({kind:"student"})}
           mode={finder} search={setFinder} select={s=>finder==="student"?selectStudent(s.id):openPage(s.id,"Painel")}/>
         <main id="conteudo" tabIndex={-1}>
+          {profile&&<StaffLive key={profile.id} admin={isAdmin} home={page==="Hoje"}/>}
           {!["Hoje","Mapa da academia","Tribo TV","Manutenção","Mapa de calor"].includes(page)&&
           <div className="pagehead">
             <div>

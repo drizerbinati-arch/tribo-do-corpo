@@ -1,3 +1,4 @@
+import {useId} from "react";
 import type {IllustrationProfile} from "../lib/gym";
 import type {Motion,MotionId} from "../lib/movement-catalog";
 import {across,add,along,axisAngle,dot as scalar,unit,isHip,isKnee,isPress,isStanding,legRail,len,mix,mul,platformNormal,pressPivot,rad,rig,sub,v,type Rig,type V} from "../lib/movement-rig";
@@ -54,26 +55,28 @@ const segment=(p:Point,q:Point)=>{
 };
 type Props={motion:Motion;progress?:number;profile?:IllustrationProfile;decorative?:boolean;view?:View;alignment?:boolean;trajectory?:boolean};
 export function MotionDrawing({motion,progress=0,profile="neutral",decorative=false,view,alignment=false,trajectory=false}:Props){
+ const gid="kin"+useId().replace(/[^a-z0-9]/gi,"");
+ const tintOf=(key:string)=>"url(#"+gid+key+")";
  const {id}=motion,cam=camera(id,view??viewsFor(id)[0]),p=cam.project,s=rig(id,progress);
  const {pelvis,waist,chest,head,up,arms,legs}=s;
  const fem=profile==="feminine",masc=profile==="masculine",prone=id==="lyingCurl",hip=isHip(id);
  const standing=isStanding(id),press=isPress(id),knee=isKnee(id),frontal=cam.front>.69;
- const near="#e2a071",far="#b87352",tint="#f2bb89",cloth=fem?"#354361":"#26344d";
+ const near="#e4a071",far="#b46a49",tint="#ffd1a8",cloth=fem?"#354361":"#26344d";
  function line(a:V,b:V,color=metal,width=4){
    const [x1,y1]=p(a),[x2,y2]=p(b);
    return <line {...{x1,x2,y1,y2}} stroke={color} strokeWidth={width} strokeLinecap="round"/>;
  }
  function tube(a:V,b:V,w=5,c=metal){
-   return <g>{line(a,b,c,w)}{line(a,b,light,w*.28)}</g>;
+   return <g>{line(a,b,dark,w+.72)}{line(a,b,c,w)}{line(a,b,light,w*.4)}{line(a,b,"#ecf3ff",w*.14)}</g>;
  }
  function pad(a:V,b:V,w=9){
-   return <g>{line(a,b,ink,w)}{line(a,b,"#33435a",w*.72)}{line(a,mix(a,b,.13),red,w*.79)}</g>;
+   return <g>{line(a,b,ink,w)}{line(a,b,"#394967",w*.76)}{line(a,b,"#546681",w*.2)}{line(a,mix(a,b,.13),red,w*.79)}</g>;
  }
  function dot(a:V,r:number,fill:string,stroke="none",w=1){
    const [cx,cy]=p(a);return <circle {...{cx,cy,r,fill,stroke}} strokeWidth={w}/>;
  }
  function axle(a:V,r=5){
-   return <g>{dot(a,r,ink)}{dot(a,r*.71,steel)}{dot(a,r*.42,red)}{dot(a,r*.19,"#fff")}</g>;
+   return <g>{dot(a,r,ink)}{dot(a,r*.71,tintOf("rim"))}{dot(a,r*.42,red)}{dot(a,r*.19,"#fff")}</g>;
  }
  function face(points:V[],color:string,stroke="none"){
    return <polygon points={points.map(p).join(" ")} fill={color} stroke={stroke} strokeLinejoin="round"/>;
@@ -171,8 +174,8 @@ export function MotionDrawing({motion,progress=0,profile="neutral",decorative=fa
  function loadAt(pt:V,axis:V,span:number,r:number){
    const a=along(pt,axis,-span),b=along(pt,axis,span);
    return <g>{line(a,b,metal,3)}
-     {[a,b].map((end,i)=><g key={i}>{dot(end,r,ink)}{dot(end,r*.77,dark,steel,.9)}
-       {dot(end,r*.48,red)}{dot(end,r*.23,"#e0e6ed")}</g>)}</g>;
+     {[a,b].map((end,i)=><g key={i}>{dot(end,r,ink)}{dot(end,r*.83,tintOf("rim"),steel,.8)}{dot(end,r*.66,ink)}
+       {dot(end,r*.48,tintOf("jersey"))}{dot(end,r*.23,"#e0e6ed")}</g>)}</g>;
  }
  function weights(){
    if(id==="bench"||id==="curl")return loadAt(hand,v(0,0,1),id==="bench"?56:39,id==="bench"?10:7.5);
@@ -189,8 +192,9 @@ export function MotionDrawing({motion,progress=0,profile="neutral",decorative=fa
    const {length:h,transform}=segment(p(a),p(b));
    return <g transform={transform}>
      <path d={["M",0,-r,"Q",h*.44,-r*bulge,h,-end,"A",end,end,0,0,1,h,end,
-        "Q",h*.28,r*bulge,0,r,"A",r,r,0,0,1,0,-r,"Z"].join(" ")} fill={color}/>
-     <path d={["M",0,-r*.75,"Q",h*.45,-r*bulge,h,-end*.73,"Q",h*.42,-r*.33,0,-r*.75].join(" ")} fill={glow} opacity=".65"/>
+        "Q",h*.28,r*bulge,0,r,"A",r,r,0,0,1,0,-r,"Z"].join(" ")} fill={color===near?tintOf("skin"):color===red?tintOf("jersey"):color===cloth?tintOf("shorts"):color}/>
+     <path d={["M",0,r*.88,"Q",h*.35,r*bulge*.56,h,end*.65,"L",h,end,"Q",h*.28,r*bulge,0,r,"Z"].join(" ")} fill="#280e28" opacity=".14"/>
+     <path d={["M",0,-r*.75,"Q",h*.45,-r*bulge,h,-end*.73,"Q",h*.42,-r*.33,0,-r*.75].join(" ")} fill={glow} opacity=".53"/>
    </g>;
  }
  function shoe(i:number){
@@ -231,7 +235,7 @@ export function MotionDrawing({motion,progress=0,profile="neutral",decorative=fa
      {limb(elbow,hand,4.65,3.4,skin,glow,1.37)}
      {limb(shoulder,mix(shoulder,elbow,fem?.14:.34),radius+1.1,radius+.3,i?"#bf2035":"#8c2332","#e4454a")}
      {line(mix(elbow,hand,.8),mix(elbow,hand,.86),dark,7)}
-     {dot(hand,4.4,skin)}
+     {dot(hand,4.4,skin)}{dot(mix(hand,elbow,.08),2,glow)}
    </g>;
  }
  function torso(){
@@ -259,6 +263,9 @@ export function MotionDrawing({motion,progress=0,profile="neutral",decorative=fa
         <path fill="#bc7953" d="M0 0L2 4H-1Z"/></>
         :<><path d="M-8 -6Q0 -15 8 -6L9 -1L11 3L8 3L7 8Q4 12 -3 8L-8 3Z" fill={near}/>
          <path d="M-6 6 Q-15 -8 -5 -12 Q5 -16 11 -8 Q10 -4 3 -5 L1 0L-2 -1Z" fill={ink}/>
+         <path d="M-10-5Q-7-12 4-10Q-4-9-8-4Z" fill="#47556e"/>
+         <path d="M0 7Q4 10 7 6Q6 12 0 8Z" fill="#ad593f"/>
+         <path d="M4-2.7L7-2.4" stroke={ink} strokeWidth=".8" strokeLinecap="round"/>
          <circle cx="-2" cy="0" r="2.6" fill={tint}/><path d="M5 -.7H7 M5 5H7.4" stroke={ink} strokeWidth="1.1" strokeLinecap="round"/></>}
    </g>;
  }
@@ -279,7 +286,18 @@ export function MotionDrawing({motion,progress=0,profile="neutral",decorative=fa
  const path=p(s.tip);
  return <svg className="kin-drawing motion-drawing" viewBox={cam.box} aria-hidden={decorative||undefined} role={decorative?undefined:"img"}
    aria-label={decorative?undefined:motion.label+" · "+motion.variant} xmlns="http://www.w3.org/2000/svg" strokeLinejoin="round">
-   <ellipse cx={ground[0]} cy={ground[1]} rx={standing?43:69} ry={view==="side"?2:6} fill="#132544" opacity=".08"/>
+   <defs>
+    {[
+     ["skin","#ffcb98","#efad7e","#df9066","#c17454"],
+     ["jersey","#ff5c56","#ec293c","#cf1631","#a90e2d"],
+     ["shorts","#475977",cloth,"#25354e","#162236"],
+     ["rim","#f4f8ff","#7486a2","#36445b","#bbcadc"]
+    ].map(([key,...stops])=><linearGradient id={gid+key} key={key} x2=".15" y2="1">
+       {stops.map((c,i)=><stop key={i} offset={i/(stops.length-1)} stopColor={c}/>)}
+    </linearGradient>)}
+    <radialGradient id={gid+"ground"}><stop stopColor="#334664" stopOpacity=".25"/><stop offset="1" stopColor="#334664" stopOpacity="0"/></radialGradient>
+   </defs>
+   <ellipse cx={ground[0]} cy={ground[1]} rx={standing?43:69} ry={view==="side"?3:9} fill={tintOf("ground")}/>
    {apparatus()}{mechanism()}
    {(press||knee||hip)&&arms.map(({hand},i)=><g key={i}>
      {tube(hand,prone?v(-64,51,hand[2]):add(hand,v(-3,-11)),3.6)}

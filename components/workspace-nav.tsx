@@ -1,4 +1,5 @@
 "use client";
+import {VisualOptions} from "./visual-options";
 import {useEffect,useRef,useState} from "react";
 import {Flame,Wrench,MonitorPlay,MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
@@ -63,6 +64,7 @@ export function WorkspaceNav(props:Props){
       </button>
       <button className="ws-scan" aria-label="Ler QR do aluno" onClick={scan} disabled={!profile}><ScanLine size={20}/><span>Ler QR</span></button>
       <button className="ws-mobile-profile" onClick={()=>go("Perfil")} aria-label="Meu perfil">{profile?initials(profile.name):<UserRound size={17}/>}</button>
+      <VisualOptions/>
       <Logout/>
     </div></header>
     {profile&&<MobileNav<Page> items={items} primary={["Hoje","Alunos","Agenda","Treinos"]} current={page} onSelect={go} actions={[{label:"Ler QR de aluno",icon:ScanLine,onClick:scan}]}/>}

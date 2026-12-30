@@ -1,9 +1,10 @@
 "use client";
-import { useState } from "react";
+import { useState, useId } from "react";
 import { Activity, ChartNoAxesCombined, ChevronDown } from "lucide-react";
 import { assessmentRows, assessmentValue, difference } from "@/lib/assessment";
 import { fmt, prettyDate, shift, dims, foldSites, type Assessment } from "@/lib/gym";
 export function PhysicalChart({ list }: { list: Assessment[] }) {
+  const gradient="body"+useId().replace(/[^a-z0-9]/gi,"");
   const [key, setKey] = useState<string>("weight"),
     [span, setSpan] = useState(90),
     [highlight, setHighlight] = useState<string | null>(null);
@@ -95,9 +96,9 @@ export function PhysicalChart({ list }: { list: Assessment[] }) {
             aria-label={"Evolução de " + name}
           >
             <defs>
-              <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor="#c52930" stopOpacity=".3" />
-                <stop offset="1" stopColor="#c52930" stopOpacity=".02" />
+              <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stopColor="#e7253e" stopOpacity=".3" />
+                <stop offset="1" stopColor="#e7253e" stopOpacity=".02" />
               </linearGradient>
             </defs>
             {[0, 1, 2, 3].map((i) => {
@@ -109,7 +110,7 @@ export function PhysicalChart({ list }: { list: Assessment[] }) {
                     x2={w - right}
                     y1={y}
                     y2={y}
-                    stroke="#e5dfe0"
+                    stroke="#e0e6ef"
                     strokeDasharray="3 4"
                   />
                   <text x={left - 10} y={y + 4} textAnchor="end">
@@ -133,12 +134,12 @@ export function PhysicalChart({ list }: { list: Assessment[] }) {
                 (h - bottom) +
                 " Z"
               }
-              fill="url(#area)"
+              fill={"url(#"+gradient+")"}
             />
             <path
               d={path}
               fill="none"
-              stroke="#bc262e"
+              stroke="#ce1733"
               strokeWidth="3.4"
               strokeLinejoin="round"
             />
@@ -154,15 +155,16 @@ export function PhysicalChart({ list }: { list: Assessment[] }) {
                 onMouseEnter={() => setHighlight(p.a.id)}
                 onClick={() => setHighlight(p.a.id)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") setHighlight(p.a.id);
+                  if (e.key === "Enter"||e.key===" ") {e.preventDefault();setHighlight(p.a.id)}
                 }}
               >
-                <circle cx={p.x} cy={p.y} r="10" fill="transparent" />
+                {p===selected&&<g pointerEvents="none"><line x1={p.x} x2={p.x} y1={p.y} y2={h-bottom} stroke="#d91a37" strokeDasharray="4 5" opacity=".55"/><circle cx={p.x} cy={p.y} r="10" fill="#e6294426"/></g>}
+                <circle cx={p.x} cy={p.y} r="12" fill="transparent" />
                 <circle
                   cx={p.x}
                   cy={p.y}
                   r={p === selected ? 4.6 : 3}
-                  stroke="#bc262e"
+                  stroke="#ce1733"
                   strokeWidth="2"
                   fill="white"
                 />

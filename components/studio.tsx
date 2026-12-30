@@ -1,8 +1,10 @@
 "use client";
+import {TriboArt,MachineMark} from "./tribo-art";
 import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
+import {Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
 import {dateText,elapsed,money,timeText,type Service,type Device,type Studio,type Broadcast} from "@/lib/studio";
-import {eqName,qty} from "@/lib/floor-plan";
+import {eqName,qty,preset} from "@/lib/floor-plan";
+import {IsoMap} from "./iso-map";
 import {intensity,ramp,StudioMap} from "./studio-map";
 import {TVBoard} from "./tribo-tv";
 import {shift,weekdays} from "@/lib/gym";
@@ -24,28 +26,37 @@ function HeatPanel({data:d,days,selectDays,goMap}:{data:Studio;days:number;selec
  const name=(id:string)=>stations.get(id)?.name??"Aparelho";
  const assigned=(id:string)=>rooms.find(r=>r.items.some(i=>i.machine===id));
  function select(id:string){pick(id);barPick(-1);const r=assigned(id);if(r)choose(r.id)}
+ const [iso,view]=useState(false);
+ const [large,expand]=useState(false),[zoom,magnify]=useState(1);
  const leader=d.heat[0];
+ const map=room&&<StudioMap room={room} heat={d.heat} selected={picked} busy={d.busy} stations={d.stations} select={select}/>;
+ const scale=<div className="st-scale"><span>Sem uso</span>{ramp.map(c=><i key={c} style={{background:c}}/>)}<span>{max>1?elapsed(max):"Maior uso"}</span></div>;
+ const detail=<p aria-live="polite">{focus?<><b>{name(focus.id)}</b> · {elapsed(focus.ms)} · {focus.starts} {focus.starts===1?"uso iniciado":"usos iniciados"}{!assigned(focus.id)?" · Fora da planta":""}</>:room?"Toque em um aparelho para ver o tempo de uso.":"Os registros de uso já aparecem na lista."}</p>;
  return <>
  <div className="st-row st-period"><span><CalendarDays/>{dateText(d.from)} – {dateText(d.day)}</span><div className="st-segments">{[7,30,90].map(n=><button key={n} aria-pressed={n===days} onClick={()=>selectDays(n)}>{n} dias</button>)}</div></div>
  <div className="st-metrics">
   <Metric label="Tempo total" icon={<Clock3/>} value={elapsed(total)} hint="Soma nos aparelhos"/>
-  <Metric label="Utilizações" icon={<Activity/>} value={visits} hint="Iniciadas no período"/>
+  <Metric label="Utilizações" icon={<Activity/>} value={visits.toLocaleString("pt-BR")} hint="Iniciadas no período"/>
   <Metric label="Mais usado" icon={<Flame/>} value={leader?.ms?name(leader.id):"—"} hint={leader?.ms?elapsed(leader.ms)+" de uso":"Ainda sem registros"}/>
   <Metric label="Sem uso" icon={<Dumbbell/>} value={zero+" de "+d.stations.length} hint="Aparelhos sem registros"/>
  </div>
  <div className="st-split">
-  <div className="st-card st-map-card"><div className="st-row"><h3>Uso por aparelho</h3>{room&&<select aria-label="Sala no mapa de calor" value={room.id} onChange={e=>{choose(e.target.value);pick("");barPick(-1)}}>{rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>}</div>
-  {room?<StudioMap room={room} heat={d.heat} selected={picked} busy={d.busy} stations={d.stations} select={select}/>:<div className="st-empty"><MapPin/><b>Monte a planta para ver o mapa de calor.</b><button onClick={goMap}>Abrir mapa da academia<ArrowRight/></button></div>}
-  <div className="st-scale"><span>Sem uso</span>{ramp.map(c=><i key={c} style={{background:c}}/>)}<span>{max>1?elapsed(max):"Maior uso"}</span></div>
-  <p>{focus?<><b>{name(focus.id)}</b> · {elapsed(focus.ms)} · {focus.starts} {focus.starts===1?"uso iniciado":"usos iniciados"}{!assigned(focus.id)?" · Fora da planta":""}</>:room?"Selecione um aparelho para ver onde a demanda se concentra.":"Os registros de uso já aparecem na lista."}</p>
+  <div className="st-card st-map-card"><div className="st-row"><h3><MapPin/>Planta</h3>{room&&<select aria-label="Sala no mapa de calor" value={room.id} onChange={e=>{choose(e.target.value);pick("");barPick(-1)}}>{rooms.map(r=><option key={r.id} value={r.id}>{r.name}</option>)}</select>}{room&&<button className="st-expand" aria-label="Ampliar planta" title="Ampliar planta" onClick={()=>{magnify(1);expand(true)}}><Maximize2/></button>}</div>
+  {room&&<div className="lv lv-row lv-views"><button type="button" aria-pressed={!iso} onClick={()=>view(false)}>Uso no período</button><button type="button" aria-pressed={iso} onClick={()=>view(true)}>Ocupação 3D</button></div>}
+  {room?iso?<IsoMap key={room.id} room={room} selected={picked} select={select} stations={d.stations} busy={d.busy}/>:map:<div className="st-empty"><MapPin/><b>Monte a planta para ver o mapa de calor.</b><button onClick={goMap}>Abrir mapa da academia<ArrowRight/></button></div>}
+  {!iso&&scale}{detail}
+  {room&&large&&<Popup title={room.name} close={()=>expand(false)}><div className="st-large-map">
+    <div className="st-segments" role="group" aria-label="Ampliação da planta">{[1,1.5,2].map(z=><button key={z} aria-pressed={z===zoom} onClick={()=>magnify(z)}>{z===1?"Ajustar":z*100+"%"}</button>)}</div>
+    <div className="st-pan" tabIndex={0} aria-label="Navegar pela planta"><div style={{width:zoom*100+"%",height:zoom*100+"%"}}>{map}</div></div>
+    {scale}{detail}</div></Popup>}
   </div>
-  <div className="st-card st-demand"><h3>Demanda</h3>
+  <div className="st-card st-demand"><h3><BarChart3/>Demanda</h3>
    <label className="st-search"><Search/><input type="search" aria-label="Buscar aparelho" placeholder="Aparelho ou área" value={filter} onChange={e=>search(e.target.value)}/></label>
    <div className="st-segments">{["Tempo","Usos","Ociosos"].map(a=><button key={a} aria-pressed={mode===a} onClick={()=>sort(a)}>{a}</button>)}</div>
-   <div className="st-device-list">{list.map(h=><button key={h.id} aria-pressed={h.id===picked} onClick={()=>select(picked===h.id?"":h.id)}><span><b>{name(h.id)}</b><small>{h.starts} usos · {h.complete?elapsed(h.duration/h.complete)+" em média":"sem média"}</small></span><strong>{elapsed(h.ms)}</strong><i><i style={{background:ramp[intensity(h.ms/max)],width:100*h.ms/max+"%"}}/></i></button>)}{!list.length&&<p>Nenhum aparelho encontrado.</p>}</div>
+   <div className="st-device-list">{list.map(h=><button key={h.id} aria-pressed={h.id===picked} onClick={()=>select(picked===h.id?"":h.id)}><MachineMark shape={assigned(h.id)?.items.find(x=>x.machine===h.id)?.shape??preset(stations.get(h.id)!)[0]}/><span><b>{name(h.id)}</b><small>{h.starts} usos · {h.complete?elapsed(h.duration/h.complete)+" em média":"sem média"}</small></span><strong>{elapsed(h.ms)}</strong><i><i style={{background:ramp[intensity(h.ms/max)],width:100*h.ms/max+"%"}}/></i></button>)}{!list.length&&<p>Nenhum aparelho encontrado.</p>}</div>
   </div>
  </div>
- <div className="st-card"><div className="st-row"><div><h3>Uso por horário</h3><p>{picked?name(picked):"Todos os aparelhos"} · Horário de Brasília</p></div>{picked&&<button onClick={()=>select("")}>Ver todos<X/></button>}</div>
+ <div className="st-card"><div className="st-row"><div><h3><Activity/>Uso por horário</h3><p>{picked?name(picked):"Todos os aparelhos"} · Horário de Brasília</p></div>{picked&&<button onClick={()=>select("")}>Ver todos<X/></button>}</div>
  <div className="st-chart">{hour.map((v,i)=><button key={i} onClick={()=>barPick(i)} aria-pressed={i===which} title={timeText(i*60)+" · "+elapsed(v)} aria-label={timeText(i*60)+" · "+elapsed(v)}><i style={{height:Math.max(3,peak?v/peak*100:0)+"%"}}/><small>{String(i).padStart(2,"0")}</small></button>)}</div>
  <div className="st-chart-foot"><span><Clock3/>{peak?"Pico às "+timeText(peakHour*60):"Sem uso no período"}</span><b>{timeText(which*60)} – {timeText((which+1)%24*60)} · {elapsed(hour[which])}</b></div>
  <p>{focus&&focus.ms?name(focus.id)+" concentrou "+qty(focus.ms/total*100,1)+"% do tempo registrado." : "Compare aparelhos semelhantes nos horários de pico antes de realocar ou comprar unidades."} As cores indicam tempo acumulado. Os registros não medem filas. A média usa apenas sessões encerradas e iniciadas no período.</p>
@@ -117,7 +128,7 @@ function Maintenance({data:d,write,loading}:Context){
  <label className="st-search"><Search/><input type="search" placeholder="Buscar nome ou área" aria-label="Buscar equipamento" value={filter} onChange={e=>search(e.target.value)}/></label>
  <div className="st-segments">{["Todos","Atenção","Agendados"].map(a=><button key={a} aria-pressed={mode===a} onClick={()=>{view(a);focus("")}}>{a}</button>)}</div>
  {day&&<button onClick={()=>focus("")}>{dateText(day)}<X/></button>}
- <div className="st-device-list">{list.map(k=><button key={k.id} aria-pressed={k===m} onClick={()=>chooseMachine(k.id)}><span><b>{k.name}</b><small>{clockDue(k)?"Limite de horas atingido":dueFor(k,d.work)?"Revisão "+dateText(dueFor(k,d.work)):k.area}</small></span>{attention(k)?<AlertTriangle/>:<ChevronRight/>}</button>)}{!list.length&&<p>Nenhum aparelho neste filtro.</p>}</div>
+ <div className="st-device-list">{list.map(k=><button key={k.id} aria-pressed={k===m} onClick={()=>chooseMachine(k.id)}><MachineMark shape={preset(k)[0]}/><span><b>{k.name}</b><small>{clockDue(k)?"Limite de horas atingido":dueFor(k,d.work)?"Revisão "+dateText(dueFor(k,d.work)):k.area}</small></span>{attention(k)?<AlertTriangle/>:<ChevronRight/>}</button>)}{!list.length&&<p>Nenhum aparelho neste filtro.</p>}</div>
  </div>
  {m?<div className="st-card st-machine">
  <div className="st-row"><div><small>{m.area}</small><h3>{m.name}</h3></div><span className={"st-pill "+(m.status==="Disponível"?"green":"amber")}>{m.status}</span></div>
@@ -174,7 +185,7 @@ function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadc
 }
 export function StudioBoard({page,go,days,selectDays,goMap,refresh,screen,...ctx}:{page:StudioPage;go:(p:StudioPage)=>void;days:number;selectDays:(n:number)=>void;goMap:()=>void;refresh:()=>void;screen:()=>Promise<Broadcast>}&Context){
  return <div className="st st-board">
-  <div className="st-title"><div><small>TRIBO DO CORPO · OPERAÇÃO</small><h1>{page}</h1><p>{page==="Mapa de calor"?"Veja onde e quando os aparelhos são mais usados.":page==="Manutenção"?"Planeje revisões e acompanhe os custos dos equipamentos.":"Acompanhe a academia nas telas do salão."}</p></div><button onClick={refresh} aria-label="Atualizar dados" disabled={ctx.loading}><RefreshCw/></button></div>
+  <div className="st-title"><TriboArt scene={page==="Mapa de calor"?"heat":page==="Manutenção"?"repair":"tv"}/><div><small>Operação</small><h1>{page}</h1><p>{page==="Mapa de calor"?"Veja os aparelhos mais usados e os horários de pico.":page==="Manutenção"?"Planeje revisões e acompanhe os custos dos equipamentos.":"Acompanhe a academia nas telas do salão."}</p></div><button onClick={refresh} aria-label="Atualizar dados" disabled={ctx.loading}><RefreshCw/></button></div>
   <div className="st-nav">{sections.map(([key,Icon])=><button key={key} aria-pressed={page===key} onClick={()=>go(key)}><Icon/>{key}</button>)}</div>
   {page==="Mapa de calor"?<HeatPanel data={ctx.data} days={days} selectDays={selectDays} goMap={goMap}/>:page==="Manutenção"?<Maintenance {...ctx}/>:<ScreenSettings {...ctx} screen={screen}/>}
  </div>

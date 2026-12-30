@@ -1,0 +1,224 @@
+/* Tribo Live · preferências, sessão, chamados e planta 3D */
+:root{--lv-bg:#fff;--lv-soft:#f3f6fa;--lv-line:#dbe2ed;--lv-text:#162134;--lv-muted:#54627a;--lv-hero:#101929;--lv-red:#c81234;--lv-tint:#fff0f2;--lv-good:#00745f;--lv-ok:#e2f8f1}
+@media screen{
+ .lv,.lv *{box-sizing:border-box;min-width:0}
+ .lv{color:var(--lv-text);font:500 14px/1.46 Inter,Arial,sans-serif;overflow-wrap:anywhere}
+ .lv-row,.lv-path,.lv-warning,.lv-ticket,.lv-fault,.lv-mode,.lv-legend,.lv-legend span,.lv-stats,.lv-mode>span,.lv-maptools span{display:flex;align-items:center;gap:9px}
+ .lv-row,.lv-legend,.lv-stats{flex-wrap:wrap}
+ .lv-row,.lv-stats,.lv-mode{justify-content:space-between}
+ .lv small,.lv p,.lv-ticket p,.lv .lv-row span{color:var(--lv-muted);font-size:13px;line-height:1.5;margin:0}
+ .lv :is(strong,b){font-weight:750;letter-spacing:-.025em}
+ .lv svg.lucide{width:auto;flex:none}
+ body button.lv-settings,.lv.lv button,.td-series .lv button:not(.btn),.td-series .lv-mode button:not(.btn){
+  border:1px solid var(--lv-line);background:var(--lv-bg);color:var(--lv-text);box-shadow:0 1px 2px #17284509;
+  font:650 13px/1.25 Inter,Arial,sans-serif;padding:10px 13px;border-radius:12px;min-height:41px;display:inline-flex;
+  align-items:center;justify-content:center;gap:7px;cursor:pointer;transition:background .18s,border-color .18s,scale .18s;touch-action:manipulation
+ }
+ .lv.lv button:hover:enabled,.lv.lv button[aria-pressed=true],body button.lv-settings:hover{background:var(--lv-tint);border-color:#e74a655c;color:var(--lv-red)}
+ .lv.lv button:disabled{cursor:default;opacity:.54}
+ .lv.lv button:active:enabled,button.lv-settings:active{scale:.97}
+ .lv.lv button.lv-accent,.lv.lv button.lv-accent:hover,.td-series .lv button.lv-accent:not(.btn){background:linear-gradient(122deg,#e21f3e,#be0f30);color:white;border-color:transparent}
+ .lv button.lv-call,.td-series .lv button.lv-call:not(.btn){background:var(--lv-tint);color:var(--lv-red);border-color:#e835583b}
+ .lv.lv :is(input,select){width:100%;border:1px solid var(--lv-line);background:var(--lv-soft);color:var(--lv-text);min-height:42px;border-radius:10px;font:600 14px/1.35 Inter,Arial,sans-serif;padding:8px 11px;max-width:100%}
+ .lv-staff,.lv-feed{margin:0 0 16px;display:grid;gap:8px}
+ .lv-staff{border-radius:16px;background:var(--lv-bg);border:1px solid var(--lv-line);padding:9px 14px;box-shadow:0 3px 8px #14234504}
+ .lv-staff>.lv-row{justify-content:flex-start;flex-wrap:nowrap}
+ .lv-staff>.lv-row b{flex:none}
+ .lv-staff>.lv-row svg{color:var(--lv-red)}
+ .lv-staff>.lv-row button,.lv-options h2+button{margin-left:auto}
+ .lv-ticket,.lv-fault{background:var(--lv-tint);color:var(--lv-text);border-radius:14px;padding:12px 14px;border:1px solid #df25472e}
+ .lv-ticket>div,.lv-inputs label{flex:1}
+ .lv-ticket>svg{color:var(--lv-red);width:21px;height:21px;flex:none}
+ .lv-ticket>svg.tribo-mark{width:46px;height:46px;padding:4px;background:#fff;border-radius:11px}
+ .lv-ticket.lv-free{background:var(--lv-ok);border-color:#009a7540}
+ .lv-free>svg{color:var(--lv-good)}
+ .lv-ticket .lv-row{margin-top:8px;justify-content:flex-start}
+ .lv-fault{font-size:13px;justify-content:space-between}
+ .lv-tools,.lv-tools form{display:grid;gap:10px}
+ .lv-tools .lv-row button,.lv-views button,.lv-quick button{flex:auto}
+ .lv-inputs{display:flex;gap:8px}
+ .lv-inputs label{color:var(--lv-muted);font-size:12px;font-weight:650;display:grid;gap:4px}
+ .lv-tools small{color:var(--lv-muted)}
+ .td-series .lv-tools{padding:13px 17px 2px}
+ .lv-settings{flex:none}
+ body button.lv-settings{width:40px;height:40px;padding:4px;min-height:38px}
+ .lv-options{width:min(440px,94vw);max-height:90dvh;background:var(--lv-bg);border:1px solid var(--lv-line);border-radius:22px;box-shadow:0 24px 100px #0b10233d;padding:22px;margin:auto;text-align:left}
+ .lv-options[open]{display:grid;gap:13px}
+ .lv-options::backdrop{background:#081126ad;backdrop-filter:blur(5px)}
+ .lv-options h2{font-weight:800;font-size:23px;margin:0;letter-spacing:-.045em;color:var(--lv-text)}
+ .lv-options>.lv-row:not(:first-child) button{flex:auto}
+ #lv-quick-host:empty{display:none}
+ .lv-shell{position:static;inset:auto;border:0;padding:0;background:transparent;color:inherit;margin:0 auto;max-width:100%;width:100%;overflow:visible;max-height:none}
+ .lv-shell.lv-full,.td-dialog:has(.lv-focus){position:fixed;inset:0;width:100vw;height:100dvh;max-height:none;max-width:none;border-radius:0;margin:0;padding:env(safe-area-inset-top) 0 calc(16px + env(safe-area-inset-bottom));background:var(--lv-hero);overflow:auto;overscroll-behavior:contain}
+ .td-series.lv-focus{min-height:100%;background:var(--lv-bg);max-width:680px}
+ .lv-mode{padding:9px 16px;background:#121929;color:#fff;position:sticky;top:0;z-index:3}
+ .lv-mode>span{font-size:11px;font-weight:800;letter-spacing:.18em}
+ .lv-mode i,.lv-legend i{width:9px;height:9px;border-radius:50%;background:#40dfb4;display:block}
+ .lv-mode i{box-shadow:0 0 0 4px #32d0a62b}
+ .td-series .lv-mode button:not(.btn){background:#ffffff12;border-color:#ffffff33;color:#fff;padding:6px 12px;min-height:38px}
+ .lv-focus .td-space{padding:clamp(14px,4vw,26px);gap:17px}
+ .lv-focus .td-between strong{font-size:21px}
+ .lv-focus .td-entry label{font-size:15px}
+ .lv-focus .td-entry input{font-size:25px;min-height:60px}
+ .td-series.lv-focus button.td-primary:not(.btn){min-height:58px;font-size:17px}
+ .td-series .td-rest{background:linear-gradient(116deg,#101d32,#21324d);border-radius:17px;color:#fff;gap:10px;padding:13px}
+ .td-series .td-rest button:not(.btn){color:#fff;border-color:#ffffff52;background:#ffffff12;padding:8px 13px;min-height:42px}
+ .td-rest strong{font-size:clamp(21px,6cqw,32px);font-variant-numeric:tabular-nums}
+ .lv-ring{width:66px;height:66px;display:grid;place-items:center}
+ .lv-ring>svg{grid-area:1/1}
+ .lv-ring>svg:first-child{width:100%;height:100%;transform:rotate(-90deg);stroke:#ffffff27;fill:none;stroke-width:5}
+ .lv-ring circle+circle{stroke:#5de7c9;stroke-linecap:round;transition:stroke-dashoffset .75s linear}
+ .lv-win{position:relative;overflow:hidden}
+ .lv-burst{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+ .lv-burst i{background:#ffba32;width:6px;height:11px;position:absolute;top:-15px;animation:lv-drop 1.65s ease-out both}
+ .lv-burst i:nth-child(3n){background:#0cc59d}.lv-burst i:nth-child(2n){background:#f63960}
+ @keyframes lv-drop{to{transform:translateY(220px) rotate(420deg);opacity:0}}
+ .lv-iso{display:grid;gap:11px;border:1px solid var(--lv-line);padding:14px;border-radius:18px;background:var(--lv-bg);container-type:inline-size;min-width:0}
+ .lv-iso .lv-maptools{gap:5px;flex-wrap:nowrap}
+ .lv-maptools span{flex:1;font-weight:750;color:var(--lv-text);font-size:14px}
+ .lv.lv .lv-maptools button{min-width:36px;min-height:36px;padding:6px 9px;font-size:12px}
+ .lv-mapview{overflow:auto;overscroll-behavior:contain;background:radial-gradient(ellipse at 45% 40%,#ffffff,#e6edf8 92%);border-radius:15px;aspect-ratio:1.55;min-height:200px;max-height:530px;position:relative;scrollbar-width:thin}
+ .lv.lv .lv-mapview svg{width:100%;height:100%;max-width:none;display:block;overflow:visible;stroke-width:initial}
+ .lv-trail{animation:lv-dash 1s linear infinite}
+ @keyframes lv-dash{to{stroke-dashoffset:-.76}}
+ .lv-legend{justify-content:center;gap:6px 14px;color:var(--lv-muted);font-size:11px}
+ .lv-legend span{gap:5px}
+ .lv-destination{flex-wrap:nowrap}
+ .lv.lv .lv-destination select{flex:1;opacity:1}
+ .lv-path,.lv-warning{background:var(--lv-soft);border-radius:10px;padding:9px 12px;line-height:1.45}
+ .lv-path svg{color:var(--lv-red)}
+ .lv-views{justify-content:flex-start;gap:5px}
+ .lv.lv.lv-views button{font-size:13px;padding:7px 12px;min-height:39px}
+ .fl-map>.lv-views{max-width:520px}
+ .lv-compare,.lv-pair,.lv-pair section{display:grid;gap:16px;align-items:start}
+ .lv-compare{container-type:inline-size}
+ .lv-compare>.lv-row{justify-content:flex-start}
+ .lv-compare .lv-row label{display:flex;align-items:center;gap:8px;white-space:nowrap;font-weight:700}
+ .lv-pair{grid-template-columns:repeat(auto-fit,minmax(min(100%,370px),1fr))}
+ .lv-pair section{padding:14px;border:1px solid var(--lv-line);border-radius:18px;background:var(--lv-bg);gap:12px}
+ .lv-pair h3{margin:0;font-size:18px}
+ .lv-pair .lv-iso,.st-card .lv-iso{border:0;padding:0}
+ .lv-pair .lv-warning{color:#924608;background:#fff1d8;font-size:13px}
+ .lv-pair .lv-warning svg{flex:none}
+ .lv-inputs input:focus,.lv button:focus-visible,.lv select:focus-visible{outline:3px solid #6b8bf9;outline-offset:2px}
+ .lv-ticket,.lv-options[open],.td-series .td-rest,.lv-iso{animation:lv-in .24s ease-out}
+ @keyframes lv-in{from{opacity:.2;translate:0 4px}}
+ @media(max-width:530px){
+  .lv-iso{padding:9px;gap:9px;border-radius:14px}
+  .lv-staff{padding:7px 11px}.lv-staff .lv-row span{font-size:11.5px}
+  .lv-ticket{padding:10px;gap:7px}.lv-ticket>svg.tribo-mark{display:none}
+  .lv.lv .lv-ticket button{padding:8px 10px}
+  .lv-options{padding:17px}
+  .lv.lv input,.lv.lv select{font-size:16px}
+  .lv-legend{font-size:10.5px;gap:6px 10px}
+  .lv-legend i{width:7px;height:7px}
+  .lv.lv .lv-views button{padding:7px}
+  .lv-ring{width:49px;height:49px}
+  .td-series .td-rest{gap:6px;padding:10px}
+  .td-series .td-rest button:not(.btn){padding:7px 9px}
+  .portal-top .club-actions,.ws-tools>div{gap:4px}
+  .ws-tools .ws-mobile-profile{min-width:32px;width:32px}
+  .portal-top .portal-brand{min-width:0}
+  .portal-top .portal-brand img{flex:none}
+  .portal-top .portal-brand .brand{min-width:0}
+  .lv-tools .lv-row button{padding:8px 9px}
+ }
+ @media(max-width:374px){
+  .lv-views.lv.lv button{font-size:12px;padding:6px}
+  .lv .lv-maptools span{font-size:12px;gap:3px}
+  .ws-tools .ws-mobile-brand,.portal-top .portal-brand{overflow:hidden}
+  .portal-top .club-actions{flex:none}
+  .lv-staff .lv-row b{font-size:12px}
+  .lv-staff .lv-row{gap:6px}
+ }
+}
+@media print{.lv,.lv-settings,.lv-mode,.lv-burst{display:none!important}}
+@media(prefers-reduced-motion:reduce){.lv *,.lv,.lv-burst i,.lv-ring circle,.td-series .td-rest{animation:none!important;transition:none!important}.lv-burst{display:none}}
+@media screen{
+ html[data-tribo=dark]{
+  --lv-bg:#192334;--lv-line:#34445c;--lv-text:#f3f6fd;--lv-soft:#232f43;--lv-muted:#bfcae1;--lv-red:#ff92a4;--lv-tint:#412333;--lv-ok:#103f39;--lv-good:#57e5c7;
+  --paper:#0f1623;--ink:var(--lv-text);--muted:var(--lv-muted);--border:var(--lv-line);--line:var(--lv-line);--soft:var(--lv-tint);
+  --raised:0 4px 12px #080c1422;--navy:#121926
+ }
+ html[data-tribo=dark] body{background:var(--paper);color:var(--lv-text)}
+ html[data-tribo=dark] :is(.st,.st-popup,.fl-map,.td-series,.td-center,.td-chart,.td-summary){
+  --st-blue:var(--lv-text);--st-line:var(--lv-line);--st-bg:var(--lv-soft);--st-sub:var(--lv-muted);--st-teal:#70dfc5;
+  --f-ink:var(--lv-text);--f-sub:var(--lv-muted);--f-line:var(--lv-line);--f-soft:var(--lv-soft);--f-sea:#7ce8cc;
+  --td-ink:var(--lv-text);--td-muted:var(--lv-muted);--td-border:var(--lv-line);--td-red:var(--lv-red);--td-ok:var(--lv-good)
+ }
+ html[data-tribo=dark] :is(.workspace,.student-portal,.portal-top,.fl-wide){background:var(--paper);color:var(--lv-text)}
+ html[data-tribo=dark] body :is(.card,.ws-tools,.mobile-dock,.ws-tools .ws-search,.student-portal .mobile-nav,.student-portal .portal-nav,.st-card,.st-metrics>div,.st-device-list>button,.st-popup,.st-entry,.st-nav,.st-guide,.td-dialog,.td-series,.td-log button,.fl-panel,.fl-config,.fl-measures,.fl-stage,.fl-tools,.fl-rooms,.fl-catalog,.fl-inspect,.fl-meta,.workout-exercise,.workout-actions,.workout-plan-picker button,.workout-week,.workout-section-title,.daily-workbench-grid button,.daily-stats button,.daily-shortcuts button,.daily-list button,.daily-times button,.daily-people button,.fit-station,.portal-context button,.btn.outline,.portal-top .brand,.st-search input,.st-actions button:not(.st-action),.st-device-list button,.st-tile,.st-machine,.st-order,.st-medals>div,.st-goal,.st-entry,.st-log,.st-calendar,.st-bar,.st .st-filters select){
+  background-color:var(--lv-bg);border-color:var(--lv-line);color:var(--lv-text)
+ }
+ html[data-tribo=dark] body :is(.st .st-card,.st-metrics>div,.ws-tools,.mobile-dock,.st.st-guide,.daily-stats button,.daily-workbench-grid button,.st .st-device-list button,.st-entry,.st .st-medals>div,.st-machine,.st-log,.fl-measures,.fl-panel,.td-series .td-log button,.btn.outline,.st .st-card .st-search input){background:var(--lv-bg)!important;color:var(--lv-text)!important;border-color:var(--lv-line)!important}
+ html[data-tribo=dark] body :is(.st-card,.st-metrics,.st-device-list,.st-machine,.daily,.portal-context,.pagehead,.workout-week,.fit-station,.workout-exercise,.ws-location,.portal-brand,.workout-heading,.cardhead,.td-series,.club-panel,.st-guide,.st-entry,.st-goal,.st-medals,.workout-section-title) :is(h1,h2,h3,strong,small,b,label,p):not(.pill,.td-warn,.td-success,.st-pill){
+  color:var(--lv-text)
+ }
+ html[data-tribo=dark] :is(.helper,.pagehead p,.daily small,.daily p,.ws-location small,.st-metrics small,.st-card small,.st-card p,.st .st-device-list small,.td-series small,.portal-context p,.fit-station small,.workout-exercise small,.td-prev,.st small,.st p,.st .st-row span:not(.st-pill,.st-badge)){color:var(--lv-muted)}
+ html[data-tribo=dark] body :is(.st .st-segments,.st-guide-data>span,.st-period,.st-period button,.st .st-card>button:not(.st-action),.st button:not(.st-action,.lv button,.st-title button),.fl-map button:not(.fl-primary,.lv button),.td-series .td-guide,.td-series .td-space button:not(.td-primary,.td-rest button),.daily-empty,.fit-filters button,.portal-context button,.workout-filter button,.td-log button,.mobile-dock button,.ws-tools .ws-search,.daily-welcome,.fl-measures>div,.st-nav button,.st-actions button:not(.st-action),.st-calendar>div){
+  background:var(--lv-soft);color:var(--lv-text);border-color:var(--lv-line)
+ }
+ html[data-tribo=dark] body :is(.st .st-segments button[aria-pressed=true],.st .st-device-list button[aria-pressed=true],.st .st-nav button[aria-pressed=true],.fit-filters button[aria-pressed=true],.mobile-dock button[aria-current],.workout-filter button[aria-pressed=true],.td-feedback button[aria-pressed=true]){
+  color:#ffb6bd!important;background:#5b2034!important;border-color:#f5527878!important
+ }
+ html[data-tribo=dark] body :is(input:not([type=checkbox],[type=range],[type=radio]),select,textarea){
+   background-color:var(--lv-soft)!important;color:var(--lv-text)!important;border-color:#4a5972!important;color-scheme:dark
+ }
+ html[data-tribo=dark] body :is(input,textarea)::placeholder{color:#b3bfd3}
+ html[data-tribo=dark] body :is(.st-explain,.st-guide-data b,.st-empty,.st .st-card .st-device-list button:hover,.td-success,.st .st-card .st-goal){color:var(--lv-text);background:var(--lv-soft)}
+ html[data-tribo=dark] body :is(.workspace,.student-portal) .textbtn{color:var(--lv-red)}
+ html[data-tribo=dark] body .daily .daily-heading{color:white}
+ html[data-tribo=dark] .st .st-machine .tribo-mark{background:#f3f6fa}
+ html.lv-contrast{--lv-line:#536176;--lv-muted:#283853;--lv-text:#070e1d;--border:#6a7586;--muted:#22334b;--ink:#020812}
+ html.lv-contrast[data-tribo=dark]{--lv-text:white;--lv-line:#b1c2db;--lv-muted:#f2f5ff;--lv-bg:#080e17;--lv-soft:#162137;--paper:#02050a}
+ html.lv-contrast body :is(.card,.st-card,.lv-ticket,.td-series,.st-metrics>div,button,input,textarea,select){outline:1.5px solid var(--lv-line);outline-offset:-1px}
+ html.lv-contrast body :is(button,input,select,a,textarea):focus-visible{outline:3px solid #317dff;outline-offset:3px}
+ html.lv-large body :is(.card,.st,.fl-map,.lv,.td-series,.mobile-dock,.ws-sidebar,.portal-context,.pagehead) :is(button,label,input,textarea,select,p,small,summary,.helper,.muted,td,th){font-size:max(1rem,16px)!important;line-height:1.45;overflow-wrap:anywhere;white-space:normal}
+ html.lv-large :is(.lv-row,.td-between,.st-row,.st-metrics .st-row,.lv-mode,.fit-between){flex-wrap:wrap}
+ html.lv-large :is(.mobile-dock,.ws-sidebar) button{min-height:50px}
+ html.lv-large .st .st-metrics{grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+ html.lv-large .lv-maptools{flex-wrap:wrap}
+ html.lv-large .td-entry>div{flex-wrap:wrap}
+ html.lv-large .st .st-title .tribo-art{opacity:.48}
+ html.lv-large .st .st-title>div{max-width:85%}
+}
+@media screen{
+ html[data-tribo=dark] body :is(.ws-search kbd,.portal-quick-actions button,.portal-desktop-menu,.portal-desktop-menu button,.mobile-menu-sheet,.mobile-menu-sheet button,.ws-switch button,.studentpicker,.empty,th,.td-tabs button,.fl-legend,.finance-nav button,.responsibility-tabs button,.responsibility-filters label,.agenda-filters label,.agenda-appointment,.agenda-appointment-body,.agenda-appointment-time,.workout-day,.workout-plan-picker button,.segments button,.suite-list-tools,.pa-panel article,.ma-start,.workout-exercise .exercise-state,.workout-week summary,.ma-actions button,.workout-quick .workout-fields,.exercise-guide,.machine-plan,.st-chart-foot){
+  color:var(--lv-text)!important;background:var(--lv-soft)!important;border-color:var(--lv-line)!important
+ }
+ html[data-tribo=dark] body :is(.portal-desktop-menu button.selected,.mobile-dock button.dock-active,.workout-day.today,.segments button.selected,.responsibility-tabs button[aria-pressed=true],.td-tabs button[aria-pressed=true],.finance-nav button.active){background:#592039!important;color:#ffbdcf!important}
+ html[data-tribo=dark] body :is(.portal-quick-actions button strong,.ws-search kbd,.studentpicker strong,.studentpicker small,.daily .daily-stat>span,.daily-bars>button,.crm-shortcut-counts span,.st .st-chart-foot span,.fl-legend small,.fl-legend span,.finance .card small,.finance .card p,.finance .card>span,.finance-legend span,.workspace .card>small,.team-between h2,.workout-week :is(strong,small),.exercise-state span,.td-filters label,.ma-count,.suite-list-tools small,.pa-panel article :is(p,strong,small),.agenda-appointment strong,.agenda-appointment small,.mobile-menu-sheet :is(small,strong,h2),.finance-nav button strong){color:var(--lv-text)!important}
+ html[data-tribo=dark] body :is(.avatar,.daily-icon){background:#dde6f8!important;color:#192946!important}
+ html[data-tribo=dark] .finance .positive{color:#6fe4bd!important}
+ html[data-tribo=dark] .finance .negative{color:#ff97ac!important}
+ html[data-tribo=dark] .lv .lv-legend span{color:#ccd9ec}
+ html[data-tribo=dark] .td-series .lv .lv-ticket p,html[data-tribo=dark] .td-series .lv small{color:var(--lv-muted)}
+ html[data-tribo=dark] .lv-path small,html[data-tribo=dark] .lv-compare small{color:var(--lv-muted)}
+ .lv-feed .lv-ticket{scroll-margin-top:110px}
+}
+@media screen{
+ .lv.lv .lv-ticket .lv-locate{border:none;min-height:32px;background:transparent;font-size:12px;box-shadow:none;color:var(--lv-red);text-decoration:underline;text-underline-offset:3px;padding:4px 0}
+ .lv-locator{max-width:780px;margin:15px auto;display:grid;gap:8px}
+}
+@media screen{
+ html[data-tribo=dark] body :is(.finance-obligations button,.responsibility-list-head,.agenda-week button,.exercise-metrics>div,.workout-plan-picker button,.workout-plan-picker button>span,.pwa-inbox-short,.portal-support button,.photo-permission-panel,.workout-day b span,.ev-shortcut.card,.rw-shortcut.card){
+  background:var(--lv-soft)!important;color:var(--lv-text)!important;border-color:var(--lv-line)!important
+ }
+ html[data-tribo=dark] body :is(.agenda-week button[aria-pressed=true],.workout-plan-picker button[aria-pressed=true]){background:#542436!important;border-color:#aa415a!important}
+ html[data-tribo=dark] body :is(.finance-obligations button,.responsibility-list-head,.agenda-week,.agenda-appointment-body,.workout-week .workout-plan-picker button,.exercise-metrics,.pwa-inbox-short,.portal-achievements .card,.photo-album-head,.photo-permission-head,.suite-filter-select) :is(strong,span,b,small,h2,h3,p){color:var(--lv-text)!important}
+ html[data-tribo=dark] body .agenda-appointment-body>span{background:var(--lv-soft)}
+ html[data-tribo=dark] body .portal-support button small{color:var(--lv-muted)}
+ html[data-tribo=dark] .portal-quick-actions button span{background:#351f2e}
+ html[data-tribo=dark] .student-portal .portal-quick-actions button span svg{color:#ff8d9d}
+ html[data-tribo=dark] .td-series .td-space .td-feedback button[aria-pressed=true]{background:var(--lv-tint);color:var(--lv-red)}
+}
+@media screen{
+ html[data-tribo=dark] body .td-series .td-space button.td-primary:not(.btn){background:#be1333;color:white;border-color:#ef6079}
+ html[data-tribo=dark] body .student-portal .workout-plan-picker button>div :is(strong,small),
+ html[data-tribo=dark] body .student-portal .card button:not(.btn) div>small,
+ html[data-tribo=dark] body .workspace .agenda-week button>small,
+ html[data-tribo=dark] body .team-between h2 .num,
+ html[data-tribo=dark] body .student-portal .photo-album .photo-access-pill,
+ html[data-tribo=dark] body .student-portal .photo-album .photo-privacy-copy{background:#243249!important;color:#fff!important}
+ html[data-tribo=dark] body .photo-album .photo-access-pill.yes{background:#12564a!important;color:#fff!important}
+}

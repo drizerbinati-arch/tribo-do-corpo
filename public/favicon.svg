@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="10" fill="#bf272e"/><text x="32" y="40" font-size="27" font-family="Arial,sans-serif" font-weight="900" font-style="italic" text-anchor="middle" fill="white">TC</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs><linearGradient id="cor" x2=".3" y2="1"><stop stop-color="#f33742"/><stop offset="1" stop-color="#ba0d27"/></linearGradient></defs>
+  <rect width="64" height="64" rx="15" fill="url(#cor)"/>
+  <path fill="#fff" d="M14 13h37l-2 8H35l-7 30h-9l7-30H12zM42 25h10l-2 7h-7l-3 12h7l-2 7H30l5-20q1-6 7-6"/>
+</svg>

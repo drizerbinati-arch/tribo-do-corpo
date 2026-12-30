@@ -1,4 +1,5 @@
 "use client";
+import {TriboArt} from "./tribo-art";
 import {useEffect,useMemo,useState} from "react";
 import {Activity,DoorOpen,Wallet,LayoutGrid,ScanLine,FileCheck,BarChart3,ArrowRight,CalendarCheck,CalendarPlus,ChevronRight,ClipboardCheck,ClipboardList,Clock3,Dumbbell,Plus,RefreshCw,Users} from "lucide-react";
 import {prettyDate,weekdays,type Entry,type Student} from "@/lib/gym";
@@ -51,7 +52,7 @@ export function DailyOverview({data,day,profile,student,go,add,open,schedule,rel
   ];
   const selected=panel?[...stats.members.values()].filter(s=>stats[panel].has(s.id)).sort((a,b)=>a.name.localeCompare(b.name,"pt-BR")):[];
   return <div className="daily">
-    <div className="daily-heading">
+    <div className="daily-heading"><TriboArt scene="strength"/>
       <div><p>{new Date(day+"T12:00:00Z").toLocaleDateString("pt-BR",{weekday:"long",day:"numeric",month:"long",timeZone:"America/Sao_Paulo"})}</p><h1>Olá{name?", "+name:""}!</h1></div>
       <div><button className="btn outline" onClick={()=>schedule({day})} disabled={!stats.members.size}><CalendarPlus size={18}/>Agendar</button>
         {admin?<button className="btn lime" onClick={add}><Plus size={18}/>Novo aluno</button>:<button className="btn lime" onClick={()=>go("Frequência")}><ClipboardCheck size={18}/>Presença</button>}

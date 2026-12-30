@@ -1,4 +1,8 @@
 "use client";
+import {LiveProvider,LiveTools,LiveNotices} from "@/components/tribo-live";
+import {VisualOptions} from "@/components/visual-options";
+import {MachineMark} from "@/components/tribo-art";
+import {preset} from "@/lib/floor-plan";
 import {StudentMissions} from "@/components/smart-workout";
 import {Target as MissionIcon} from "lucide-react";
 import {FloorMap} from "@/components/floor-editor";
@@ -258,8 +262,8 @@ export default function StudentPortal(){
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
  const portalTitles:Record<PortalTab,string>={Missões:"Minhas missões",Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
- return <><main className="portal student-portal">
- <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
+ return <LiveProvider key={info.student.id} enabled={!info.admin&&!info.student.demo}><main className="portal student-portal">
+ <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<VisualOptions items={["Agenda","Frequência","Ranking","Contato","Loja","Meu plano","Cartão","Avisos"]} home={tab==="Treino"} scope={info.student.id} jump={k=>navigateTab(k as PortalTab)}/><Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
  <MobileNav items={portalNav.filter(t=>t.key!=="Missões"||(!info.admin&&!info.student.demo))} primary={["Treino","Aparelhos","Evolução","Cartão"]} desktop desktopPrimary={["Treino","Aparelhos","Evolução","Acesso","Aulas","Pagamentos"]} current={tab} onSelect={navigateTab}/>
  <div className="portal-context"><div>
@@ -270,6 +274,8 @@ export default function StudentPortal(){
   {tab==="Treino"&&info.offer?.ranking!==false&&<button onClick={()=>navigateTab("Ranking")} aria-label={"Ranking, "+(points?.points||0)+" pontos no mês"}><Trophy size={18}/><strong>{points?.points||0} pts</strong><ChevronRight size={15}/></button>}</div>
  {!info.admin&&<><SyncBanner online={pwa.online} pending={pendingSeries} blocked={syncConflict} retry={()=>void syncPending(true)} discard={()=>void discardPending()} busy={busy}/>{pwa.status&&<p className="pwa-toast" role="status">{pwa.status}</p>}</>}
  {error&&<p className="formerror portal-error" role="alert">{error}<button className="textbtn" onClick={()=>setError("")}>Fechar</button></p>}{message&&<p className="club-success portal-feedback" role="status"><Check size={16}/>{message}</p>}
+ <div id="lv-quick-host"/>
+ <LiveNotices open={active?undefined:machineId=>{void refresh();selectMachine(machineId)}}/>
  {active&&tab!=="Aparelhos"&&<button className="fit-live" onClick={()=>selectMachine(active.machineId)}><Clock size={20}/><b>{currentMachine?.name} · {duration(active.started,clock)}</b> Retomar <ChevronRight size={18}/></button>}
  {tab==="Treino"&&!info.admin&&!info.student.demo&&(()=>{
   const m=info.sub||info.student.membership;
@@ -310,6 +316,7 @@ export default function StudentPortal(){
  {tag&&tag!==active.machineId?<div className="club-panel"><p role="alert">Esta etiqueta não corresponde ao aparelho em uso. Leia a etiqueta de {currentMachine?.name} ou volte ao uso atual.</p><button className="btn outline" onClick={()=>selectMachine(active.machineId)}>Voltar ao uso atual</button></div>:<div className="club-panel">
  <p className="helper">{tag===active.machineId?"Aparelho confirmado. ":"Presença confirmada. "}{linked&&!alreadyDone?"Registre as séries e confirme a conclusão para liberar o aparelho.":"Confira os dados e confirme a finalização."}</p>
  {exerciseSelector}
+ {(!linked||alreadyDone)&&<LiveTools key={active.id} machine={active.machineId} active/>}
  {linked&&!alreadyDone?<SeriesPanel {...controls} key={active.id+linked.key} day={active.day} plan={linked.p} exercise={linked.e} sessions={sessions}
    usageId={active.id} remaining={remaining} profile={workoutProfile(info.student.illustrationProfile,linked.p.illustrationProfile)} station={currentMachine?.name}/>:
  <form className="club-form" key={active.id} onSubmit={async ev=>{
@@ -332,6 +339,7 @@ export default function StudentPortal(){
  <small>{source==="Link"?"Etiqueta QR / NFC":source==="Lista"?"Seleção manual":source+" identificado"} · {selected.area}</small>
  <h2>{selected.name}</h2>
  <div className="ma-station"><span className={"pill "+(blockedStation?"orange":"green")}>{state(selected)}</span><span>Cód. {stationCode(selected.id)}</span></div>
+ {canStart&&selected.status==="Disponível"&&<LiveTools key={selected.id} machine={selected.id} busy={!!blockedStation}/>}
  {!canStart?<p className="helper">{blocked}</p>:blockedStation?<div className="ma-busy">
     <p>{alternate?"Você pode adiantar o exercício autorizado pelo professor. O original continua pendente.":"Aguarde a liberação ou peça orientação ao professor."}</p>
     {alternate&&<button className="btn lime" onClick={()=>{
@@ -370,17 +378,17 @@ export default function StudentPortal(){
  </div>
  <div className="fit-grid machine-list">{directory.rows.map(({machine:m,available,state:label,preview,assigned,finished})=>{
    const motion=preview&&motionFor(preview.name,m.name,preview.movementId);
-   return <button key={m.id} className="card fit-station" disabled={!available} onClick={()=>{
+   return <button key={m.id} className="card fit-station" disabled={!available&&m.status!=="Disponível"} onClick={()=>{
        selectMachine(m.id);
        if(plan&&preview&&!finished&&assigned.length===1)setChoice(JSON.stringify([plan.id,preview.id]));
      }}>
      <span className="fit-between"><small>{m.area} · {stationCode(m.id)}</small><span className={"pill "+(available?"green":"orange")}>{label}</span></span>
      <span className="machine-info">
-       <span className="machine-sketch" aria-hidden="true">{motion?<MotionDrawing motion={motion} profile={previewProfile} decorative progress={.6}/>:<Dumbbell size={21}/>}</span>
+       <span className="machine-sketch" aria-hidden="true">{motion?<MotionDrawing motion={motion} profile={previewProfile} decorative progress={.6}/>:<MachineMark shape={preset(m)[0]}/>}</span>
        <span><strong>{m.name}</strong>
        {preview&&<small>{preview.name===m.name?preview.sets+" × "+preview.reps+" · "+fmt(preview.kg,1)+" kg":preview.name}{assigned.length>1?" +"+(assigned.length-1):""}</small>}
        {preview&&<span className={"machine-plan"+(finished?" finished":"")}>{finished&&<Check size={13}/>}{plan?.name}{finished?" · concluído":""}</span>}</span>
-       {available&&<ChevronRight size={18}/>}
+       {m.status==="Disponível"&&<ChevronRight size={18}/>}
      </span>
    </button>
  })}</div>
@@ -394,5 +402,5 @@ export default function StudentPortal(){
  {tab==="Cartão"&&!info.admin&&<button className="btn lime" onClick={()=>navigateTab("Acesso")}><DoorOpen size={18}/> Gerar QR temporário de entrada</button>}
  {tab==="Meu plano"&&<section className="card club-panel"><h2>Minha assinatura</h2>{info.offer&&info.sub?<><div className={"club-offer "+(info.offer.vip?"vip":"")}><span className="pill neutral">{info.offer.vip?"VIP":"Plano regular"}</span><h2>{info.offer.name}</h2><strong>{brl(info.sub.price)}</strong><small>{info.offer.period} · {info.sub.due<today()&&info.sub.status==="Ativo"?"Vencido":info.sub.status}</small><p>Vencimento: {prettyDate(info.sub.due,true)}</p><ul>{info.offer.benefits.split("\n").filter(Boolean).map((x,i)=><li key={i}>{x}</li>)}</ul></div><p className="helper">Para pagamentos ou mudanças de plano, procure a recepção.</p></>:<p className="helper">Nenhum plano contratado no portal. Entre em contato com a academia.</p>}</section>}
 
- </main>{printPlan&&<WorkoutPrintSheet plan={printPlan} student={info.student} machines={info.machines}/>}</>;
+ </main>{printPlan&&<WorkoutPrintSheet plan={printPlan} student={info.student} machines={info.machines}/>}</LiveProvider>;
 }

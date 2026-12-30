@@ -1,11 +1,11 @@
 import {rad,extent,rotate,qty,type Station,type Room,type Piece,type Point} from "@/lib/floor-plan";
 export type Camera={width:number;height:number;ox:number;oy:number;scale:number};
-export type DrawOptions={room:Room;stations:Station[];busy:string[];issues:Set<string>;selected:string;grid:boolean;names:boolean;analytics?:boolean;editor:boolean};
+export type DrawOptions={room:Room;stations:Station[];busy:string[];issues:Set<string>;selected:string;grid:boolean;names:boolean;analytics?:boolean;highlightOnly?:boolean;heatColors?:Map<string,string>;editor:boolean};
 export function handle(p:Piece,cam:Camera){const delta=rotate({x:0,y:-p.h/2-25/cam.scale},p.angle);return {x:p.x+delta.x,y:p.y+delta.y}}
 export const toScreen=(p:Point,c:Camera)=>({x:c.ox+p.x*c.scale,y:c.oy+p.y*c.scale});
 export const toPlan=(p:Point,c:Camera)=>({x:(p.x-c.ox)/c.scale,y:(p.y-c.oy)/c.scale});
 const font=(size:number,weight=600)=>weight+" "+size+"px Inter,Arial,sans-serif";
-const steel="#44556a",dark="#253448",light="#9baabb",rail="#e3eaf0";
+const steel="#455369",dark="#1b2332",light="#a9b8cc",rail="#e7edf5";
 type Pen=CanvasRenderingContext2D;
 function box(c:Pen,x:number,y:number,w:number,h:number,fill:string,r=0){
  c.beginPath();c.roundRect(x,y,w,h,Math.max(0,r));c.fillStyle=fill;c.fill();
@@ -21,19 +21,19 @@ function tag(c:Pen,title:string,x:number,y:number,color:string,s:number,weight=6
 export function drawStation(c:Pen,p:Piece,w:number,h:number){
  c.save();c.scale(w/100,h/100);c.translate(-50,-50);
  const r=(x:number,y:number,w:number,h:number,color=steel,corner=2)=>box(c,x,y,w,h,color,corner);
- const frame=(x:number,y:number,w:number,h:number)=>{r(x,y,w,h,dark);r(x+1,y+1,w-2,h-2,steel);r(x+1,y+1,w-2,1.2,light)};
- const pad=(x:number,y:number,w:number,h:number)=>{r(x,y+1,w,h,dark,5);r(x,y,w,h,p.color,5);r(x+3,y+2,w-6,1.8,"#ffffff52");r(x+2,y+h-4,w-4,2,"#00000026")};
- const bar=(y:number)=>{r(2,y-1.6,96,3.2,light);for(const x of [6,12,82,88])frame(x,y-11,5,22);r(20,y-2,60,4,steel)};
+ const frame=(x:number,y:number,w:number,h:number)=>{r(x,y,w,h,dark);r(x+1,y+1,w-2,h-2,steel);r(x+1,y+1,w-2,1.35,light);if(w>3&&h>8)r(x+1,y+2,1,h-4,"#ffffff4a")};
+ const pad=(x:number,y:number,w:number,h:number)=>{r(x,y+1,w,h,dark,5);r(x,y,w,h,p.color,5);r(x+3,y+2,w-6,1.8,"#ffffff73");r(x+2,y+4,2,h-8,"#ffffff34");r(x+2,y+h-4,w-4,2,"#00000026")};
+ const bar=(y:number)=>{r(2,y-1.6,96,3.2,light);for(const x of [6,12,82,88])frame(x,y-11,5,22);r(20,y-2,60,4,steel);r(20,y-1.6,60,1,rail);for(const x of [6,82])r(x,y-3,11,6,"#1e2c40")};
  if(p.shape==="treadmill"){
   frame(8,6,84,92);r(17,12,66,81,"#202c3a",3);
   for(let j=30;j<=90;j+=4)r(19,j,62,.8,"#38475c");
   r(11,25,4,64,light);r(85,25,4,64,light);frame(5,12,90,10);
   for(const x of [4,88]){frame(x,16,8,29);r(x+1,32,6,10,p.color)}
-  r(23,3,54,21,dark,5);r(28,6,44,10,"#516579");r(34,8,32,6,"#abdbd8");r(41,18,18,3,p.color);
+  r(23,3,54,21,dark,5);r(28,6,44,10,"#516579");r(34,8,32,6,"#abdbd8");r(41,18,18,3,p.color);for(const x of [27,69])r(x,17,5,3,rail);
   line(c,27,94,73,94,p.color,2);
  }else if(p.shape==="bike"){
   frame(10,9,80,5);frame(10,86,80,5);frame(43,9,14,80);
-  r(34,19,32,39,steel,13);r(39,20,22,33,light,9);r(46,20,8,33,dark);
+  r(34,19,32,39,steel,13);r(39,20,22,33,light,9);r(41,20,6,33,rail,2);r(46,20,8,33,dark);
   for(const x of [10,81]){frame(x,5,9,20);r(x,4,9,8,p.color)}
   frame(12,20,77,5);r(34,6,32,14,dark,3);r(38,8,24,9,"#a3d6d8");
   frame(22,49,56,4);frame(17,42,12,16);frame(71,44,12,16);
@@ -106,8 +106,8 @@ function physical(c:Pen,p:Piece,cam:Camera,selected:boolean,invalid:boolean,unli
 export function drawMap(c:Pen,cam:Camera,opts:DrawOptions){
  const {room,stations,busy,issues,selected,grid,names,editor}=opts;
  const {width,height,ox:x,oy:y,scale:s}=cam,w=room.w*s,h=room.h*s;
- c.save();box(c,0,0,width,height,"#eaf0f6");
- for(let dx=x%18;dx<width;dx+=18)for(let dy=y%18;dy<height;dy+=18)dot(c,dx,dy,.72,"#c9d5e2");
+ c.save();box(c,0,0,width,height,"#f2f5f9");
+ for(let dx=x%18;dx<width;dx+=18)for(let dy=y%18;dy<height;dy+=18)dot(c,dx,dy,.9,"#cdd6e2");
  c.shadowColor="#172d4d28";c.shadowBlur=17;c.shadowOffsetY=6;box(c,x,y,w,h,"#fcfdff",2);c.shadowOffsetY=c.shadowBlur=0;
  if(grid){
   const step=s>=65?.2:s>=30?.5:s>=9?1:5;
@@ -116,11 +116,21 @@ export function drawMap(c:Pen,cam:Camera,opts:DrawOptions){
  }
  const stationsById=new Map(stations.map(m=>[m.id,m])),inUse=new Set(busy);
  const ordered=[...room.items.filter(p=>p.kind==="zone"),...room.items.filter(p=>p.kind!=="zone")];
- for(const p of ordered)physical(c,p,cam,p.id===selected,issues.has(p.id),!!p.machine&&!stationsById.has(p.machine),editor);
+ for(const p of ordered){
+  const color=p.machine&&opts.heatColors?.get(p.machine);
+  if(color){
+   const pos=toScreen(p,cam),w=p.w*s,h=p.h*s,pad=Math.min(6,s*.115);
+   c.save();c.translate(pos.x,pos.y);c.rotate(rad(p.angle));
+   c.shadowBlur=Math.min(15,s*.3);c.shadowColor=color+"b0";
+   box(c,-w/2-pad,-h/2-pad,w+pad*2,h+pad*2,color+"55",6);
+   c.shadowBlur=0;c.strokeStyle=color;c.lineWidth=Math.min(3.1,s*.1);c.stroke();c.restore();
+  }
+  physical(c,p,cam,p.id===selected&&!opts.highlightOnly,issues.has(p.id),!!p.machine&&!stationsById.has(p.machine),editor);
+ }
  c.strokeStyle="#37465a";c.lineWidth=4;c.strokeRect(x-2,y-2,w+4,h+4);
  function ruler(length:number,value:number){
   line(c,0,0,length,0,"#798da7");for(const dx of [0,length])line(c,dx,-4,dx,4,"#798da7");
-  const t=qty(value)+" m";c.font=font(11);const a=c.measureText(t).width+14;box(c,(length-a)/2,-9,a,18,"#eaf0f6",4);tag(c,t,length/2,0,"#415671",11);
+  const t=qty(value)+" m";c.font=font(11);const a=c.measureText(t).width+14;box(c,(length-a)/2,-9,a,18,"#f2f5f9",4);tag(c,t,length/2,0,"#415671",11);
  }
  c.save();c.translate(x,y-20);ruler(w,room.w);c.restore();c.save();c.translate(x-22,y+h);c.rotate(-Math.PI/2);ruler(h,room.h);c.restore();
  const labels:{x:number;y:number;w:number}[]=[];
@@ -129,9 +139,15 @@ export function drawMap(c:Pen,cam:Camera,opts:DrawOptions){
   const color=issues.has(p.id)||!m?"#de2344":m.status!=="Disponível"?"#ed9223":inUse.has(m.id)?"#326ee0":"#0eaa80";
   const x=pos.x+b.x*s*.78,y=pos.y-b.y*s*.8;
   if(!opts.analytics){dot(c,x,y,5.8,"#fff");dot(c,x,y,4.1,color)}
-  if(names||sel){
-   const n=m?.name||"Sem cadastro",sz=Math.max(10,Math.min(12,s*.2));
-   c.font=font(sz);const width=c.measureText(n).width+14;
+  if((names||sel)&&!(sel&&opts.highlightOnly)){
+   let n=m?.name||"Sem cadastro";const sz=Math.max(10,Math.min(12,s*.2));
+   c.font=font(sz);
+   const maxName=Math.min(cam.width-24,Math.max(88,s*3.8));
+   if(c.measureText(n).width>maxName){
+    while(n.length>1&&c.measureText(n+"…").width>maxName)n=n.slice(0,-1);
+    n+="…";
+   }
+   const width=c.measureText(n).width+14;
    const left=Math.min(cam.width-width-3,Math.max(3,pos.x-width/2)),top=pos.y+b.y*s-2;
    if(!sel&&(s<21||labels.some(r=>r.x<left+width&&left<r.x+r.w&&Math.abs(r.y-top)<20)))continue;
    labels.push({x:left,y:top,w:width});

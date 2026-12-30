@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {ArrowRight,Check,ChevronDown,ChevronRight,Columns2,DoorOpen,Download,Dumbbell,Focus,Layers3,LockKeyhole,LockKeyholeOpen,MapPinned,MousePointer2,Move,PanelTop,Plus,Redo2,RotateCcw,RotateCw,Route,Ruler,Save,Search,Shapes,SquareDashed,Square,Trash2,TriangleAlert,Undo2,X} from "lucide-react";
 import {angleOf,analyze,clampToRoom,colors,eqName,fixtures,initialRoom,inRoom,makePiece,place,qty,round,shapeLabels,silhouettes,startFloor,type Floor,type Piece,type Point,type Room,type Snapshot,type Station} from "@/lib/floor-plan";
+import {IsoMap,LayoutCheck} from "./iso-map";
 import {FloorStage,floorImage} from "./floor-stage";
 import {drawStation} from "./floor-draw";
 
@@ -69,6 +70,7 @@ function FitDialog({item,room,close,add}:{item:Piece;room:Room;close:()=>void;ad
 }
 type Frame={floor:Floor;room:string;item:string};
 export function FloorEditor({initial,editor,stations,busy,save,onNew,onSelect,guard}:Settings){
+ const [mode,view]=useState("Planta"),[scenario,reference]=useState<Floor>();
  const [floor,setFloor]=useState<Floor>(()=>initial.plan??startFloor());
  const [saved,setSaved]=useState(floor),[version,setVersion]=useState(initial.version),[saving,setSaving]=useState(false);
  const [roomId,setRoom]=useState(floor.rooms[0].id),[selected,pick]=useState(""),[live,preview]=useState<Piece|null>(null);
@@ -153,7 +155,7 @@ export function FloorEditor({initial,editor,stations,busy,save,onNew,onSelect,gu
   if(!wide)return;const old=document.body.style.overflow;document.body.style.overflow="hidden";return()=>{document.body.style.overflow=old};
  },[wide]);
  function keyboard(e:React.KeyboardEvent<HTMLElement>){
-  if(settings||unplaced||(e.target as HTMLElement).matches("input,textarea,select"))return;
+  if(mode!=="Planta"||settings||unplaced||(e.target as HTMLElement).matches("input,textarea,select"))return;
   if(e.key==="Escape"){if(selected)pick("");else expand(false);return}
   if(!editor)return;
   const k=e.key.toLowerCase();
@@ -235,16 +237,19 @@ export function FloorEditor({initial,editor,stations,busy,save,onNew,onSelect,gu
   {blocking&&<div className="fl-alert" role="alert"><TriangleAlert/>Corrija os itens em vermelho na sala {blocking.name}.<button type="button" onClick={()=>{const ids=analyze(blocking).issues;visit(blocking,blocking.items.find(p=>ids.has(p.id)&&!p.locked)??blocking.items.find(p=>ids.has(p.id))!)}}>Localizar</button></div>}
   {missing&&editor&&<div className="fl-alert" role="alert">Retire o aparelho excluído do cadastro.<button type="button" onClick={()=>visit(missing!.r,missing!.item)}>Localizar</button></div>}
   {!!error&&<div className="fl-alert" role="alert">{error}{action("Fechar aviso",<X/>,()=>warn(""))}</div>}
-  <div className="fl-work">
+  {!wide&&<div className="lv lv-row lv-views">{(editor?["Planta","Vista 3D","Comparar"]:["Planta","Vista 3D"]).map(x=><button type="button" key={x} aria-pressed={mode===x} onClick={()=>view(x)}>{x}</button>)}</div>}
+  {mode==="Comparar"?<LayoutCheck room={room} stations={stations} busy={busy} compare={(scenario??saved).rooms.find(r=>r.id===room.id)}
+    save={()=>{reference(floor);info("Cenário A guardado nesta edição.")}}
+    restore={scenario?()=>{if(confirm("Restaurar todas as salas do cenário A? Você pode desfazer antes de salvar.")){commit(scenario,"",scenario.rooms.find(r=>r.id===room.id)?.id??scenario.rooms[0].id);view("Planta")}}:undefined}/>:<div className="fl-work">
    <div className="fl-left">
-    <FloorStage {...draw} wide={wide} expand={()=>expand(!wide)} snap={snap} toggleSnap={()=>toggleSnap(!snap)} toggleGrid={()=>toggleGrid(!grid)} toggleNames={()=>toggleNames(!names)} pick={pick} change={change} drop={insert} preview={preview} focus={focus}/>
-    {editor&&<div className="fl-hint"><MousePointer2/>{part?part.locked?"Destrave para mover.":"Arraste para mover, use os cantos para ajustar e o círculo para girar.":"Toque no aparelho da lista ou arraste para a planta."}</div>}
+    {mode==="Vista 3D"?<IsoMap key={room.id} room={room} selected={part?.machine} busy={busy} stations={stations} select={id=>pick(room.items.find(p=>p.machine===id)?.id||"")}/>:<FloorStage {...draw} wide={wide} expand={()=>expand(!wide)} snap={snap} toggleSnap={()=>toggleSnap(!snap)} toggleGrid={()=>toggleGrid(!grid)} toggleNames={()=>toggleNames(!names)} pick={pick} change={change} drop={insert} preview={preview} focus={focus}/>}
+    {editor&&mode==="Planta"&&<div className="fl-hint"><MousePointer2/>{part?part.locked?"Destrave para mover.":"Arraste para mover, use os cantos para ajustar e o círculo para girar.":"Toque no aparelho da lista ou arraste para a planta."}</div>}
    </div>
    <div className="fl-panel">{inspector||catalog}</div>
-  </div>
+  </div>}
   {editor&&<details className="fl-meta"><summary><Ruler/>{placed.length} aparelhos · {inUse} em uso <span>Como medimos</span><ChevronDown/></summary>
     <p>Confira as medidas sugeridas com uma trena. A área ocupada soma as bases retangulares dos aparelhos ({qty(measure.machines)} m²) e das estruturas ({qty(measure.built)} m²). Entradas e circulação reservam espaço. Setores servem apenas para identificar áreas.</p>
-    <p>O mapa não calcula folgas de segurança nem o espaço necessário para movimento. Marque essas faixas em Estrutura → Circulação.</p>
+    <p>Use Comparar para testar uma margem. Confirme as folgas exigidas para cada equipamento no local. Marque essas faixas em Estrutura → Circulação.</p>
     <p>Use as setas para mover 10 cm ou Shift + seta para 1 m. R gira, Delete retira e Ctrl + Z desfaz. Use dois dedos para aproximar no celular.</p>
   </details>}
   {message&&<div className="fl-toast" role="status"><Check/>{message}</div>}

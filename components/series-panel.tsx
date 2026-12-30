@@ -1,6 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {ArrowRight,Check,ChevronRight,Clock3,History,MessageSquareText,Pencil,Play,ShieldCheck,Volume2,VolumeX,X} from "lucide-react";
+import {LiveTools} from "./tribo-live";
+import {Maximize2,Minimize2,ArrowRight,Check,ChevronRight,Clock3,History,MessageSquareText,Pencil,Play,ShieldCheck,Volume2,VolumeX,X} from "lucide-react";
 import {levels,prettyDate,type Feedback,type IllustrationProfile,type Plan,type Session,type Round} from "../lib/gym";
 import {describe,kgText,previousItem,type Exercise,type SaveSeries,type SeriesChange} from "../lib/training";
 import {ExerciseThumbnail,MotionDialog,motionFor} from "./workout-motion";
@@ -97,7 +98,21 @@ export function SeriesPanel(props:Props){
    if(change.op==="reopen"){choose(null);expand(false);receipt("Exercício reaberto.")}
  }
  const demo=motionFor(e.name,station,e.movementId);
- return <section className="td-series">
+ const [focus,zoom]=useState(false),shell=useRef<HTMLDialogElement>(null);
+ useEffect(()=>{
+   const el=shell.current;
+   if(!el)return;
+   if(focus){el.close();el.showModal();el.scrollTop=0}
+   else if(!el.open||el.matches(":modal")){el.close();el.show()}
+   return()=>{el.close()}
+ },[focus]);
+ useEffect(()=>{
+  if(!focus)return;
+  const old=document.body.style.overflow;document.body.style.overflow="hidden";
+  return()=>{document.body.style.overflow=old}
+ },[focus]);
+ const panel=<section onKeyDown={event=>{if(focus&&event.key==="Escape"&&onClose&&!event.defaultPrevented&&!(event.target as HTMLElement).closest(".kin-dialog")){event.preventDefault();zoom(false)}}} className={"td-series"+(focus?" lv-focus":"")}>
+   <div className="lv-mode"><span><i/>TRIBO LIVE</span><button type="button" onClick={()=>zoom(!focus)} aria-pressed={focus}>{focus?<Minimize2 size={15}/>:<Maximize2 size={15}/>}{focus?"Sair do foco":"Tela cheia"}</button></div>
    {props.syncMessage&&<p className="pwa-sync" role="status">{props.syncMessage}</p>}
    <header className="td-cover">
      <div className="td-copy">
@@ -108,6 +123,7 @@ export function SeriesPanel(props:Props){
      {demo&&<ExerciseThumbnail name={e.name} movementId={e.movementId} station={station} profile={profile} onClick={()=>animate(true)}/>}
      {onClose&&<button className="td-dismiss" type="button" aria-label="Fechar séries" onClick={onClose}><X size={19}/></button>}
    </header>
+   {e.machineId&&<LiveTools key={e.machineId} machine={e.machineId} active={!!usageId} focus={focus||!!onClose}/>}
    {e.guide&&<p className="td-guide">{e.guide}</p>}
    {demo&&showMotion&&<MotionDialog name={e.name} movementId={e.movementId} station={station} profile={profile} guide={e.guide} onClose={()=>animate(false)}/>}
    <div className="td-space">
@@ -115,7 +131,7 @@ export function SeriesPanel(props:Props){
        <button className="td-sound" type="button" aria-pressed={sounds.enabled} onClick={sounds.toggle} title="Som e vibração no fim do descanso, em dispositivos compatíveis">{sounds.enabled?<Volume2 size={16}/>:<VolumeX size={16}/>} Aviso {sounds.enabled?"ativo":"desligado"}</button>
      </div>
      <div className="td-bars" aria-label={count+" séries salvas"}>{Array.from({length:e.sets},(_,i)=><i key={i} className={i<count?"stored":i===pos?"now":""}/>)}</div>
-     {ownRest&&!done&&<div className="td-rest"><Clock3 size={19}/><span>{left?"Descanso":"Descanso concluído"}</span><strong>{Math.floor(left/60)}:{String(left%60).padStart(2,"0")}</strong><button type="button" onClick={stopRest}>{left?"Pular":"Fechar"}</button></div>}
+     {ownRest&&!done&&<div className="td-rest"><div className="lv-ring"><svg viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30"/><circle cx="35" cy="35" r="30" pathLength="100" strokeDasharray="100" strokeDashoffset={100-100*left/Math.max(1,ownRest.seconds)}/></svg>{left?<Clock3 size={20}/>:<Check size={21}/>}</div><span>{left?"Descanso":"Descanso concluído"}</span><strong>{Math.floor(left/60)}:{String(left%60).padStart(2,"0")}</strong><button type="button" onClick={stopRest}>{left?"Pular":"Fechar"}</button></div>}
      {prev&&<div className="td-prev"><History size={15}/>Última sessão · {prettyDate(prev.date)} {prior&&!full&&<b>{kgText(prior.kg)} × {prior.reps}</b>}</div>}
      {count>0&&<div className="td-log">
       {log.map((r,i)=><button type="button" key={i} disabled={done||busy} onClick={()=>choose(i)} aria-label={"Série "+(i+1)+" · "+kgText(r.kg)+" · "+r.reps+(done?"":" · editar")}>
@@ -144,6 +160,7 @@ export function SeriesPanel(props:Props){
      {issue&&<p className="td-warn" role="alert">{props.error||"O registro não foi confirmado. Confira sua conexão e atualize a ficha."}</p>}
    </div>
  </section>;
+ return onClose?panel:<dialog ref={shell} className={"lv-shell"+(focus?" lv-full":"")} aria-label={"Séries de "+e.name} onCancel={ev=>{ev.preventDefault();zoom(false)}}>{panel}</dialog>
 }
 export function SeriesDialog(props:Props&{onClose:()=>void}){
  const ref=useRef<HTMLDialogElement>(null);

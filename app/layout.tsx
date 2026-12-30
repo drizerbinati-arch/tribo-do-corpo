@@ -13,11 +13,13 @@ import "./suite.css";
 import "./design-system.css";
 import "./floor.css";
 import "./studio.css";
-export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#211c1d"};
+import "./identidade.css";
+import "./live.css";
+export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#111521"};
 export const metadata: Metadata = {
   title: "Tribo do Corpo Academia | Gestão e desempenho",
   description: "Tribo do Corpo Academia: avaliações físicas, treinos, Clube VIP e acompanhamento dos alunos.",
-  icons: { icon: "/pwa/icon-192.png", apple: "/pwa/icon-180.png" },
+  icons: { icon: [{url:"/favicon.svg",type:"image/svg+xml"},{url:"/pwa/icon-192.png",sizes:"192x192",type:"image/png"}], apple: "/pwa/icon-180.png" },
   appleWebApp:{capable:true,statusBarStyle:"default",title:"Tribo do Corpo"},
 };
 export default function RootLayout({

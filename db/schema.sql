@@ -549,3 +549,24 @@ CREATE TABLE IF NOT EXISTS studio_consent (
  alias text NOT NULL, enabled boolean NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(owner,student_id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
 );
+
+-- Tribo Live. Uma regulagem por aluno/aparelho. Pedidos temporários ligados ao uso original.
+CREATE TABLE IF NOT EXISTS live_fit (
+ owner text NOT NULL, student text NOT NULL, machine text NOT NULL,
+ seat text NOT NULL, backrest text NOT NULL, height text NOT NULL,
+ PRIMARY KEY(owner,student,machine),
+ FOREIGN KEY(owner,student) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS live_request (
+ owner text NOT NULL, id uuid NOT NULL, student text NOT NULL, machine text NOT NULL,
+ usage_id text NOT NULL, kind text NOT NULL CHECK(kind IN ('help','watch','share')),
+ state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','taken','accepted','declined','done')),
+ actor text, created timestamptz NOT NULL DEFAULT now(), expires timestamptz NOT NULL,
+ PRIMARY KEY(owner,id), UNIQUE(owner,student,machine),
+ FOREIGN KEY(owner,student) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,usage_id) REFERENCES equipment_use(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS live_by_usage ON live_request(owner,usage_id);
+CREATE INDEX IF NOT EXISTS live_by_time ON live_request(owner,expires);
