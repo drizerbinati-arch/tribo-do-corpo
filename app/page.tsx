@@ -1,4 +1,6 @@
 "use client";
+import {FloorMap} from "@/components/floor-editor";
+import {MapPinned} from "lucide-react";
 import {SuitePanel} from "@/components/tribo-suite";
 import {moduleFor} from "@/lib/tribo-suite";
 import { useEffect, useRef, useState, useMemo } from "react";
@@ -134,6 +136,7 @@ export default function Home() {
   const allowed=(p:Page)=>canOpen(p,profile);
   const refreshId = useRef(0);
   const account = useRef("");
+  const dirtyMap=useRef(false);
   const qrOpened = useRef(false);
   const assessmentCloseGuard=useRef<(()=>boolean)|null>(null);
   const photoCloseGuard=useRef<(()=>boolean)|null>(null);
@@ -250,6 +253,7 @@ export default function Home() {
         s.date <= date,
     ).length;
   function go(p: Page) {
+    if(page==="Mapa da academia"&&p!==page&&dirtyMap.current&&!confirm("Sair sem salvar as alterações no mapa?"))return;
     if(p!=="Tribo Evolution")setEvolutionSeed(undefined);
     if(p!=="Tribo Rewards")setRewardsSeed(undefined);
     if(!allowed(p))return;
@@ -522,7 +526,7 @@ export default function Home() {
     Treinos: "Fichas de treino",
     "Tribo Evolution":"Tribo Evolution",
     "Tribo Rewards":"Tribo Rewards",
-    Aparelhos: "Aparelhos",
+    Aparelhos: "Aparelhos", "Mapa da academia":"Mapa da academia",
     Gestão: "Gestão da academia",
     Relacionamento:"Relacionamento com alunos",
     Financeiro: "Financeiro",
@@ -549,6 +553,7 @@ export default function Home() {
     "Clube VIP": "Planos, ranking, premiações, equipamentos conectados e acesso dos alunos.",
     Equipe:"Gerencie contas, permissões e vínculos com os alunos.",
     Perfil:"Gerencie sua conta e senha pessoal.",
+    "Mapa da academia":"Organize o espaço e localize os aparelhos.",
     Aparelhos:
       "Consulte as condições e registre a verificação dos equipamentos.",
   };
@@ -559,7 +564,7 @@ export default function Home() {
           scan={()=>setScanner(true)} add={()=>open({kind:"student"})}
           mode={finder} search={setFinder} select={s=>finder==="student"?selectStudent(s.id):openPage(s.id,"Painel")}/>
         <main id="conteudo" tabIndex={-1}>
-          {page!=="Hoje"&&
+          {page!=="Hoje"&&page!=="Mapa da academia"&&
           <div className="pagehead">
             <div>
               <h1>{titles[page]}</h1>
@@ -574,7 +579,7 @@ export default function Home() {
             ) : page === "Alunos" ? (
               <div className="student-page-actions"><button className="btn outline" onClick={()=>setScanner(true)}><ScanLine size={18}/> Ler QR</button>{isAdmin&&buttonAdd("Novo aluno", "student")}</div>
             ) : page === "Aparelhos" ? (
-              buttonAdd("Novo aparelho", "machine")
+              <div className="student-page-actions"><button className="btn outline" onClick={()=>go("Mapa da academia")}><MapPinned size={18}/>Mapa da academia</button>{buttonAdd("Novo aparelho", "machine")}</div>
             ) : null}
           </div>}
           {student&&["Painel","Treinos","Avaliações"].includes(page)&&!qrPending&&<nav className="student-context-nav" aria-label="Seções da ficha do aluno">
@@ -598,6 +603,8 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : page==="Mapa da academia"&&profile ? (
+            <FloorMap editor={isAdmin} guard={dirtyMap} catalog={machines} onNew={()=>open({kind:"machine"})}/>
           ) : moduleFor(page)&&profile ? (
             <SuitePanel key={page} module={moduleFor(page)!} go={go} onChange={()=>void reload()}/>
           ) : page==="Tribo Pay"&&isAdmin ? (

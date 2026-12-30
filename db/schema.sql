@@ -513,3 +513,13 @@ CREATE TABLE IF NOT EXISTS suite_returns (
  created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id), UNIQUE(owner,sale_id),
  FOREIGN KEY(owner,sale_id) REFERENCES suite_sales(owner,id)
 );
+
+-- Layout independent of equipment records. Removing a footprint never deletes a machine.
+CREATE TABLE IF NOT EXISTS gym_floor_maps (
+ owner text PRIMARY KEY REFERENCES auth_users(id),
+ plan jsonb NOT NULL,
+ version integer NOT NULL CHECK(version>0),
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ updated_by text NOT NULL REFERENCES auth_users(id)
+);
+

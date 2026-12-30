@@ -11,6 +11,7 @@ import "./passkeys.css";
 import "./pay-access.css";
 import "./suite.css";
 import "./design-system.css";
+import "./floor.css";
 export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#211c1d"};
 export const metadata: Metadata = {
   title: "Tribo do Corpo Academia | Gestão e desempenho",

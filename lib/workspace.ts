@@ -4,7 +4,7 @@ import type {User} from "./portable-auth";
 
 export const areas=[
   ["Rotina",["Hoje","Monitor","Agenda","Frequência","Tribo Access"]],
-  ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos"]],
+  ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos","Mapa da academia"]],
   ["Academia",["Gestão","Financeiro","Tribo Pay","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
   ["Comercial",["Tribo Connect","Tribo Sign","Tribo Store"]],
   ["Operação",["Tribo Classes","Tribo Coach AI","Tribo Insights","Tribo Multi","Tribo Safe"]],
@@ -14,7 +14,7 @@ export type Page=(typeof areas)[number][1][number];
 export function canOpen(page:Page,profile:Pick<User,"role"|"isOwner">|null){
   if(!profile||profile.role==="student")return false;
   if(page==="Equipe"||page==="Tribo Safe")return profile.role==="admin"&&profile.isOwner;
-  return profile.role==="admin"||["Hoje","Monitor","Alunos","Painel","Avaliações","Treinos","Agenda","Frequência","Tribo Evolution","Tribo Classes","Tribo Coach AI","Perfil"].includes(page);
+  return profile.role==="admin"||["Hoje","Monitor","Alunos","Painel","Avaliações","Treinos","Agenda","Frequência","Tribo Evolution","Tribo Classes","Tribo Coach AI","Mapa da academia","Perfil"].includes(page);
 }
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
 export function matchesSearch(text:string,query:string){

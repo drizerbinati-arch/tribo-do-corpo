@@ -1,4 +1,5 @@
 "use client";
+import {FloorMap} from "@/components/floor-editor";
 import {SuitePanel} from "@/components/tribo-suite";
 import {useEffect,useRef,useState} from "react";
 import {FileText,ShoppingBag,QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
@@ -343,6 +344,7 @@ export default function StudentPortal(){
  {machine&&<p className="formerror" role="alert">Etiqueta não reconhecida. Confira o aparelho com a equipe.</p>}
  {directory&&<>
  {access||(!canStart&&<p className="helper">{blocked}</p>)}
+ <FloorMap portal onSelect={id=>selectMachine(id)}/>
  <strong className="ma-count">{directory.available} de {info.machines.length} aparelhos disponíveis</strong>
  <div className="fit-tools machine-options">
    <input type="search" aria-label="Buscar aparelho, exercício ou área" placeholder="Aparelho, exercício ou área" value={search} onChange={e=>setSearch(e.target.value)}/>

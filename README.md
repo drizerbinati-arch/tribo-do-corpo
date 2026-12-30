@@ -1,6 +1,63 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Mapa da academia
+
+Esta versão reúne o código do pacote Experiência Pro e a planta interativa. O editor começa com uma sala de exemplo de 12 × 8 m, vazia. O primeiro salvamento grava a planta no PostgreSQL da academia. A prévia HTML independente tem uma planta fictícia diferente e não transfere dados para o servidor.
+
+### Montagem
+
+1. Entre com perfil de administração. Abra **Acompanhamento → Mapa da academia** ou o atalho em **Aparelhos**. No celular, toque em **Mais → Mapa da academia**.
+2. Clique nas dimensões, ao lado do nome da sala. Informe o nome, a largura e o comprimento internos em metros. Para mais ambientes, use **+**. Cada sala tem seu próprio cálculo de área.
+3. Na aba **Estrutura**, adicione paredes, pilares, entradas, balcões, circulação e setores. Posicione os elementos e trave os que deseja manter fixos. A lista **Estruturas na sala** localiza também setores cobertos por aparelhos.
+4. Na aba **Aparelhos**, toque no nome para inserir no primeiro espaço encontrado ou arraste da lista. **Cadastrar** abre o cadastro normal do equipamento. Se o item já estiver na planta, a lista localizará sua posição. Para trocar de ambiente, selecione o item e escolha a sala de destino.
+5. Arraste o item para mover, os cantos para redimensionar e o círculo para girar. No painel, use os botões de 90° ou digite o ângulo. O ímã encaixa o movimento a cada 10 cm e a rotação a cada 15°. **Posição exata** mostra as coordenadas do centro em relação às bordas esquerda e superior. Em telas pequenas, amplie com dois dedos para conferir detalhes.
+6. Confira as medidas de cada aparelho. As dimensões iniciais são sugestões. Se o tamanho padrão não encaixar, informe largura, comprimento e rotação. Para uma sala em L, use um bloco de parede para descontar o recuo da área livre. O total segue sendo o do retângulo externo.
+7. Resolva os conflitos em vermelho antes de clicar em **Salvar mapa**. Desfazer e refazer valem para a sessão de edição. **Retirar do mapa** preserva o cadastro, os códigos e o histórico. Excluir uma sala retira os itens dessa sala da planta. Baixe a imagem PNG da sala atual para compartilhar ou imprimir.
+
+### Leitura e permissões
+
+- **Área ocupada** soma as bases retangulares de equipamentos, paredes, balcões e pilares. **Reservada** soma entradas e faixas de circulação. **Livre** é o restante. Setores só identificam áreas. Os valores exibidos são arredondados. A área livre estimada não certifica rotas de fuga, acessibilidade nem folgas de uso. Reserve manualmente o espaço necessário para movimento e circulação.
+- A administração edita. Professores consultam a última planta salva. Para os alunos, ative **Mostrar aos alunos** e salve. O portal exibirá o mapa em **Aparelhos → Ver mapa da academia** quando não houver um aparelho selecionado nem uma sessão ativa. Compartilhe apenas nomes de ambientes e textos adequados a todos os alunos.
+- Em verde, o equipamento está livre. Azul significa uso registrado e laranja, indisponibilidade. O painel consulta os registros a cada 15 segundos enquanto aberto e visível. Não há sensores físicos. O mapa não identifica quem ocupa a máquina. Selecionar um aparelho livre abre a ficha de uso. O início exige confirmação.
+- Se outro administrador salvar primeiro, o sistema impede que você sobrescreva a versão mais recente. Exporte uma imagem dos ajustes locais, recarregue a planta e reaplique o necessário.
+
+### Atualização no Windows e Coolify
+
+O ZIP contém o projeto completo. Compare a pasta extraída com seu repositório local e faça backup antes de mesclar. Mantenha os arquivos locais de configuração e o histórico Git. Se sua base já for a Experiência Pro, as mudanças estão nestes caminhos.
+
+- app/aluno/page.tsx, app/layout.tsx, app/page.tsx, app/floor.css e app/api/floor/route.ts
+- components/workspace-nav.tsx, components/floor-editor.tsx, components/floor-stage.tsx e components/floor-draw.ts
+- lib/workspace.ts, lib/floor-plan.ts, db/schema.sql, tests/floor.mjs, package.json e README.md
+
+Confira as alterações antes de enviar. Execute os comandos em ordem, uma linha por vez. Se algum comando falhar, corrija antes de continuar.
+
+```powershell
+Set-Location -LiteralPath 'C:\Projetos\tribo-do-corpo'
+git status --short
+git branch --show-current
+git diff --stat
+```
+
+Se estiver na branch main e o projeto tiver as dependências instaladas, valide localmente com Node.js 24.
+
+```powershell
+npm run check
+npm run test:floor
+npm run build
+```
+
+Para enviar somente os arquivos desta melhoria, revise a lista antes do commit.
+
+```powershell
+git add -- app/aluno/page.tsx app/layout.tsx app/page.tsx app/floor.css app/api/floor/route.ts components/workspace-nav.tsx components/floor-editor.tsx components/floor-stage.tsx components/floor-draw.ts lib/workspace.ts lib/floor-plan.ts db/schema.sql tests/floor.mjs package.json README.md
+git diff --cached --stat
+git commit -m "Adiciona mapa interativo da academia e consulta pelo portal"
+git push origin main
+```
+
+No Coolify, confira se o commit entrou em produção. Use **Deploy** se a publicação automática estiver desativada. A inicialização cria a tabela adicional gym_floor_maps pelo mecanismo já existente do sistema. Mantenha os volumes atuais de PostgreSQL e fotos. Esta atualização não exige novos segredos, serviços ou pacotes npm em relação à Experiência Pro. Depois de publicar, confirme a gravação de uma sala, atualize a página e confira o portal com o compartilhamento desligado e ligado.
+
 ## Tribo Experiência Pro — revisão de design e usabilidade
 
 **Pacote cumulativo: `Tribo_Experiencia_Pro.zip`.** Preserva todos os módulos da Tribo Suite, as rotas existentes, os cadastros e as permissões. A revisão é de interface; não exige novas dependências, tabelas ou variáveis em relação à Suite completa.
