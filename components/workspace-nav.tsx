@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
-import {MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import {Flame,Wrench,MonitorPlay,MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
 import type {User} from "@/lib/portable-auth";
 import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
@@ -9,11 +9,13 @@ import {Logout} from "./logout";
 import {MobileNav} from "./mobile-nav";
 
 const icons:Record<Page,LucideIcon>={
+  "Mapa de calor":Flame,"Manutenção":Wrench,"Tribo TV":MonitorPlay,
   "Tribo Connect":Users,"Tribo Sign":FileText,"Tribo Insights":ChartNoAxesCombined,"Tribo Store":ShoppingBag,"Tribo Classes":CalendarDays,"Tribo Coach AI":Dumbbell,"Tribo Safe":ShieldCheck,"Tribo Multi":MapPin,
   Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,"Tribo Access":DoorOpen,"Tribo Pay":Receipt,Avaliações:ClipboardList,Treinos:Dumbbell,
   "Tribo Evolution":Award,"Tribo Rewards":Gift,"Mapa da academia":MapPinned,Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
 };
 const details:Record<Page,string>={
+  "Mapa de calor":"Uso por horário e aparelho","Manutenção":"Revisões, defeitos, custos e fornecedores","Tribo TV":"Avisos, aulas, ranking e pareamento",
   "Tribo Connect":"CRM e matrículas","Tribo Sign":"Documentos e aceites","Tribo Insights":"Indicadores e análises","Tribo Store":"Produtos, vendas e estoque","Tribo Classes":"Aulas, reservas e presença","Tribo Coach AI":"Assistente de fichas","Tribo Safe":"Backups e auditoria","Tribo Multi":"Unidades e vínculos",
   Monitor:"Relatos e acompanhamento de treinos",Hoje:"Resumo do dia",Painel:"Objetivos, treino e evolução",Alunos:"Cadastros e professores",Agenda:"Atendimentos e reavaliações",
   Frequência:"Check-in e presença","Tribo Access":"Recepção, QR de entrada e leitores","Tribo Pay":"Cobranças Pix e conciliação",Avaliações:"Medidas, relatórios e fotos",Treinos:"Fichas e exercícios","Mapa da academia":"Planta, medidas e equipamentos",Aparelhos:"Ocupação, QR e manutenção","Tribo Evolution":"Níveis técnicos, conquistas e promoções",

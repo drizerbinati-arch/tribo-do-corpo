@@ -1,6 +1,57 @@
 # Tribo do Corpo Academia — versão independente / Hostinger
 Código da academia, derivado da versão publicada no ChatGPT Sites (revisão 0e00015f), convertido para Next.js com Node.js, PostgreSQL e fotos privadas em volume Docker. Não depende de autenticação ChatGPT.
 
+## Tribo Smart | atualização completa
+
+Este pacote reúne o Mapa da Academia, os módulos anteriores e a atualização Tribo Smart. Para instalar esta versão, use as instruções desta seção. Os comandos das seções anteriores do produto ficaram abaixo para consulta. Você pode ignorá-los nesta atualização.
+
+### Publicar o pacote no Windows e no Coolify
+
+1. Guarde uma cópia do projeto local e confirme que tem um backup recuperável do PostgreSQL e das fotos. Anote o commit atualmente em produção. Preserve a pasta oculta `.git`, os arquivos `.env` locais, as variáveis e os volumes do Coolify.
+2. Extraia o ZIP em uma pasta separada. Compare o conteúdo com `C:\Projetos\tribo-do-corpo`. Mescle os arquivos na raiz do repositório, onde já está o `package.json`. Se você personalizou algum arquivo, combine as alterações antes de continuar. O pacote já inclui a planta interativa e os módulos anteriores.
+3. Abra o PowerShell no Windows e execute uma linha por vez, do início para o fim. Confira se a branch é `main` e se a lista traz somente as mudanças que você quer publicar. Use Node.js 24 para reproduzir a validação local. O comando `npm ci` reinstala as dependências locais da versão fixada no projeto.
+
+```powershell
+Set-Location -LiteralPath 'C:\Projetos\tribo-do-corpo'
+git branch --show-current
+git status --short
+npm ci
+npm run check
+npm run test:floor
+npm run test:studio
+npm run build
+```
+
+Se um comando falhar, corrija o problema antes de continuar. Se a sua base era o pacote Mapa da Academia, o comando abaixo inclui apenas os 25 arquivos desta atualização. Se sua instalação é anterior ao mapa, confira e inclua também as diferenças das versões intermediárias exibidas no `git status`. Mantenha senhas, chaves, dados pessoais, backups e arquivos de ambiente fora do Git.
+
+```powershell
+git add -- app/aluno/page.tsx app/api/gym/route.ts app/api/suite/route.ts app/api/studio/route.ts app/api/tv/route.ts app/tv/page.tsx app/layout.tsx app/page.tsx app/studio.css components/floor-draw.ts components/gym-forms.tsx components/student-workout.tsx components/workspace-nav.tsx components/smart-workout.tsx components/studio.tsx components/studio-map.tsx components/tribo-tv.tsx db/schema.sql lib/gym.ts lib/workspace.ts lib/studio.ts lib/studio-server.ts tests/studio.mjs package.json README.md
+git diff --cached --stat
+git diff --cached --check
+git commit -m "Integra Tribo Smart, mapa de calor, missoes, manutencao e TV"
+git push origin main
+git rev-parse --short HEAD
+```
+
+4. Abra o recurso de produção da Tribo do Corpo no Coolify e confirme o commit em **Deployments**. Se não houver implantação automática, use **Deploy**. Mantenha o serviço `app` na porta interna 3000, o `compose.yaml` do projeto e `APP_URL=https://tribodocorpo.tech`. Esta atualização não exige serviços, segredos ou pacotes npm adicionais em relação ao pacote Mapa da Academia.
+5. A inicialização do banco lê `db/schema.sql` e cria as tabelas `studio_service`, `studio_interval`, `studio_screen` e `studio_consent` e índices. A atualização do esquema é aditiva. Conserve o banco e os volumes existentes. Quando o recurso estiver saudável, abra o aplicativo com a conta de administração e confira as páginas indicadas abaixo.
+
+### Preparar a academia
+
+- **Administração → Acompanhamento → Mapa da academia.** Posicione cada aparelho do cadastro na sala correspondente, marque **Mostrar aos alunos** e use **Salvar mapa** se quiser exibir a planta no portal. Revise os nomes que ficarão visíveis. A autorização da TV é separada.
+- **Ficha de treino.** A equipe pode escolher, em cada exercício com aparelho, outra atividade da mesma ficha que possa ser adiantada. A opção inicial é **Aguardar o aparelho**. A sugestão exige que a alternativa ainda esteja pendente e disponível. O exercício original continua na ficha. Confira a demonstração selecionada e as orientações do professor.
+- **Portal → Treino.** O guia indica o próximo exercício, a carga anterior quando registrada, o descanso e, se houver planta compartilhada, a localização. É possível abrir o aparelho pela ficha, por QR, NFC, código ou lista. Confirme o início e salve as séries. Ao finalizar um exercício vinculado, o portal volta à ficha e atualiza a indicação seguinte. O resumo de volume considera somente valores que permitem calcular o total.
+- **Portal → Missões.** Uma presença confirmada pela equipe e uma ficha completa no mesmo dia contam como um dia de treino verificado. O objetivo de três dias na semana rende uma medalha semanal. A sequência considera dias consecutivos. Os recordes usam cargas de exercícios concluídos. Os pontos seguem as regras já configuradas no Tribo Rewards, sem um segundo crédito pela mesma ação. O aluno pode autorizar ou retirar seu apelido da TV a qualquer momento.
+- **Operação → Mapa de calor.** Escolha 7, 30 ou 90 dias. Toque no aparelho na planta ou na lista para ver o tempo, os usos e o pico por horário. A cor é relativa ao aparelho com maior tempo no período. Registros abertos contam até a consulta. A média usa sessões iniciadas e encerradas no período. Cancelamentos ficam de fora. O horário é o de Brasília. As leituras dependem dos registros feitos no aplicativo e não medem filas físicas.
+- **Operação → Manutenção.** Escolha o aparelho e use **Definir alerta** para informar o limite de horas orientado pelo fabricante. Zero desativa o alerta. O painel soma o uso registrado desde a última ordem encerrada, ou desde o primeiro registro. O filtro **Atenção** destaca o que requer verificação. Uma preventiva agendada deixa o aparelho disponível até **Bloquear e iniciar**. Um defeito bloqueia de imediato novas entradas no sistema. Se houver um uso aberto, avise a pessoa e sinalize o aparelho fisicamente. Para encerrar a ordem, finalize o uso em aberto, confirme a revisão, preencha custo, técnico e serviço realizado e escolha a próxima data se necessário. As fotos das ordens ficam no PostgreSQL, disponíveis apenas para a administração.
+- **Operação → Tribo TV.** Salve o aviso e a promoção. A TV começa com a lista de aparelhos. Para mostrar a planta, ative a opção na configuração da TV. Confira **Ver tela salva**. Só o titular pode gerar ou revogar o link de pareamento. Abra o link privado em um navegador dedicado na TV e ative a tela cheia. A chave fica nesse navegador. Substituir ou revogar o link invalida todas as telas que o utilizam. A TV consulta os dados a cada 15 segundos, alterna salas e avisos e esconde a última leitura se perder a atualização por cerca de 45 segundos. O ranking mostra somente apelidos autorizados de participantes elegíveis e os pontos do mês. O QR público abre o portal do aluno.
+
+### Conferência após a publicação
+
+Use um aluno de teste vinculado ao portal. Confira a planta em um celular, leia uma etiqueta real, registre uma série e finalize o exercício. Em um aparelho fora de uso, teste o fluxo de manutenção com a equipe e valide a disponibilidade após a liberação. Verifique o pareamento da TV e a retirada de um apelido. Se precisar reverter a publicação, interrompa novos registros, revogue o acesso da TV, registre as ordens pendentes e volte ao commit anterior pelo Coolify. Preserve os volumes e as novas tabelas. A versão anterior não aplica as regras das novas ordens.
+
+A demonstração HTML é independente e usa dados fictícios. Recarregar a página restaura o cenário. Ela não envia dados ao servidor, executa cobranças ou pareia telas.
+
 ## Mapa da academia
 
 Esta versão reúne o código do pacote Experiência Pro e a planta interativa. O editor começa com uma sala de exemplo de 12 × 8 m, vazia. O primeiro salvamento grava a planta no PostgreSQL da academia. A prévia HTML independente tem uma planta fictícia diferente e não transfere dados para o servidor.

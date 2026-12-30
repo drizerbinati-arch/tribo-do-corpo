@@ -523,3 +523,29 @@ CREATE TABLE IF NOT EXISTS gym_floor_maps (
  updated_by text NOT NULL REFERENCES auth_users(id)
 );
 
+
+-- Operação dos aparelhos, avisos e autorização de exibição.
+CREATE TABLE IF NOT EXISTS studio_service (
+ owner text NOT NULL, id uuid NOT NULL, machine text NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('preventive','defect')),
+ note text NOT NULL, due date NOT NULL, created_at timestamptz NOT NULL DEFAULT now(),
+ created_by text NOT NULL REFERENCES auth_users(id), blocked boolean NOT NULL DEFAULT false,
+ closed_at timestamptz, closed_by text REFERENCES auth_users(id),
+ resolution text, supplier text, cents integer CHECK(cents>=0), photo bytea,
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS studio_pending ON studio_service(owner,machine) WHERE closed_at IS NULL;
+CREATE INDEX IF NOT EXISTS studio_usage ON equipment_use(owner,started);
+CREATE TABLE IF NOT EXISTS studio_interval (
+ owner text NOT NULL, machine text NOT NULL, hours integer NOT NULL CHECK(hours BETWEEN 0 AND 50000),
+ PRIMARY KEY(owner,machine), FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id)
+);
+CREATE TABLE IF NOT EXISTS studio_screen (
+ owner text PRIMARY KEY REFERENCES auth_users(id), digest text UNIQUE, notice text NOT NULL DEFAULT '',
+ promo text NOT NULL DEFAULT '', show_map boolean NOT NULL DEFAULT false, version integer NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS studio_consent (
+ owner text NOT NULL, student_id text NOT NULL, user_id text NOT NULL REFERENCES auth_users(id),
+ alias text NOT NULL, enabled boolean NOT NULL, updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id)
+);

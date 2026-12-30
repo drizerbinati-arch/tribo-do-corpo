@@ -293,7 +293,7 @@ export function PlanForm({
       focus: fv(f, "focus"),
       minutes: Number(fv(f, "minutes")),
       days: f.getAll("day").map(Number),
-      exercises: ex,
+      exercises: ex.map(e=>({...e,alternativeId:e.machineId&&ex.some(t=>t.id===e.alternativeId&&t.id!==e.id&&t.machineId!==e.machineId)?e.alternativeId:undefined})),
       reviewDate:fv(f,"reviewDate")||null,
       illustrationProfile:visual==="student"?undefined:visual,
       notes: fv(f, "notes"),
@@ -408,6 +408,12 @@ export function PlanForm({
                   ))}
                 </select>
               </label>
+              {e.machineId&&<label className="wide st-approval">Tribo Smart · se o aparelho estiver ocupado
+                <select value={e.alternativeId||""} onChange={a=>update(i,{alternativeId:a.target.value||undefined})}>
+                 <option value="">Aguardar o aparelho</option>
+                 {ex.map((t,index)=>t.id!==e.id&&t.machineId!==e.machineId&&t.name.trim()?<option key={t.id} value={t.id}>Adiantar {index+1} · {t.name}</option>:null)}
+                </select><small>O aluno verá apenas a alternativa escolhida. O exercício original continuará pendente.</small>
+              </label>}
               <label className="wide">Demonstração do movimento
                 <select value={e.movementId??""} onChange={a=>update(i,{movementId:a.target.value||undefined})}>
                   <option value="">Automática · {automatic?.label||"sem correspondência"}</option>

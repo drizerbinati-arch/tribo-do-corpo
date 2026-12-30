@@ -49,7 +49,8 @@ async function insights(c:Q,o:string,from:string,to:string,unitName:string|null)
  return {total:selected.length,active:selected.filter(s=>s.membership?.status==="Ativo"&&s.membership?.due>=today()).length,atRisk:selected.filter(s=>s.risk.startsWith("Ausência")).length,attendance,receipts,finance,lead,visits,sales};
 }
 async function backupStatus(){
- try{const file=process.env.BACKUP_STATUS_FILE||"/backup-status/status.json";const st=await stat(file);if(st.size>4096)return null;const r=JSON.parse(await readFile(file,"utf8"));
+ // Status is supplied by the external backup volume at runtime.
+ try{const file=process.env.BACKUP_STATUS_FILE||"/backup-status/status.json";const st=await stat(/*turbopackIgnore: true*/ file);if(st.size>4096)return null;const r=JSON.parse(await readFile(/*turbopackIgnore: true*/ file,"utf8"));
   if(!["success","error","disabled","running"].includes(r.status))return null;return {status:r.status,at:typeof r.at==="string"?r.at:null,lastSuccess:typeof r.lastSuccess==="string"?r.lastSuccess:null,bytes:Number(r.bytes)||0};
  }catch{return null}
 }

@@ -151,6 +151,10 @@ export async function POST(req: Request) {
       console.error("Avaliação: conclusão do rascunho",(err as {code?:string}).code);return json({error:"Não foi possível concluir a avaliação. Seu rascunho permanece salvo."},500);
     }finally{c.release()}
   }
+  if(e.kind==="machine"&&e.status!=="Em manutenção"&&body.version>0){
+    const open=await database().query("SELECT 1 FROM studio_service WHERE owner=$1 AND machine=$2 AND closed_at IS NULL AND blocked",[user,e.id]);
+    if(open.rowCount)return json({error:"Conclua a ordem na Manutenção antes de liberar o aparelho."},409);
+  }
   // Check date uniqueness within the write so simultaneous requests cannot both insert.
   const sameDate =
     "SELECT 1 FROM gym_entries WHERE owner=? AND id<>? AND json_extract(payload,'$.kind')='assessment' AND json_extract(payload,'$.studentId')=? AND json_extract(payload,'$.date')=?";

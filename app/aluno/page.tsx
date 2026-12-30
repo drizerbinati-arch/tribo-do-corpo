@@ -1,4 +1,6 @@
 "use client";
+import {StudentMissions} from "@/components/smart-workout";
+import {Target as MissionIcon} from "lucide-react";
 import {FloorMap} from "@/components/floor-editor";
 import {SuitePanel} from "@/components/tribo-suite";
 import {useEffect,useRef,useState} from "react";
@@ -31,13 +33,14 @@ import {useRewardsWallet,RewardsShortcut,StudentRewards} from "@/components/rewa
 import {useStudentEvolution,EvolutionShortcut,StudentEvolution} from "@/components/evolution";
 import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
-type PortalTab="Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
+type PortalTab="Missões"|"Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
 const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Treino e evolução",key:"Treino",label:"Treino",icon:Dumbbell},
  {group:"Treino e evolução",key:"Aparelhos",label:"Aparelhos",icon:QrCode},
  {group:"Treino e evolução",key:"Evolução",label:"Evolução",icon:Activity},
  {group:"Academia",key:"Cartão",label:"Meu QR",icon:ScanLine},
  {group:"Treino e evolução",key:"Níveis",label:"Meu nível",icon:Award,description:"Tribo Evolution, conquistas e níveis"},
+ {group:"Benefícios",key:"Missões",label:"Missões",icon:MissionIcon,description:"Medalhas, recordes e Tribo TV"},
  {group:"Benefícios",key:"Rewards",label:"Rewards",icon:Gift,description:"Carteira de pontos e recompensas"},
  {group:"Minha conta",key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
  {group:"Treino e evolução",key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
@@ -224,7 +227,8 @@ export default function StudentPortal(){
    onList={active?undefined:showDirectory} onSelect={(id,kind)=>{selectMachine(id,kind);if(active)requestAnimationFrame(()=>document.querySelector(".ma-current")?.scrollIntoView({block:"start"}))}}/>:null;
  const blocked=!canUse?"Seu plano não inclui aparelhos conectados. Você pode registrar as séries na ficha.":"Seu plano está pausado. Procure a recepção.";
  const blockedStation=selected&&state(selected)!=="Disponível";
- const alternate=blockedStation&&plan?.exercises.find(e=>e.machineId!==selected?.id&&info!.machines.some(m=>m.id===e.machineId&&state(m)==="Disponível")&&!todaysSession?.items.some(i=>i.id===e.id&&i.done));
+ const blockedExercise=linked?.p.id===plan?.id?linked?.e:!needsChoice?plan?.exercises.find(e=>e.machineId===selected?.id&&!todaysSession?.items.some(i=>i.id===e.id&&i.done)):undefined;
+ const alternate=blockedStation&&plan?.exercises.find(e=>e.id===blockedExercise?.alternativeId&&e.machineId!==selected?.id&&(!e.machineId||info!.machines.some(m=>m.id===e.machineId&&state(m)==="Disponível"))&&!todaysSession?.items.some(i=>i.id===e.id&&i.done));
  const controls:PanelControls={busy,clock,rest,sounds,error,syncMessage:pendingSeries.length?syncConflict||"Séries guardadas neste aparelho. Sincronize antes de concluir.":!pwa.online?"Sem conexão. As séries podem ser registradas localmente.":undefined,startRest,stopRest:()=>setRest(null),
   async saveSeries(p,e,change,usageId){
     const date=usageId&&active?active.day:todayKey;
@@ -253,11 +257,11 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={Missões:"Minhas missões",Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
  return <><main className="portal student-portal">
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
- <MobileNav items={portalNav} primary={["Treino","Aparelhos","Evolução","Cartão"]} desktop desktopPrimary={["Treino","Aparelhos","Evolução","Acesso","Aulas","Pagamentos"]} current={tab} onSelect={navigateTab}/>
+ <MobileNav items={portalNav.filter(t=>t.key!=="Missões"||(!info.admin&&!info.student.demo))} primary={["Treino","Aparelhos","Evolução","Cartão"]} desktop desktopPrimary={["Treino","Aparelhos","Evolução","Acesso","Aulas","Pagamentos"]} current={tab} onSelect={navigateTab}/>
  <div className="portal-context"><div>
     {info.offer?.vip&&tab==="Treino"&&<span className="portal-vip"><Crown size={15}/> Membro VIP</span>}
     <h1>{portalTitles[tab]}</h1>
@@ -280,6 +284,8 @@ export default function StudentPortal(){
  record={(planId,exerciseId,kg,sets,reps,done)=>act({action:"session",planId,exerciseId,kg,sets,reps,done},done?"Exercício registrado.":"Exercício reaberto.")}
  startRest={startRest} stopRest={()=>setRest(null)}/>}
  {tab==="Treino"&&!info.admin&&<><h2 className="portal-section-heading">Minha atividade</h2><PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/></>}
+ {tab==="Missões"&&!info.admin&&!info.student.demo&&<StudentMissions refreshRewards={rewards.refresh} openWallet={()=>navigateTab("Rewards")}/>}
+ {tab==="Treino"&&!info.admin&&!info.student.demo&&<div className="st st-entry"><button onClick={()=>navigateTab("Missões")}><MissionIcon/>Missões, medalhas e recordes<ChevronRight/></button></div>}
  {tab==="Treino"&&!info.student.demo&&<div className="portal-achievements"><EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/><RewardsShortcut state={rewards} open={()=>navigateTab("Rewards")}/></div>}
  {tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
@@ -327,8 +333,13 @@ export default function StudentPortal(){
  <h2>{selected.name}</h2>
  <div className="ma-station"><span className={"pill "+(blockedStation?"orange":"green")}>{state(selected)}</span><span>Cód. {stationCode(selected.id)}</span></div>
  {!canStart?<p className="helper">{blocked}</p>:blockedStation?<div className="ma-busy">
-    <p>Este aparelho está indisponível. Escolha outro para continuar o treino.</p>
-    {alternate&&<button className="btn lime" onClick={()=>{selectMachine(alternate.machineId);setChoice(JSON.stringify([plan!.id,alternate.id]))}}>Ir para {alternate.name}<ChevronRight size={17}/></button>}
+    <p>{alternate?"Você pode adiantar o exercício autorizado pelo professor. O original continua pendente.":"Aguarde a liberação ou peça orientação ao professor."}</p>
+    {alternate&&<button className="btn lime" onClick={()=>{
+     selectMachine(alternate.machineId);
+     if(alternate.machineId){setChoice(JSON.stringify([plan!.id,alternate.id]));return}
+     setTab("Treino");
+     requestAnimationFrame(()=>{const row=Array.from(document.querySelectorAll<HTMLElement>("[data-workout-item]")).find(el=>el.dataset.workoutItem===alternate.id);row?.focus({preventScroll:true});row?.scrollIntoView({block:"center"})})
+    }}>Ir para {alternate.name}<ChevronRight size={17}/></button>}
     <button type="button" className="textbtn" onClick={()=>void refresh()}>Atualizar disponibilidade</button>
  </div>:<>
  {exerciseSelector}

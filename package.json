@@ -13,6 +13,7 @@
     "test:passkeys": "node tests/passkeys.mjs",
     "test:pay-access": "node tests/pay-access.mjs",
     "test:asaas": "node tests/asaas-integration.mjs",
+    "test:studio": "node tests/studio.mjs",
     "test:floor": "node tests/floor.mjs",
     "test:suite": "node tests/suite.mjs"
   },

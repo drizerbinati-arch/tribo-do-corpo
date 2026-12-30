@@ -1,4 +1,6 @@
 "use client";
+import {smartNext} from "@/lib/studio";
+import {TrainingGuide} from "./smart-workout";
 import {SeriesDialog,type PanelControls} from "./series-panel";
 import {previousItem,describe,kgText} from "../lib/training";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
@@ -32,7 +34,8 @@ export function StudentWorkout({allowEquipment=true,controls,scanner,studentProf
  // A sessão existente é um retrato do que foi executado; não altera a prescrição nem apaga o histórico.
  const done=(e:Exercise)=>!!session?.items.find(i=>i.id===e.id)?.done;
  const exercises=plan?.exercises||[],finished=exercises.filter(done).length,total=exercises.length;
- const progress=total?Math.round(100*finished/total):0,next=exercises.find(e=>!done(e)&&e.machineId===activeMachine)||exercises.find(e=>!done(e)&&(!e.machineId||(!occupied.includes(e.machineId)&&machines.some(m=>m.id===e.machineId&&m.status==="Disponível"))))||exercises.find(e=>!done(e)),todayIndex=weekdays(date);
+ const progress=total?Math.round(100*finished/total):0,todayIndex=weekdays(date);
+ const {first,next,waiting}=smartNext(plan,session,machines,occupied,activeMachine);
  const shown=exercises.filter(e=>filter==="all"||(filter==="done"?done(e):!done(e)));
  const otherSessions=sessions.filter(s=>s.date<=date&&s.planId===plan?.id).sort((a,b)=>b.date.localeCompare(a.date));
  const scheduled=plans.filter(p=>p.days.includes(todayIndex));
@@ -62,10 +65,11 @@ export function StudentWorkout({allowEquipment=true,controls,scanner,studentProf
   {plan?<>
    <section className="workout-dashboard"><div className="workout-hero-model" aria-hidden="true"><MotionDrawing motion={motionFor("Elevação lateral")!} profile={visualProfile} progress={.85} decorative/></div>
     <div className="workout-dashboard-main"><span className="workout-overline">{scheduled.includes(plan)?"Programado para hoje":"Ficha selecionada"}</span><h2>{plan.name}</h2><p>{plan.focus}</p><div className="workout-hero-stats"><span><Clock3 size={18}/><b>{plan.minutes}</b> min previstos</span><span><Dumbbell size={18}/><b>{total}</b> exercícios</span></div>
-     {next&&<div className="workout-next-line"><Flag size={15}/><span>Próximo: <strong>{next.name}</strong></span></div>}{next?<button className="workout-primary" disabled={busy} onClick={jumpNext}><Play size={17} fill="currentColor"/> {finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
+     {next&&<div className="workout-next-line"><Flag size={15}/><span>Próximo: <strong>{next.name}</strong></span></div>}{next?<button className="workout-primary" disabled={busy} onClick={jumpNext}><Play size={17} fill="currentColor"/> {waiting?"Ver próximo exercício":finished?"Continuar treino":"Começar treino"} <ArrowRight size={17}/></button>:<div className="workout-all-done"><CheckCircle2 size={22}/> Todos os exercícios concluídos</div>}
     </div>
     <div className="workout-progress-block"><div className="workout-ring" style={{background:`conic-gradient(#e8555a ${progress}%, rgba(255,255,255,.18) 0)`}} role="img" aria-label={progress+" por cento concluído"}><div><strong>{progress}%</strong><small>concluído</small></div></div><b>{finished} de {total} feitos</b><small>{next?total-finished+" restantes":"Ficha completa"}</small></div>
    </section>
+   <TrainingGuide first={first} next={next} waiting={waiting} stations={machines} busy={occupied} showMotion={()=>next&&setMotion(next)} jump={jumpNext} day={date} sessions={sessions} session={session} own={activeMachine} disabled={busy}/>
    {scanner}
    <details ref={weekly} className="card workout-week workout-week-details">
     <summary><CalendarDays size={19}/><span>Minha semana<small>{scheduled.length===1?"1 ficha para hoje":scheduled.length?scheduled.length+" fichas para hoje":"Sem treino agendado hoje"}</small></span>
@@ -84,7 +88,7 @@ export function StudentWorkout({allowEquipment=true,controls,scanner,studentProf
    <div className="workout-exercises">{shown.map(e=>{
     const m=machines.find(m=>m.id===e.machineId),x=session?.items.find(i=>i.id===e.id),completed=!!x?.done,using=!!m&&activeMachine===m.id,machineStatus=m?(using?"Em uso por você":occupied.includes(m.id)?"Ocupado":m.status):"",animation=motionFor(e.name,m?.name,e.movementId);
     const previous=previousItem(sessions,e,date);
-    return <article tabIndex={-1} ref={node=>{refs.current[e.id]=node}} key={e.id} className={"card workout-exercise "+(completed?"is-complete ":"")+(next?.id===e.id?"is-next":"")}>
+    return <article tabIndex={-1} data-workout-item={e.id} ref={node=>{refs.current[e.id]=node}} key={e.id} className={"card workout-exercise "+(completed?"is-complete ":"")+(next?.id===e.id?"is-next":"")}>
      <div className="exercise-main"><ExerciseThumbnail movementId={e.movementId} station={m?.name} name={e.name} profile={visualProfile} onClick={()=>setMotion(e)}/><div className="exercise-content"><div className="exercise-state"><span>{completed?<><CheckCircle2 size={14}/> Concluído</>:next?.id===e.id?<><Flag size={13}/> Próximo</>:"Exercício "+(exercises.indexOf(e)+1)}</span>{animation&&<small>{animation.area}</small>}</div><h3>{e.name}</h3><p>{m?m.name:e.machineId?"Aparelho não encontrado":"Sem aparelho vinculado"}</p>{m&&<span className={"exercise-machine-state "+(machineStatus==="Disponível"?"free":using?"using":"unavailable")}>{machineStatus}</span>}</div></div>
      <div className="exercise-metrics"><div><small>Séries</small><strong>{e.sets}</strong></div><div><small>Repetições</small><strong>{e.reps}</strong></div><div><small>Carga</small><strong>{fmt(e.kg,Number.isInteger(e.kg)?0:1)}<span> kg</span></strong></div><div><small>Descanso</small><strong>{e.rest}<span> s</span></strong></div></div>
      {completed&&x&&<div className="exercise-actual"><Check size={15}/><span>{describe(x)}</span></div>}

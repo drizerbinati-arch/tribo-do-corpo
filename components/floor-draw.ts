@@ -1,6 +1,6 @@
 import {rad,extent,rotate,qty,type Station,type Room,type Piece,type Point} from "@/lib/floor-plan";
 export type Camera={width:number;height:number;ox:number;oy:number;scale:number};
-export type DrawOptions={room:Room;stations:Station[];busy:string[];issues:Set<string>;selected:string;grid:boolean;names:boolean;editor:boolean};
+export type DrawOptions={room:Room;stations:Station[];busy:string[];issues:Set<string>;selected:string;grid:boolean;names:boolean;analytics?:boolean;editor:boolean};
 export function handle(p:Piece,cam:Camera){const delta=rotate({x:0,y:-p.h/2-25/cam.scale},p.angle);return {x:p.x+delta.x,y:p.y+delta.y}}
 export const toScreen=(p:Point,c:Camera)=>({x:c.ox+p.x*c.scale,y:c.oy+p.y*c.scale});
 export const toPlan=(p:Point,c:Camera)=>({x:(p.x-c.ox)/c.scale,y:(p.y-c.oy)/c.scale});
@@ -128,7 +128,7 @@ export function drawMap(c:Pen,cam:Camera,opts:DrawOptions){
   const m=stationsById.get(p.machine!),pos=toScreen(p,cam),b=extent(p),sel=selected===p.id;
   const color=issues.has(p.id)||!m?"#de2344":m.status!=="Disponível"?"#ed9223":inUse.has(m.id)?"#326ee0":"#0eaa80";
   const x=pos.x+b.x*s*.78,y=pos.y-b.y*s*.8;
-  dot(c,x,y,5.8,"#fff");dot(c,x,y,4.1,color);
+  if(!opts.analytics){dot(c,x,y,5.8,"#fff");dot(c,x,y,4.1,color)}
   if(names||sel){
    const n=m?.name||"Sem cadastro",sz=Math.max(10,Math.min(12,s*.2));
    c.font=font(sz);const width=c.measureText(n).width+14;

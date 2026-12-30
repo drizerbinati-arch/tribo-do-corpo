@@ -116,6 +116,7 @@ const exercise = z.object({
   id: key,
   name: short,
   machineId: z.string().max(160),
+  alternativeId: key.optional(),
   sets: number.int().min(1).max(50),
   reps: short,
   kg: number.min(0).max(2000),

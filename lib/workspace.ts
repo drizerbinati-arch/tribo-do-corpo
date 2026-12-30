@@ -7,7 +7,7 @@ export const areas=[
   ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos","Mapa da academia"]],
   ["Academia",["Gestão","Financeiro","Tribo Pay","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
   ["Comercial",["Tribo Connect","Tribo Sign","Tribo Store"]],
-  ["Operação",["Tribo Classes","Tribo Coach AI","Tribo Insights","Tribo Multi","Tribo Safe"]],
+  ["Operação",["Mapa de calor","Manutenção","Tribo TV","Tribo Classes","Tribo Coach AI","Tribo Insights","Tribo Multi","Tribo Safe"]],
   ["Conta",["Perfil"]],
 ] as const;
 export type Page=(typeof areas)[number][1][number];

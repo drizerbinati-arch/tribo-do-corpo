@@ -1,4 +1,5 @@
 "use client";
+import {StudioPanel} from "@/components/studio";
 import {FloorMap} from "@/components/floor-editor";
 import {MapPinned} from "lucide-react";
 import {SuitePanel} from "@/components/tribo-suite";
@@ -526,7 +527,7 @@ export default function Home() {
     Treinos: "Fichas de treino",
     "Tribo Evolution":"Tribo Evolution",
     "Tribo Rewards":"Tribo Rewards",
-    Aparelhos: "Aparelhos", "Mapa da academia":"Mapa da academia",
+    Aparelhos: "Aparelhos", "Mapa de calor":"Mapa de calor","Manutenção":"Manutenção","Tribo TV":"Tribo TV","Mapa da academia":"Mapa da academia",
     Gestão: "Gestão da academia",
     Relacionamento:"Relacionamento com alunos",
     Financeiro: "Financeiro",
@@ -553,7 +554,7 @@ export default function Home() {
     "Clube VIP": "Planos, ranking, premiações, equipamentos conectados e acesso dos alunos.",
     Equipe:"Gerencie contas, permissões e vínculos com os alunos.",
     Perfil:"Gerencie sua conta e senha pessoal.",
-    "Mapa da academia":"Organize o espaço e localize os aparelhos.",
+    "Mapa de calor":"Utilização","Manutenção":"Serviços","Tribo TV":"Exibição","Mapa da academia":"Organize o espaço e localize os aparelhos.",
     Aparelhos:
       "Consulte as condições e registre a verificação dos equipamentos.",
   };
@@ -564,7 +565,7 @@ export default function Home() {
           scan={()=>setScanner(true)} add={()=>open({kind:"student"})}
           mode={finder} search={setFinder} select={s=>finder==="student"?selectStudent(s.id):openPage(s.id,"Painel")}/>
         <main id="conteudo" tabIndex={-1}>
-          {page!=="Hoje"&&page!=="Mapa da academia"&&
+          {!["Hoje","Mapa da academia","Tribo TV","Manutenção","Mapa de calor"].includes(page)&&
           <div className="pagehead">
             <div>
               <h1>{titles[page]}</h1>
@@ -603,6 +604,8 @@ export default function Home() {
           ) : page==="Hoje"&&profile ? (
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+          ) : (page==="Manutenção"||page==="Mapa de calor"||page==="Tribo TV")&&isAdmin ? (
+            <StudioPanel page={page} go={go} goMap={()=>go("Mapa da academia")} changed={()=>void reload()}/>
           ) : page==="Mapa da academia"&&profile ? (
             <FloorMap editor={isAdmin} guard={dirtyMap} catalog={machines} onNew={()=>open({kind:"machine"})}/>
           ) : moduleFor(page)&&profile ? (
