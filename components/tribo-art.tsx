@@ -90,9 +90,10 @@ export function TriboArt({scene="heat"}:{scene?:Scene}){
 }
 
 
-export function MachineMark({shape}:{shape:Silhouette}){
+export function MachineMark({shape,inline=false}:{shape:Silhouette;inline?:boolean}){
  const accent="#e63344";
- return <svg className="tribo-mark" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="#263449" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+ const Tag=inline?"g":"svg";
+ return <Tag className="tribo-mark" viewBox={inline?undefined:"0 0 48 48"} aria-hidden="true" fill="none" stroke="#263449" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
   <path d="M5 40H43" stroke="#bec7d4"/>
   {shape==="treadmill"?<>
     <path d="M9 35l9-22 9-1M14 24l14-2M13 15l8-5" strokeWidth="3.5"/>
@@ -121,7 +122,7 @@ export function MachineMark({shape}:{shape:Silhouette}){
   </>:<>
     <path d="M6 37h34M11 37V8h15l9 10-4 1M19 31v6M27 30v7"/><path d="M16 18l4 10h11" strokeWidth="4" stroke={accent}/><path d="M9 23v8" strokeWidth="6"/>
   </>}
- </svg>
+ </Tag>
 }
 
 export function Medal({index,earned}:{index:number;earned:boolean}){

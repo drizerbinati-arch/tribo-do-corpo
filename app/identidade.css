@@ -161,18 +161,7 @@
  .st.st-guide .st-badge{background:#e0f6f0;color:#047562;border-radius:13px}
  .st.st-guide .st-actions button{min-height:44px;flex:1 1 auto}
  .st .st-actions button[aria-expanded=true]{background:#222c41;color:white;border-color:#222c41}
- .st-tv{background:radial-gradient(ellipse at 94% -53%,#793545,transparent 54%),#0e121e}
- .tv-floor,.tv-block{background:linear-gradient(145deg,#212b3d,#192134);border-color:#ffffff21}
- .st-tv .tv-promo{background:linear-gradient(121deg,#b40c2b,#f03045)}
- .st-tv .tv-footer{background:linear-gradient(125deg,#242f45,#1b2437)}
- .st-tv .tv-logo em{color:#ff5262}
- .st-tv .tv-on{border-color:#56ddb453;color:#79f0d6}
- .st-tv .tv-block em{color:#ffd478}
- .st-tv .tv-code img{border-radius:.5cqw}
- .st-tv .tv-key i{box-shadow:0 0 0 .2cqw #ffffff12}
- .st .st-tv svg.lucide{color:inherit}
- .st .st-tv .tv-block h3{color:white}
- .st .st-tv .tv-block p,.st .st-tv .tv-key{color:#d2daea}
+
 }
 @media screen and (hover:hover) and (pointer:fine){
  .daily .daily-stat:hover,.daily .daily-workbench-grid button:hover{border-color:#ced5df;box-shadow:0 8px 25px #1520360d;transform:translateY(-2px)}

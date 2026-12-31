@@ -1,7 +1,7 @@
 "use client";
 import {VisualOptions} from "./visual-options";
 import {useEffect,useRef,useState} from "react";
-import {Flame,Wrench,MonitorPlay,MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
+import {Handshake,BrainCircuit,ChartPie,Flame,Wrench,MonitorPlay,MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
 import type {Student} from "@/lib/gym";
 import type {User} from "@/lib/portable-auth";
 import {areas,canOpen,initials,matchesSearch,type Page} from "@/lib/workspace";
@@ -11,9 +11,9 @@ import {MobileNav} from "./mobile-nav";
 
 const icons:Record<Page,LucideIcon>={
   "Mapa de calor":Flame,"Manutenção":Wrench,"Tribo TV":MonitorPlay,
-  "Tribo Connect":Users,"Tribo Sign":FileText,"Tribo Insights":ChartNoAxesCombined,"Tribo Store":ShoppingBag,"Tribo Classes":CalendarDays,"Tribo Coach AI":Dumbbell,"Tribo Safe":ShieldCheck,"Tribo Multi":MapPin,
+  "Tribo Connect":Handshake,"Tribo Sign":FileText,"Tribo Insights":ChartNoAxesCombined,"Tribo Store":ShoppingBag,"Tribo Classes":CalendarDays,"Tribo Coach AI":BrainCircuit,"Tribo Safe":ShieldCheck,"Tribo Multi":MapPin,
   Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,"Tribo Access":DoorOpen,"Tribo Pay":Receipt,Avaliações:ClipboardList,Treinos:Dumbbell,
-  "Tribo Evolution":Award,"Tribo Rewards":Gift,"Mapa da academia":MapPinned,Aparelhos:Settings2,Gestão:ChartNoAxesCombined,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
+  "Tribo Evolution":Award,"Tribo Rewards":Gift,"Mapa da academia":MapPinned,Aparelhos:Settings2,Gestão:ChartPie,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
 };
 const details:Record<Page,string>={
   "Mapa de calor":"Uso por horário e aparelho","Manutenção":"Revisões, defeitos, custos e fornecedores","Tribo TV":"Avisos, aulas, ranking e pareamento",
@@ -31,8 +31,12 @@ export function WorkspaceNav(props:Props){
   const groups=areas.map(([name,pages])=>({name,items:pages.filter(p=>canOpen(p,profile))})).filter(g=>g.items.length);
   const items=groups.flatMap(g=>g.items.map(key=>({key,label:label(key),icon:icons[key],description:details[key],group:g.name})));
   const activeGroup=groups.find(g=>g.items.includes(page))?.name;
-  const [expanded,setExpanded]=useState<string[]>(["Rotina"]);
-  useEffect(()=>{if(activeGroup)setExpanded(old=>old.includes(activeGroup)?old:[activeGroup])},[activeGroup]);
+  const [expanded,setExpanded]=useState<string[]>([activeGroup||"Rotina"]);
+  const [lastGroup,rememberGroup]=useState(activeGroup);
+  if(lastGroup!==activeGroup){
+    rememberGroup(activeGroup);
+    if(activeGroup&&!expanded.includes(activeGroup))setExpanded([activeGroup]);
+  }
   const activePage=items.find(i=>i.key===page);
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
@@ -50,7 +54,7 @@ export function WorkspaceNav(props:Props){
       <nav aria-label="Navegação principal">{groups.filter(g=>g.name!=="Conta").map((g,i)=>{
         const visible=expanded.includes(g.name);
         const id="ws-group-"+i;
-        return <div key={g.name}><button className={"ws-group-toggle "+(g.name===activeGroup?"group-current":"")} aria-expanded={visible} aria-controls={id} onClick={()=>setExpanded(old=>old.includes(g.name)?old.filter(n=>n!==g.name):[...old,g.name])}>{g.name}<ChevronDown size={15}/></button><div id={id} className="ws-group-items" hidden={!visible}>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={page===p?"page":undefined} onClick={()=>go(p)}><Icon size={19}/>{label(p)}</button>})}</div></div>
+        return <div key={g.name}><button className={"ws-group-toggle "+(g.name===activeGroup?"group-current":"")} aria-expanded={visible} aria-controls={id} onClick={()=>setExpanded(old=>old.includes(g.name)?old.filter(n=>n!==g.name):[...old,g.name])}>{g.name}<ChevronDown size={15}/></button><div id={id} className="ws-group-items" hidden={!visible}>{g.items.map(p=>{const Icon=icons[p];return <button key={p} data-area={g.name} aria-current={page===p?"page":undefined} onClick={()=>go(p)}><Icon size={19}/>{label(p)}</button>})}</div></div>
       })}</nav>
       {profile&&<button className="ws-profile" aria-current={page==="Perfil"?"page":undefined} aria-label="Meu perfil" onClick={()=>go("Perfil")}>
         <span className="avatar">{initials(profile.name)}</span><span><strong>{profile.name}</strong><small>{profile.role==="admin"?"Administrador":"Professor"}</small></span><ArrowUpRight size={16}/>
@@ -123,5 +127,5 @@ function ModuleDirectory({groups,current,go,close}:{groups:{name:string;items:Pa
  const ref=useRef<HTMLDialogElement>(null),[query,setQuery]=useState("");
  useEffect(()=>{const d=ref.current;d?.showModal();return()=>d?.close()},[]);
  const matches=groups.map(g=>({...g,items:g.items.filter(p=>matchesSearch(label(p)+" "+details[p]+" "+g.name,query))})).filter(g=>g.items.length);
- return <dialog ref={ref} className="module-directory" aria-label="Todos os módulos" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}}><header><div><h2>Todos os módulos</h2><p>Encontre a área que precisa.</p></div><button className="iconbtn" aria-label="Fechar módulos" onClick={close}><X size={22}/></button></header><label className="module-search"><Search size={20}/><input type="search" placeholder="Buscar função ou módulo" aria-label="Buscar módulo" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="module-directory-body">{matches.map(g=><section key={g.name}><h3>{g.name}</h3><div>{g.items.map(p=>{const Icon=icons[p];return <button key={p} aria-current={current===p?"page":undefined} onClick={()=>{close();go(p)}}><span className="module-icon"><Icon size={21}/></span><span><strong>{label(p)}</strong><small>{details[p]}</small></span><ChevronRight size={17}/></button>})}</div></section>)}{!matches.length&&<div className="empty">Nenhum módulo encontrado.</div>}</div></dialog>
+ return <dialog ref={ref} className="module-directory" aria-label="Todos os módulos" onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget){const r=e.currentTarget.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}}><header><div><h2>Todos os módulos</h2><p>Encontre a área que precisa.</p></div><button className="iconbtn" aria-label="Fechar módulos" onClick={close}><X size={22}/></button></header><label className="module-search"><Search size={20}/><input type="search" placeholder="Buscar função ou módulo" aria-label="Buscar módulo" value={query} onChange={e=>setQuery(e.target.value)}/></label><div className="module-directory-body">{matches.map(g=><section key={g.name}><h3>{g.name}</h3><div>{g.items.map(p=>{const Icon=icons[p];return <button key={p} data-area={g.name} aria-current={current===p?"page":undefined} onClick={()=>{close();go(p)}}><span className="module-icon"><Icon size={21}/></span><span><strong>{label(p)}</strong><small>{details[p]}</small></span><ChevronRight size={17}/></button>})}</div></section>)}{!matches.length&&<div className="empty">Nenhum módulo encontrado.</div>}</div></dialog>
 }

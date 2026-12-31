@@ -1,62 +1,214 @@
 "use client";
-import {useEffect,useState} from "react";
-import {CalendarClock,Flame,Maximize,MonitorPlay,Radio,Trophy,X} from "lucide-react";
+import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {ArrowLeft,ArrowRight,CalendarDays,Check,CircleUserRound,Clock3,Dumbbell,Flame,Maximize,Medal,Megaphone,Minimize,MonitorPlay,Pause,Play,Radio,RefreshCw,ScanLine,Trophy,Unplug,Users,WifiOff,Wrench} from "lucide-react";
 import QRCode from "qrcode";
 import {dateText,timeText,type Broadcast} from "@/lib/studio";
-import {StudioMap} from "./studio-map";
-export function TVBoard({data:d,preview=false}:{data:Broadcast;preview?:boolean}){
- const [time,tick]=useState(d.stamp),[qr,code]=useState("");
- useEffect(()=>{const start=Date.now();tick(d.stamp);const t=setInterval(()=>tick(d.stamp+Date.now()-start),1000);return()=>clearInterval(t)},[d.stamp]);
- useEffect(()=>{let alive=true;code("");if(d.portal)void QRCode.toDataURL(d.portal,{width:230,margin:3,errorCorrectionLevel:"M"}).then(x=>{if(alive)code(x)}).catch(()=>{});return()=>{alive=false}},[d.portal]);
- const turn=Math.floor(time/15000);
- const rooms=d.plan?.rooms||[],room=rooms[turn%rooms.length],available=d.stations.filter(m=>m.status==="Disponível"&&!d.busy.includes(m.id));
- const pages=Math.max(1,Math.ceil(d.stations.length/12)),slice=turn%pages*12,challenge=d.challenges[turn%d.challenges.length];
- return <div className="st-tv">
- <div className="tv-brand"><div className="tv-logo"><MonitorPlay/><span>TRIBO <em>TV</em></span></div><span className="tv-date">{dateText(d.day)}</span><span className="tv-on"><Radio/>{preview?"PRÉVIA":"AO VIVO"}</span><strong>{new Date(time).toLocaleTimeString("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit"})}</strong></div>
- <div className="tv-deck">
- <div className="tv-floor">
-  <div className="tv-line"><div><small>APARELHOS</small><h2>{room?.name||"Na academia"}</h2></div><span className="tv-total"><b>{available.length}</b> de {d.stations.length} livres na academia</span></div>
-  {room?<StudioMap room={room} busy={d.busy} stations={d.stations}/>:<div className="tv-devices">{d.stations.slice(slice,slice+12).map(m=><div key={m.id}><i className={m.status!=="Disponível"?"off":d.busy.includes(m.id)?"in":""}/>{m.name}</div>)}{!d.stations.length&&<span>Sem aparelhos cadastrados.</span>}</div>}
-  <div className="tv-key"><span><i/>Livre</span><span><i className="in"/>Em uso</span><span><i className="off"/>Indisponível</span>{rooms.length>1&&<span>{turn%rooms.length+1} / {rooms.length}</span>}</div>
- </div>
- <div className="tv-stack">
-  <div className="tv-block"><h3><CalendarClock/>Próximas aulas</h3>{d.classes.slice(0,3).map((a,i)=><div key={i}><span>{a.name}</span><b>{a.day===d.day?"":dateText(a.day).slice(0,5)+" · "}{timeText(a.start)}</b></div>)}{!d.classes.length&&<p>Consulte a agenda no portal.</p>}</div>
-  <div className="tv-block"><h3><Trophy/>Ranking do mês</h3>{d.leaders.slice(0,3).map((m,i)=><div key={i}><em>{i+1}º</em><span>{m.alias}</span><b>{m.points} pts</b></div>)}{!d.leaders.length&&<p>Para participar, autorize seu apelido em Missões.</p>}</div>
-  <div className="tv-block tv-promo"><h3><Flame/>{challenge?"Desafio da semana":"Tribo do Corpo"}</h3>{challenge?<><strong>{challenge.title}</strong><p>{challenge.target} dias de {challenge.metric.toLowerCase()} até {dateText(challenge.end).slice(0,5)}</p></>:<p>{d.promo||"Confira suas missões no portal do aluno."}</p>}</div>
- </div>
- </div>
- <div className="tv-footer"><div><small>NA TRIBO</small><strong>{(turn%2&&d.promo?d.promo:d.notice)||d.promo||"Bom treino!"}</strong></div>{qr&&<div className="tv-code"><span>Portal do aluno<br/>Aponte a câmera</span><img src={qr} alt="QR de acesso ao portal do aluno"/></div>}</div>
- </div>
+import {preset,type Station} from "@/lib/floor-plan";
+import {chunks,messages,pagesFor,refreshMs,staleMs,status} from "@/lib/tv";
+import {MachineMark} from "./tribo-art";
+import {TVMap} from "./tv-map";
+
+const clock=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const calendar=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",weekday:"long",day:"2-digit",month:"long"});
+const colors={free:Check,busy:Users,off:Wrench};
+function Status({machine,occupied}:{machine:Station;occupied:Set<string>}) {
+  const current=status(machine,occupied),Icon=colors[current];
+  return <span className={"air-condition "+current}><Icon/>{current==="free"?"Livre":current==="busy"?"Em uso":machine.status}</span>
 }
+function Wordmark(){
+ return <div className="air-word"><img src="/tribo-do-corpo.webp" alt="Tribo do Corpo Academia" width="60" height="60"/><span>TRIBO <em>TV</em></span></div>
+}
+function PortalCode({url}:{url:string}){
+ const [qr,code]=useState("");
+ useEffect(()=>{
+  let alive=true;
+
+  if(url)void QRCode.toDataURL(url,{width:420,margin:4,errorCorrectionLevel:"M"}).then(x=>{if(alive)code(x)}).catch(()=>{});
+  return()=>{alive=false};
+ },[url]);
+ return url&&qr?<div className="air-code"><div><b><ScanLine/>Portal do aluno</b><span>Aponte a câmera</span></div><img src={qr} alt="QR Code do portal do aluno"/></div>:null;
+}
+function Equipment({d,turn,pages}:{d:Broadcast;turn:number;pages:ReturnType<typeof pagesFor>}){
+ const {occupied,free,busy,off}=useMemo(()=>{
+  const occupied=new Set(d.busy);
+  const counts={free:0,busy:0,off:0};
+  for(const m of d.stations) counts[status(m,occupied)]++;
+  return {occupied,...counts};
+ },[d]);
+ const page=turn%pages.length;
+ const {room,rows,offset}=pages[page];
+ return <section className="air-equipment">
+   <div className="air-title">
+    <h2><Dumbbell/><span>{room?.name||"Aparelhos"}</span></h2>
+    <div><span>{d.stations.length} na academia</span>{pages.length>1&&<span className="air-count">{page+1} / {pages.length}</span>}</div>
+   </div>
+   <div className="air-numbers" role="group" aria-label="Todos os aparelhos da academia">
+    <div className="free"><b>{free}</b><span><Check/>{free===1?"Livre":"Livres"}</span></div>
+    <div className="busy"><b>{busy}</b><span><Users/>Em uso</span></div>
+    <div className="off"><b>{off}</b><span><Wrench/>{off===1?"Indisponível":"Indisponíveis"}</span></div>
+    <div className="air-meter">{d.stations.length>0&&<><i className="free" style={{flex:free}}/><i className="busy" style={{flex:busy}}/><i className="off" style={{flex:off}}/></>}</div>
+   </div>
+   {rows.length?<div className={"air-zone"+(room?" mapped":"")}>
+    {room&&<TVMap room={room} rows={rows} occupied={occupied} offset={offset}/>}
+    <div className="air-list" data-count={rows.length}>
+    {rows.map((m,i)=><div key={m.id} className="air-device">
+     {room?<span className={"air-index "+status(m,occupied)}>{i+offset+1}</span>:<MachineMark shape={preset(m)[0]}/>}
+     <div><b title={m.name}>{m.name}</b><Status machine={m} occupied={occupied}/></div>
+    </div>)}
+    </div>
+   </div>:<div className="air-blank"><Dumbbell/><b>Bom treino!</b><span>Os aparelhos aparecerão aqui assim que forem cadastrados.</span></div>}
+ </section>
+}
+export function TVBoard({data:d,preview=false,offline=false,actions}:{data:Broadcast;preview?:boolean;offline?:boolean;actions?:ReactNode}){
+ const [reading,tick]=useState({stamp:d.stamp,now:d.stamp}),[turn,next]=useState(0),[paused,pause]=useState(false);
+ useEffect(()=>{
+  const start=Date.now();
+
+  const timer=setInterval(()=>tick({stamp:d.stamp,now:d.stamp+Date.now()-start}),1000);
+  return()=>clearInterval(timer);
+ },[d.stamp]);
+ useEffect(()=>{
+  if(paused||offline)return;
+  const interval=setInterval(()=>next(n=>n+1),refreshMs);
+  return()=>clearInterval(interval);
+ },[paused,offline]);
+ const time=reading.stamp===d.stamp?reading.now:d.stamp;
+ const pages=useMemo(()=>pagesFor(d),[d]);
+ const notices=messages(d);
+ const classes=chunks(d.classes,d.classes.length===4?2:3),leaders=chunks(d.leaders,d.leaders.length===4?2:3);
+ const length=Math.max(1,d.challenges.length);
+ const challenge=d.challenges[turn%length],notice=notices[turn%notices.length];
+ const hasSlides=Math.max(length,classes.length,leaders.length,notices.length,pages.length)>1;
+ function step(dir:number){
+  pause(true);
+  next(t=>Math.max(0,t+dir));
+ }
+ return <div className="air-frame"><div className="air">
+  <div className="air-head">
+   <Wordmark/>
+   <span role="status" className={"air-live"+(offline?" late":"")}>{offline?<WifiOff/>:<Radio/>}{preview?"Prévia":offline?"Sem sinal":"Ao vivo"}</span>
+   <span className="air-date">{calendar.format(time)}</span><time>{clock.format(time)}</time>
+   <div className="air-buttons">
+    {hasSlides&&<>
+     <button aria-label="Página anterior" title="Página anterior" disabled={!turn} onClick={()=>step(-1)}><ArrowLeft/></button>
+     <button aria-label={paused?"Retomar rotação":"Pausar rotação"} title={paused?"Retomar rotação":"Pausar rotação"} onClick={()=>pause(p=>!p)}>{paused?<Play/>:<Pause/>}</button>
+     <button aria-label="Próxima página" title="Próxima página" onClick={()=>step(1)}><ArrowRight/></button>
+    </>}
+    {actions}
+   </div>
+  </div>
+  <div className="air-stage">
+   <Equipment d={d} turn={turn} pages={pages}/>
+   <div className="air-rail">
+    <section className="air-agenda">
+     <h2><CalendarDays/>Próximas aulas</h2>
+     {classes.length?classes[turn%classes.length].map((a,i)=><div className="air-row" key={i}>
+      <b>{timeText(a.start)}</b><span>{a.name}</span><small>{a.day===d.day?"Hoje":dateText(a.day).slice(0,5)}</small>
+     </div>):<div className="air-empty"><Clock3/>Consulte os horários no portal.</div>}
+    </section>
+    <section className="air-rank">
+     <h2><Trophy/>Ranking do mês</h2>
+     {leaders.length?leaders[turn%leaders.length].map((m,i)=>{
+       const rank=turn%leaders.length*leaders[0].length+i+1;
+       return <div className="air-row" key={rank}><b data-podium={rank}>{rank<=3&&<Medal/>}{rank}º</b><span>{m.alias}</span><strong>{m.points.toLocaleString("pt-BR")} pts</strong></div>
+     }):<div className="air-empty"><CircleUserRound/>Para participar, autorize seu apelido em Missões.</div>}
+    </section>
+    <section className="air-goal">
+     <Flame aria-hidden="true"/>
+     <div>{challenge?"Desafio da Tribo":"Tribo do Corpo"}</div>
+     <strong>{challenge?.title||"Seu treino, seu ritmo"}</strong>
+     <span>{challenge?(challenge.target+" "+(challenge.target===1?"dia":"dias")+" de "+challenge.metric.toLowerCase()+" até "+dateText(challenge.end).slice(0,5)):"Confira suas missões no portal do aluno."}</span>
+    </section>
+   </div>
+  </div>
+  <div className="air-foot">
+   <div className="air-notice"><Megaphone/><div><span>{offline?"Última atualização às "+clock.format(d.stamp):notice.label}</span><strong>{offline?"Reconectando à academia…":notice.text}</strong></div></div>
+   <PortalCode key={d.portal} url={d.portal}/>
+  </div>
+ </div></div>
+}
+
 export function TVScreen(){
  const [token,setToken]=useState(""),[data,receive]=useState<Broadcast>(),[message,warn]=useState("Preparando a tela…");
- function disconnect(){try{localStorage.removeItem("tribo.screen")}catch{}setToken("");receive(undefined);warn("Solicite à administração um novo link de pareamento.")}
+ const [full,expand]=useState(false),[hint,instruct]=useState(""),retry=useRef(()=>{}),first=useRef(true);
+ const session=useRef("");
+ function disconnect(){
+  session.current="";
+  try{localStorage.removeItem("tribo.screen")}catch{}
+  setToken("");receive(undefined);warn("Abra um novo link de pareamento da administração.");
+ }
  useEffect(()=>{
+  if(!first.current)return;
+  first.current=false;
   const fragment=location.hash.slice(1);let key=fragment;
   if(fragment)history.replaceState(null,"",location.pathname);
   try{if(!fragment)key=localStorage.getItem("tribo.screen")||""}catch{}
-  if(!/^[a-f0-9]{64}$/.test(key)){warn("Abra o link de pareamento gerado pela administração.");return}
-  setToken(key);
+  if(!/^[a-f0-9]{64}$/.test(key)){warn("Na administração, abra Operação → Tribo TV e gere um link. Abra o link privado neste dispositivo.");return}
+  session.current=key;setToken(key);
  },[]);
  useEffect(()=>{
-  if(!token)return;let active=true,inFlight=false,last=Date.now();
+  const update=()=>expand(!!document.fullscreenElement);
+  document.addEventListener("fullscreenchange",update);update();
+  return()=>document.removeEventListener("fullscreenchange",update);
+ },[]);
+ useEffect(()=>{
+  if(!token)return;
+  let active=true,inFlight=false,last=Date.now(),expire:ReturnType<typeof setTimeout>|undefined;
+  const current=()=>active&&session.current===token;
   let ctrl:AbortController|undefined;
+  function clearOld(){
+   if(!current()||Date.now()-last<staleMs)return;
+   receive(undefined);warn("Conexão interrompida. Tentando novamente…");
+  }
   async function read(){
-   if(inFlight)return;inFlight=true;
-   ctrl=new AbortController();const timeout=setTimeout(()=>ctrl?.abort(),12000);
+   clearOld();
+   if(!current()||inFlight)return;
+   inFlight=true;
+   const request=new AbortController();ctrl=request;
+   const timeout=setTimeout(()=>request.abort(),12000);
    try{
-    const res=await fetch("/api/tv",{cache:"no-store",credentials:"omit",headers:{Authorization:"Bearer "+token},signal:ctrl.signal});
-    if(!active)return;
+    const res=await fetch("/api/tv",{cache:"no-store",credentials:"omit",headers:{Authorization:"Bearer "+token},signal:request.signal});
+    if(!current())return;
     if([401,403].includes(res.status)){disconnect();return}
     if(!res.ok)throw Error();
     const d:Broadcast=await res.json();
-    if(active){receive(d);last=Date.now();warn("");try{localStorage.setItem("tribo.screen",token)}catch{}}
-   }catch{if(active)warn("Sem atualização. Reconectando…")}finally{clearTimeout(timeout);inFlight=false}
+    if(!Number.isFinite(d.stamp)||![d.stations,d.busy,d.classes,d.challenges,d.leaders].every(Array.isArray))throw Error();
+    if(current()){
+     receive(d);last=Date.now();warn("");clearTimeout(expire);expire=setTimeout(clearOld,staleMs);
+     try{localStorage.setItem("tribo.screen",token)}catch{}
+    }
+   }catch{if(current())warn("Sem atualização. Reconectando…")}finally{clearTimeout(timeout);inFlight=false}
   }
-  void read();const t=setInterval(()=>{if(Date.now()-last>=45000){receive(undefined);warn("Conexão interrompida. Tentando novamente…")}void read()},15000);
-  return()=>{active=false;clearInterval(t);ctrl?.abort()};
+  const resume=()=>{if(!document.hidden)void read()};
+  const lost=()=>{if(current())warn("Sem rede. Verifique a conexão desta tela.")};
+  retry.current=read;
+  void read();
+  const t=setInterval(read,refreshMs);
+  window.addEventListener("online",resume);window.addEventListener("offline",lost);
+  document.addEventListener("visibilitychange",resume);
+  return()=>{
+   active=false;clearInterval(t);clearTimeout(expire);ctrl?.abort();
+   window.removeEventListener("online",resume);window.removeEventListener("offline",lost);
+   document.removeEventListener("visibilitychange",resume);
+  };
  },[token]);
- return <div className="tv-screen">{data?<TVBoard data={data}/>:<div className="tv-wait"><MonitorPlay/><h1>Tribo TV</h1><p>{message}</p></div>}
- {data&&message&&<div role="alert" className="tv-error">{message}</div>}
- {token&&<div className="tv-controls"><button title="Tela cheia" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void document.documentElement.requestFullscreen?.().catch(()=>warn("Tela cheia indisponível."))}}><Maximize/></button><button title="Desconectar esta tela" onClick={()=>{if(confirm("Remover o pareamento deste dispositivo?"))disconnect()}}><X/></button></div>}</div>
+ async function fullscreen(){
+  try{
+   if(document.fullscreenElement)await document.exitFullscreen();
+   else await document.documentElement.requestFullscreen();
+   instruct("");
+  }catch{instruct("Tela cheia indisponível neste navegador.")}
+ }
+ const actions=token&&<>
+  <button aria-label={full?"Sair da tela cheia":"Tela cheia"} title={full?"Sair da tela cheia":"Tela cheia"} onClick={fullscreen}>{full?<Minimize/>:<Maximize/>}</button>
+  <button aria-label="Desconectar esta TV" title="Desconectar esta TV" onClick={()=>{if(confirm("Remover o pareamento deste dispositivo?"))disconnect()}}><Unplug/></button>
+ </>;
+ return <main className="air-screen">
+  {data?<TVBoard data={data} offline={!!message} actions={actions}/>:<div className="air-wait">
+   <Wordmark/><div className="air-pair"><MonitorPlay/><h1>{token?"Conectando à academia":"Conecte esta TV"}</h1>
+   <p role="status">{message}</p>
+   {token&&<div className="air-buttons"><button onClick={()=>retry.current()}><RefreshCw/>Tentar novamente</button>{actions}</div>}
+   </div></div>}
+  {hint&&<button className="air-hint" onClick={()=>instruct("")}>{hint} Fechar</button>}
+ </main>
 }

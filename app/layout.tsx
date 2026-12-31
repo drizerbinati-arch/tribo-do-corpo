@@ -16,6 +16,7 @@ import "./studio.css";
 import "./identidade.css";
 import "./live.css";
 import "./journey.css";
+import "./tribo-tv.css";
 export const viewport:Viewport={width:"device-width",initialScale:1,viewportFit:"cover",themeColor:"#111521"};
 export const metadata: Metadata = {
   title: "Tribo do Corpo Academia | Gestão e desempenho",

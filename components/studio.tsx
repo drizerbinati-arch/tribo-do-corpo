@@ -1,7 +1,7 @@
 "use client";
 import {TriboArt,MachineMark} from "./tribo-art";
-import {useEffect,useMemo,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
+import {useEffect,useCallback,useRef,useState,type FormEvent,type ReactNode} from "react";
+import {Megaphone,Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
 import {dateText,elapsed,money,timeText,type Service,type Device,type Studio,type Broadcast} from "@/lib/studio";
 import {eqName,qty,preset} from "@/lib/floor-plan";
 import {IsoMap} from "./iso-map";
@@ -153,34 +153,55 @@ function Maintenance({data:d,write,loading}:Context){
 }
 function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadcast>}&Context){
  const [link,pair]=useState(""),[message,notify]=useState(""),[error,warn]=useState(""),[preview,show]=useState<Broadcast>();
- async function send(action:string,values={}){
+ const [draft,edit]=useState<Pick<Studio["sign"],"notice"|"promo"|"map">>(),[preparing,prepare]=useState(false);
+ const content=draft??d.sign;
+ const dirty=content.notice!==d.sign.notice||content.promo!==d.sign.promo||content.map!==d.sign.map;
+ const input=useRef<HTMLInputElement>(null);
+ function update(patch:Partial<typeof content>){
+  edit({...content,...patch});notify("");warn("");
+ }
+ async function openPreview(){
+  prepare(true);warn("");
+  try{
+   const current=await screen();
+   show({...current,notice:content.notice,promo:content.promo,plan:content.map?(current.plan??d.plan):null});
+  }catch{warn("Não foi possível carregar a prévia. Verifique sua conexão.")}
+  finally{prepare(false)}
+ }
+ async function send(action:string){
   if(loading)return;
   if((action==="revoke"||action==="pair"&&d.sign.enabled)&&!confirm("As telas que usam o link atual perderão o acesso. Continuar?"))return;
   notify("");warn("");
   try{
-   const {token}=await write({action,version:d.sign.version,...values});
+   const {token}=await write({action,version:d.sign.version,...(action==="screen"?{notice:content.notice,promo:content.promo,map:content.map}:{})});
    if(token)pair(location.origin+"/tv#"+token);
    if(action==="revoke")pair("");
-   notify(action==="screen"?"Conteúdo atualizado.":token?"Link gerado. Copie-o agora.":"Acesso revogado.");
+   if(action==="screen")edit(undefined);
+   notify(action==="screen"?"Conteúdo salvo. A TV recebe a alteração na próxima atualização.":token?"Link gerado. Copie-o antes de sair desta página.":"Acesso revogado.");
   }catch(e){warn((e as Error).message)}
  }
  return <>
  <div className="st-tv-settings">
- <form key={JSON.stringify([d.sign.notice,d.sign.promo,d.sign.map])} className="st-card" onSubmit={e=>{e.preventDefault();const f=new FormData(e.currentTarget);void send("screen",{notice:f.get("notice"),promo:f.get("promo"),map:f.has("map")})}}>
-  <div className="st-row"><h3>Conteúdo da tela</h3><span className={"st-pill "+(d.sign.enabled?"green":"")}>{d.sign.enabled?"Link ativo":"Sem link"}</span></div>
-  <label>Aviso da academia<textarea name="notice" rows={3} maxLength={155} defaultValue={d.sign.notice} placeholder="Horários e informações da semana"/></label>
-  <label>Promoção<textarea name="promo" rows={2} maxLength={105} defaultValue={d.sign.promo} placeholder="Novidades da academia"/></label>
-  <label className="st-tick"><input type="checkbox" name="map" defaultChecked={d.sign.map}/>Exibir planta e nomes de todas as salas na TV</label>
-  <p>Sem a planta, a tela mostra os aparelhos em lista. O QR abre o portal dos alunos.</p>
-  <div className="st-actions"><button className="st-action" disabled={loading}>Salvar conteúdo</button><button type="button" onClick={async()=>{try{show(await screen())}catch{warn("Não foi possível carregar a prévia.")}}}><MonitorPlay/>Ver tela salva</button></div>
+ <form className="st-card" onSubmit={e=>{e.preventDefault();void send("screen")}}>
+  <div className="st-row"><h3><Megaphone/>Conteúdo da TV</h3><span className={"st-pill "+(dirty?"amber":"")}>{dirty?"Rascunho":"Salvo"}</span></div>
+  <label><span>Aviso da academia <small>{content.notice.length}/155</small></span>
+   <textarea name="notice" rows={3} disabled={loading} maxLength={155} value={content.notice} onChange={e=>update({notice:e.target.value})} placeholder="Horários e informações da semana"/></label>
+  <label><span>Promoção <small>{content.promo.length}/105</small></span>
+   <textarea name="promo" rows={2} disabled={loading} maxLength={105} value={content.promo} onChange={e=>update({promo:e.target.value})} placeholder="Novidades da academia"/></label>
+  <label className="st-tick"><input type="checkbox" name="map" disabled={loading} checked={content.map} onChange={e=>update({map:e.target.checked})}/>Mostrar planta e nomes das salas</label>
+  <p>{content.map?"A TV alterna entre salas. Aparelhos fora do mapa aparecem em lista.":"A TV exibe a lista de aparelhos sem mostrar a planta."}</p>
+  <div className="st-actions"><button className="st-action" disabled={loading||!dirty}><Check/>Salvar conteúdo</button><button type="button" disabled={preparing||loading} onClick={openPreview}><MonitorPlay/>{preparing?"Carregando…":dirty?"Prévia do rascunho":"Ver prévia"}</button></div>
  </form>
- <div className="st-card"><span className="st-badge"><ShieldCheck/></span><h3>Conectar uma televisão</h3>
- <p>Abra o link em um navegador dedicado na TV. Ele dá acesso à exibição sem entrar na conta da administração. Mantenha o link privado.</p>
- <p>O conteúdo atualiza a cada 15 segundos. No ranking aparecem apenas apelidos autorizados pelo aluno em Missões.</p>
- {d.canPair?<><div className="st-actions"><button disabled={loading} onClick={()=>send("pair")}><Plus/>{d.sign.enabled?"Substituir link":"Gerar link"}</button>{d.sign.enabled&&<button disabled={loading} onClick={()=>send("revoke")}><Trash2/>Revogar acesso</button>}</div>
- {link&&<><label>Link privado<input readOnly type="password" value={link} onFocus={e=>e.currentTarget.select()}/></label><div className="st-actions"><button onClick={async()=>{try{await navigator.clipboard.writeText(link);notify("Link copiado.")}catch{warn("Selecione o link e copie manualmente.")}}}><Copy/>Copiar link</button><a href={link} target="_blank" rel="noreferrer"><ExternalLink/>Abrir TV</a></div></>}</>:<p>Somente o titular pode gerar e revogar links.</p>}</div></div>
+ <div className="st-card">
+  <div className="st-row"><h3><ShieldCheck/>Pareamento</h3><span className={"st-pill "+(d.sign.enabled?"green":"")}>{d.sign.enabled?"Link ativo":"Sem link"}</span></div>
+  <ol className="air-steps"><li>Gere um link privado para a TV.</li><li>Abra o link no navegador da televisão.</li><li>Selecione o ícone de tela cheia no topo.</li></ol>
+  <div className="air-tip"><Clock3/>A TV busca os dados a cada 15 segundos. O ranking usa apenas apelidos autorizados.</div>
+  {d.canPair?<><p>{d.sign.enabled?"Substituir ou revogar o link desconecta as TVs que o utilizam.":"Mantenha o link privado. O QR da televisão abre apenas o portal do aluno."}</p>
+  <div className="st-actions"><button disabled={loading} className={d.sign.enabled?"":"st-action"} onClick={()=>send("pair")}><Plus/>{d.sign.enabled?"Substituir link":"Gerar link"}</button>{d.sign.enabled&&<button className="air-revoke" disabled={loading} onClick={()=>send("revoke")}><Trash2/>Revogar acesso</button>}</div>
+  {link&&<><label>Link privado<input ref={input} autoComplete="off" readOnly type="password" value={link} onFocus={e=>e.currentTarget.select()}/></label><div className="st-actions"><button onClick={async()=>{try{await navigator.clipboard.writeText(link);warn("");notify("Link copiado.")}catch{input.current?.select();warn("Copie o link selecionado com Ctrl+C.")}}}><Copy/>Copiar link</button><a href={link} target="_blank" rel="noreferrer"><ExternalLink/>Abrir TV</a></div></>}</>:<p>Somente o titular pode gerar e revogar links.</p>}
+ </div></div>
  {message&&<p role="status">{message}</p>}{error&&<p role="alert">{error}</p>}
- {preview&&<Popup title="Tribo TV · prévia" close={()=>show(undefined)}><TVBoard data={preview} preview/></Popup>}
+ {preview&&<Popup title={dirty?"Prévia do rascunho · sem publicar":"Tribo TV · prévia"} close={()=>show(undefined)}><TVBoard data={preview} preview/></Popup>}
  </>;
 }
 export function StudioBoard({page,go,days,selectDays,goMap,refresh,screen,...ctx}:{page:StudioPage;go:(p:StudioPage)=>void;days:number;selectDays:(n:number)=>void;goMap:()=>void;refresh:()=>void;screen:()=>Promise<Broadcast>}&Context){
@@ -193,21 +214,25 @@ export function StudioBoard({page,go,days,selectDays,goMap,refresh,screen,...ctx
 export function StudioPanel({page,go,goMap,changed}:{page:StudioPage;go:(p:StudioPage)=>void;goMap:()=>void;changed:()=>void}){
  const [data,show]=useState<Studio>(),[days,range]=useState(30),[error,warn]=useState(""),[loading,wait]=useState(false);
  const count=useRef(0),lock=useRef(false);
- async function refresh(n=days){
+ const refresh=useCallback((n:number,signal?:AbortSignal)=>{
   const id=++count.current;
-  try{
-   const r=await fetch("/api/studio?days="+n,{cache:"no-store"});if(!r.ok)throw Error();const json=await r.json();
-   if(id===count.current){show(json);range(n);warn("")}
-  }catch{if(id===count.current)warn("Não foi possível atualizar. Confira a conexão e tente novamente.")}
- }
- useEffect(()=>{void refresh();return()=>{count.current++}},[]);
+  return fetch("/api/studio?days="+n,{cache:"no-store",signal})
+   .then(r=>{if(!r.ok)throw Error();return r.json()})
+   .then(json=>{if(!signal?.aborted&&id===count.current){show(json);range(n);warn("")}})
+   .catch(()=>{if(!signal?.aborted&&id===count.current)warn("Não foi possível atualizar. Confira a conexão e tente novamente.")});
+ },[]);
+ useEffect(()=>{
+  const ctrl=new AbortController();
+  void refresh(30,ctrl.signal);
+  return()=>ctrl.abort();
+ },[refresh]);
  async function write(body:Record<string,unknown>){
   if(lock.current)throw Error("Aguarde o salvamento.");lock.current=true;wait(true);
   try{
    const r=await fetch("/api/studio",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}),result=await r.json();
    if(!r.ok)throw Error(result.error||"Falha ao salvar.");
-   await refresh();if(body.machine)changed();return result;
+   await refresh(days);if(body.machine)changed();return result;
   }finally{wait(false);lock.current=false}
  }
- return <>{error&&<div className="st st-card" role="alert">{error}<button onClick={()=>refresh()}>Tentar novamente</button></div>}{data?<StudioBoard page={page} go={go} goMap={goMap} refresh={()=>refresh()} data={data} days={days} selectDays={n=>refresh(n)} loading={loading} write={write} screen={async()=>{const r=await fetch("/api/studio?screen=1",{cache:"no-store"});if(!r.ok)throw Error();return r.json()}}/>:!error&&<p role="status">Carregando dados da academia…</p>}</>;
+ return <>{error&&<div className="st st-card" role="alert">{error}<button onClick={()=>refresh(days)}>Tentar novamente</button></div>}{data?<StudioBoard page={page} go={go} goMap={goMap} refresh={()=>refresh(days)} data={data} days={days} selectDays={n=>refresh(n)} loading={loading} write={write} screen={async()=>{const r=await fetch("/api/studio?screen=1",{cache:"no-store"});if(!r.ok)throw Error();return r.json()}}/>:!error&&<p role="status">Carregando dados da academia…</p>}</>;
 }
