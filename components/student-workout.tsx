@@ -5,12 +5,13 @@ import {SeriesDialog,type PanelControls} from "./series-panel";
 import {previousItem,describe,kgText} from "../lib/training";
 import {useRef,useState,type FormEvent,type ReactNode} from "react";
 import {CalendarDays,Check,CheckCircle2,ChevronDown,ChevronRight,Clock3,Dumbbell,Flag,Play,QrCode,Timer,X,History,ArrowRight,Activity,Printer} from "lucide-react";
+import {StudentSettings} from "./machine-settings";
 import type {Plan,Session,Machine,IllustrationProfile} from "@/lib/gym";
 import {fmt,prettyDate,week,weekdays,workoutProfile} from "@/lib/gym";
 import {ExerciseThumbnail,MotionDialog,motionFor,MotionDrawing} from "./workout-motion";
 
 type Exercise=Plan["exercises"][number];
-type Station=Pick<Machine,"id"|"name"|"area"|"status">;
+type Station=Pick<Machine,"id"|"name"|"area"|"status"|"specs">;
 export type RestTimer={label:string;seconds:number;end:number};
 type Props={
  focusWorkout?:()=>void;allowEquipment?:boolean;controls?:PanelControls;scanner?:ReactNode;
@@ -96,6 +97,7 @@ export function StudentWorkout({focusWorkout,allowEquipment=true,controls,scanne
      {!completed&&x?.rounds&&<p className="td-started">{x.rounds.length} de {e.sets} séries salvas</p>}
      {x?.feedback&&<p className="td-prev">{x.feedback.level} · {x.feedback.readAt?"Visto pela equipe":"Relato enviado"}</p>}
      {previous?.item&&<p className="exercise-previous"><History size={14}/> Última sessão · {kgText(previous.item.kg)} · {prettyDate(previous.date)}</p>}
+     <StudentSettings compact spec={m?.specs} settings={e.settings} kg={e.kg}/>
      {e.guide&&<details className="exercise-guide"><summary>Orientação do professor <ChevronDown size={16}/></summary><p>{e.guide}</p></details>}
      <div className="exercise-buttons">
       {controls&&!using&&<button type="button" className={"btn compact "+(completed||allowEquipment&&m&&!x?.rounds?"outline":"lime")} disabled={busy} onClick={()=>{focusWorkout?.();setEditing("");log(e.id)}}><Dumbbell size={16}/>{completed?"Resultado e feedback":x?.rounds?"Continuar séries":"Série por série"}</button>}
@@ -116,7 +118,7 @@ export function StudentWorkout({focusWorkout,allowEquipment=true,controls,scanne
    {otherSessions.length>0&&<section className="card workout-history"><div className="workout-section-title"><h3><History size={18}/> Histórico desta ficha</h3></div>{otherSessions.slice(0,12).map(s=><div key={s.id}><button type="button" aria-expanded={history===s.id} onClick={()=>setHistory(history===s.id?"":s.id)}><div><strong>{prettyDate(s.date,true)}</strong><small>{s.items.filter(i=>i.done).length} de {s.items.length} exercícios concluídos</small></div><ChevronDown size={18}/></button>{history===s.id&&<div className="workout-history-items">{s.items.map(i=><p key={i.id}><span>{i.done?"✓ ":"○ "}{i.name}</span><b>{i.done||i.rounds?describe(i):"Pendente"}</b></p>)}</div>}</div>)}</section>}
   </>:<div className="card workout-empty"><Dumbbell size={38}/><h3>Sua ficha ainda não foi criada</h3><p>Peça ao professor para cadastrar sua rotina de treino.</p></div>}
   {!plan&&scanner}
-  {controls&&selected&&plan&&<SeriesDialog {...controls} key={plan.id+selected.id+date} plan={plan} exercise={selected} sessions={sessions} day={date} profile={visualProfile} station={machines.find(m=>m.id===selected.machineId)?.name} onFinished={()=>{log("");setFilter("all");window.scrollTo(0,0)}} onClose={()=>log("")}/>}
+  {controls&&selected&&plan&&<SeriesDialog {...controls} spec={machines.find(m=>m.id===selected.machineId)?.specs} key={plan.id+selected.id+date} plan={plan} exercise={selected} sessions={sessions} day={date} profile={visualProfile} station={machines.find(m=>m.id===selected.machineId)?.name} onFinished={()=>{log("");setFilter("all");window.scrollTo(0,0)}} onClose={()=>log("")}/>}
   {motion&&<MotionDialog movementId={motion.movementId} station={machines.find(m=>m.id===motion.machineId)?.name} key={motion.id} name={motion.name} guide={motion.guide} profile={visualProfile} onClose={()=>setMotion(null)}/>}
  </section>
 }

@@ -1047,6 +1047,7 @@ export default function Home() {
       {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
       {cardStudent&&<Modal key={"card-"+cardStudent.id} title="Cartão digital do aluno" onClose={()=>setCardStudent(null)}><StudentCard key={cardStudent.id} studentId={cardStudent.id} name={cardStudent.name} admin/></Modal>}
       {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy}/></Modal>}
+      {dlg?.kind==="machine"&&!student&&isAdmin&&<Modal title={dlg.value?"Configurar aparelho":"Novo aparelho"} onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<MachineForm value={dlg.value} save={persist} busy={busy}/></Modal>}
       {dlg && student && (
         <Modal
           key={dlg.kind + "-" + (dlg.value?.id || "new")}
@@ -1067,7 +1068,7 @@ export default function Home() {
                       : "Nova avaliação física"
                     : dlg.kind === "machine"
                       ? dlg.value
-                        ? "Verificar aparelho"
+                        ? "Configurar aparelho"
                         : "Novo aparelho"
                       : dlg.value.name + " · Sessão"
           }

@@ -95,7 +95,74 @@ const assessment = z.object({
     measure,
   ),
 });
+// Cadastro técnico em cm e kg. Mantém compatibilidade com o acervo anterior.
+export const controls = ["Banco","Encosto","Polia","Apoio de pernas","Apoio de braços","Plataforma","Limitador","Guidão","Selim","Rolo","Alavanca"] as const;
+const units = ["posição","cm","°"] as const;
+const decimal = number.refine(x=>Math.abs(x*100-Math.round(x*100))<1e-7,"Use até duas casas decimais.");
+const physical = number.positive().max(10000).and(decimal).optional();
+const dim = number.min(10).max(10000).and(decimal).optional();
+const reading = number.min(-360).max(10000).and(decimal);
+const control = z.object({part:z.enum(controls),unit:z.enum(units)});
+export const machineSetting = control.extend({value:reading});
+const ranges = control.extend({min:reading,max:reading,step:physical});
+export type Setting=z.infer<typeof machineSetting>;
+export type Scale={levels?:number[];min:number;max:number;step?:number};
+export type Adjustment=z.infer<typeof ranges>;
+export const numPT=(n:number)=>n.toLocaleString("pt-BR",{maximumFractionDigits:2});
+export const ticks=(x:number)=>Math.round(x*100);
+export function onScale(x:number,s:Scale){
+ if(s.levels)return s.levels.includes(x);
+ return Number.isFinite(x)&&Math.abs(x*100-ticks(x))<1e-7&&x>=s.min&&x<=s.max&&(!s.step||(ticks(x)-ticks(s.min))%ticks(s.step)===0);
+}
+export function nextTick(x:number,s:Scale,dir:1|-1){
+ if(!Number.isFinite(x))return undefined;
+ if(s.levels)return dir===1?s.levels.find(v=>v>x):[...s.levels].reverse().find(v=>v<x);
+ if(!s.step)return undefined;
+ const units=(ticks(x)-ticks(s.min))/ticks(s.step);
+ const value=(ticks(s.min)+(dir===1?Math.floor(units)+1:Math.ceil(units)-1)*ticks(s.step))/100;
+ return onScale(value,s)?value:undefined;
+}
+export function rangeLabel(s:Scale,unit:string){
+ const label=unit==="posição"?"":unit==="°"?"°":" "+unit;
+ return numPT(s.min)+"–"+numPT(s.max)+label+(s.levels?" · "+s.levels.length+" cargas":s.step?" · passo "+numPT(s.step)+label:"");
+}
+export const specsSchema=z.object({
+ width:dim,depth:dim,height:dim,mass:physical,capacity:physical,
+ load:z.object({levels:z.array(number.min(0).max(2000).and(decimal)).min(2).max(150).optional(),min:number.min(0).max(2000).and(decimal),max:number.positive().max(2000).and(decimal),step:physical}).optional(),
+ adjust:z.array(ranges).max(controls.length)
+}).superRefine((spec,ctx)=>{
+ const fail=(message:string)=>ctx.addIssue({code:"custom",message});
+ const list=spec.load?.levels;
+ if(list&&(spec.load!.step!=null||list[0]!==spec.load!.min||list.at(-1)!==spec.load!.max||list.some((n,i)=>i>0&&n<=list[i-1])))
+  fail("Use cargas diferentes em ordem crescente e sem passo fixo.");
+ if(new Set(spec.adjust.map(x=>x.part)).size!==spec.adjust.length)fail("Cada regulagem pode ser cadastrada uma vez.");
+ for(const s of [...spec.adjust,...(spec.load?[spec.load]:[])]){
+  const name="part" in s?s.part:"Carga";
+  if(s.min>=s.max)fail(name+" · o máximo deve superar o mínimo.");
+  else if(!onScale(s.max,s))fail(name+" · o passo precisa alcançar o valor máximo a partir do mínimo.");
+  if("unit" in s){
+   if(s.unit!=="°"&&s.min<0)fail(name+" · use valores positivos ou zero.");
+   if(s.unit==="°"&&s.max>360)fail(name+" · o limite é 360°.");
+   if(s.unit==="posição"&&![s.min,s.max,s.step??1].every(Number.isInteger))fail(name+" · use posições inteiras.");
+  }
+ }
+});
+export type Specs=z.infer<typeof specsSchema>;
+export function validSetting(x:Setting,spec?:Specs){
+ const s=spec?.adjust.find(a=>a.part===x.part&&a.unit===x.unit);
+ return !!s&&onScale(x.value,s)&&(x.unit!=="posição"||Number.isInteger(x.value));
+}
+export function setupIssue(kg:number,settings:Setting[]|undefined,spec?:Specs){
+ const bad=settings?.find(x=>!validSetting(x,spec));
+ if(bad)return bad.part+" fora das regulagens do aparelho.";
+ if(spec?.load&&!onScale(kg,spec.load))return "Carga fora da escala de "+rangeLabel(spec.load,"kg")+".";
+ return "";
+}
+export function settingText(x:Setting){
+ return x.part+" "+(x.unit==="posição"?"nº ":"")+numPT(x.value)+(x.unit==="posição"?"":x.unit==="°"?"°":" cm");
+}
 const machine = z.object({
+  specs:specsSchema.optional(),
   kind: z.literal("machine"),
   id: key,
   name: short,
@@ -113,6 +180,7 @@ const machine = z.object({
     .max(500),
 });
 const exercise = z.object({
+  settings:z.array(machineSetting).max(controls.length).refine(xs=>new Set(xs.map(x=>x.part)).size===xs.length).optional(),
   id: key,
   name: short,
   machineId: z.string().max(160),

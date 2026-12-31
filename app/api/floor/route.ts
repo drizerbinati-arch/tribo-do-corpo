@@ -25,7 +25,7 @@ export async function GET(req:Request){
  if(u.role!=="admin"&&(!r||u.role==="student"&&!r.plan.shared))return reply({plan:null,version:0,occupied:[]});
  const [busy,devices]=await Promise.all([
   db.query("SELECT DISTINCT machine_id FROM equipment_use WHERE owner=$1 AND ended IS NULL",[u.owner]),
-  db.query("SELECT id,payload::jsonb->>'name' AS name,payload::jsonb->>'area' AS area,payload::jsonb->>'status' AS status FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='machine' ORDER BY name,id",[u.owner])
+  db.query("SELECT id,payload::jsonb->>'name' AS name,payload::jsonb->>'area' AS area,payload::jsonb->>'status' AS status,jsonb_strip_nulls(jsonb_build_object('width',payload::jsonb#>'{specs,width}','depth',payload::jsonb#>'{specs,depth}','height',payload::jsonb#>'{specs,height}')) AS specs FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='machine' ORDER BY name,id",[u.owner])
  ]);
  const ids=new Set(r?.plan.rooms.flatMap(x=>x.items.map(i=>i.machine))||[]);
  const stations=devices.rows.filter(m=>u.role==="admin"||ids.has(m.id));

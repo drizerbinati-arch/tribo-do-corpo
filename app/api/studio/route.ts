@@ -14,7 +14,7 @@ const request=z.discriminatedUnion("action",[
  z.object({action:z.literal("open"),machine,kind:z.enum(["preventive","defect"]),due:date,note:text,photo:z.string().max(1500000).optional()}),
  z.object({action:z.literal("block"),machine,order}),
  z.object({action:z.literal("close"),machine,order,resolution:text,cents:z.number().int().min(0).max(999999999),supplier:z.string().trim().max(100),next:date.nullable()}),
- z.object({action:z.literal("screen"),notice:z.string().trim().max(155),promo:z.string().trim().max(105),map:z.boolean(),version}),
+ z.object({action:z.literal("screen"),theme:z.enum(["dark","light","auto"]).optional(),notice:z.string().trim().max(155),promo:z.string().trim().max(105),map:z.boolean(),version}),
  z.object({action:z.literal("pair"),version}),
  z.object({action:z.literal("revoke"),version})
 ]);
@@ -37,7 +37,7 @@ export async function GET(req:Request){
    return new Response(new Uint8Array(photo),{headers:{...noStore,"Content-Type":"image/webp","X-Content-Type-Options":"nosniff"}});
   }
   if(p.has("screen")){
-   const settings=(await database().query("SELECT notice,promo,show_map FROM studio_screen WHERE owner=$1",[u.owner])).rows[0];
+   const settings=(await database().query("SELECT notice,promo,show_map,theme FROM studio_screen WHERE owner=$1",[u.owner])).rows[0];
    return answer(await screenData(u.owner,settings??{notice:"",promo:"",show_map:false}));
   }
   const days=Number(p.get("days"));
@@ -78,7 +78,7 @@ export async function POST(req:Request){
    await db.query("INSERT INTO studio_screen(owner) VALUES($1) ON CONFLICT DO NOTHING",[o]);
    if(b.action==="pair")token=randomBytes(32).toString("hex");
    const written=b.action==="screen"?
-    await db.query("UPDATE studio_screen SET notice=$3,promo=$4,show_map=$5,version=version+1 WHERE owner=$1 AND version=$2",[o,b.version,b.notice,b.promo,b.map]):
+    await db.query("UPDATE studio_screen SET notice=$3,promo=$4,show_map=$5,theme=COALESCE($6::text,theme),version=version+1 WHERE owner=$1 AND version=$2",[o,b.version,b.notice,b.promo,b.map,b.theme??null]):
     await db.query("UPDATE studio_screen SET digest=$3,version=version+1 WHERE owner=$1 AND version=$2",[o,b.version,token?hashToken(token):null]);
    if(!written.rowCount)throw new Reject("Outra pessoa alterou a tela. Atualize antes de editar.");
    entity="tv";

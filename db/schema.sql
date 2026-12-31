@@ -599,3 +599,6 @@ CREATE TABLE IF NOT EXISTS live_line (
   FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS live_line_order ON live_line(owner,machine,ticket);
+
+ALTER TABLE studio_screen ADD COLUMN IF NOT EXISTS theme text NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark','light','auto'));
+ALTER TABLE live_fit ADD COLUMN IF NOT EXISTS positions jsonb NOT NULL DEFAULT '[]'::jsonb;

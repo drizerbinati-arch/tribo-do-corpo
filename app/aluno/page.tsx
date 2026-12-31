@@ -1,6 +1,7 @@
 "use client";
 import {LiveProvider,LiveTools,LiveNotices} from "@/components/tribo-live";
 import {VisualOptions} from "@/components/visual-options";
+import {StudentSettings} from "@/components/machine-settings";
 import {MachineMark} from "@/components/tribo-art";
 import {preset} from "@/lib/floor-plan";
 import {StudentMissions} from "@/components/smart-workout";
@@ -60,7 +61,7 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Minha conta",key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
  {group:"Minha conta",key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
-type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
+type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status"|"specs">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
  const [motion,setMotion]=useState(false);
  const profile=workoutProfile(student.illustrationProfile,plan.illustrationProfile);
@@ -341,9 +342,9 @@ export default function StudentPortal(){
  {tag&&tag!==active.machineId?<div className="club-panel"><p role="alert">Esta etiqueta não corresponde ao aparelho em uso. Leia a etiqueta de {currentMachine?.name} ou volte ao uso atual.</p><button className="btn outline" onClick={()=>selectMachine(active.machineId)}>Voltar ao uso atual</button></div>:<div className="club-panel">
  <p className="helper">{tag===active.machineId?"Aparelho confirmado. ":"Presença confirmada. "}{linked&&!alreadyDone?"Registre as séries e confirme a conclusão para liberar o aparelho.":"Confira os dados e confirme a finalização."}</p>
  {exerciseSelector}
- {(!linked||alreadyDone)&&<LiveTools key={active.id} machine={active.machineId} active/>}
+ {(!linked||alreadyDone)&&<LiveTools spec={currentMachine?.specs} key={active.id} machine={active.machineId} active/>}
  {linked&&!alreadyDone?<SeriesPanel {...controls} key={active.id+linked.key} day={active.day} plan={linked.p} exercise={linked.e} sessions={sessions}
-   usageId={active.id} remaining={remaining} profile={workoutProfile(info.student.illustrationProfile,linked.p.illustrationProfile)} station={currentMachine?.name}/>:
+   spec={currentMachine?.specs} usageId={active.id} remaining={remaining} profile={workoutProfile(info.student.illustrationProfile,linked.p.illustrationProfile)} station={currentMachine?.name}/>:
  <form className="club-form" key={active.id} onSubmit={async ev=>{
    ev.preventDefault();
    const f=new FormData(ev.currentTarget);
@@ -364,7 +365,7 @@ export default function StudentPortal(){
  <small>{source==="Link"?"Etiqueta QR / NFC":source==="Lista"?"Seleção manual":source+" identificado"} · {selected.area}</small>
  <h2>{selected.name}</h2>
  <div className="ma-station"><span className={"pill "+(blockedStation?"orange":"green")}>{state(selected)}</span><span>Cód. {stationCode(selected.id)}</span></div>
- {canStart&&selected.status==="Disponível"&&<LiveTools key={selected.id} machine={selected.id} busy={!!blockedStation}/>}
+ {canStart&&selected.status==="Disponível"&&<LiveTools spec={selected.specs} key={selected.id} machine={selected.id} busy={!!blockedStation}/>}
  {!canStart?<p className="helper">{blocked}</p>:blockedStation?<div className="ma-busy">
     <p>{alternate?"Você pode adiantar o exercício autorizado pelo professor. O original continua pendente.":"Aguarde a liberação ou peça orientação ao professor."}</p>
     {alternate&&<button className="btn lime" onClick={()=>{
@@ -376,6 +377,7 @@ export default function StudentPortal(){
     <button type="button" className="textbtn" onClick={()=>void refresh()}>Atualizar disponibilidade</button>
  </div>:<>
  {exerciseSelector}
+ {linked&&<StudentSettings spec={selected.specs} settings={linked.e.settings} kg={linked.e.kg}/>}
  {linked&&<MachineBrief station={selected.name} key={linked.key} student={info.student} plan={linked.p} exercise={linked.e}/>}
  {!linked&&!needsChoice&&<p className="helper">{matching.length&&!availableExercises.length?"Os exercícios desta estação já foram concluídos. ":""}Este uso ficará no histórico do aparelho, sem alterar a ficha.</p>}
  <button className="btn lime" disabled={busy||needsChoice} onClick={async()=>{

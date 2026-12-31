@@ -9,12 +9,15 @@ const color={free:"#07987e",busy:"#3465db",off:"#df701b",active:"#e52747"};
 const proj=(x:number,y:number,z=0)=>[(x-y)*.866,(x+y)*.5-z];
 const point=(p:Point)=>proj(p.x,p.y).join(",");
 const steel="#485775",ink="#25314b",rubber="#151e33",pad="#e43a50",silver="#97a9c3";
-function Model({p,accent}:{p:Piece;accent:string}){
+// Alturas de referência dos desenhos em metros, antes de aplicar a medida do fabricante.
+const reference={treadmill:1.265,rack:1,bike:1.09,press:1.25,bench:1.16,row:.87,cable:1.61,station:1.61};
+function Model({p,accent,height}:{p:Piece;accent:string;height?:number}){
  const {w,h,shape}=p;
+ const vertical=height?height/reference[shape]:1;
  // Modelo local normalizado. Cada vértice é girado e projetado no sistema da sala.
  function xyz(x:number,y:number,z:number){
   const v=rotate({x:(x-.5)*w,y:(y-.5)*h},p.angle);
-  return proj(p.x+v.x,p.y+v.y,z);
+  return proj(p.x+v.x,p.y+v.y,z*vertical);
  }
  function beam(x:number,y:number,z:number,a:number,b:number,c:number,r=.07,fill=steel){
   const [x1,y1]=xyz(x,y,z),[x2,y2]=xyz(a,b,c);
@@ -74,6 +77,9 @@ export function IsoMap({room,stations,busy,selected,select,fixed=false}:Props){
  const doors=room.items.filter(i=>i.kind==="door"),entrance=doors.find(i=>i.id===door)||doors[0];
  const route=useMemo(()=>current?.machine?routeTo(room,current.machine,entrance?.id):[],[room,current,entrance]);
  const m=new Map(stations.map(i=>[i.id,i]));
+ const height=(p:Piece)=>(m.get(p.machine!)?.specs?.height??0)/100;
+ const pin=(p:Piece)=>Math.max(1.9,height(p)+.35);
+ const top=Math.max(2.5,...machines.map(p=>pin(p)+.7));
  const mark=(p:Piece)=>p.machine===current?.machine?color.active:m.get(p.machine!)?.status!=="Disponível"?color.off:busy.includes(p.machine!)?color.busy:color.free;
  const name=(p:Piece)=>m.get(p.machine!)?.name||"Aparelho sem cadastro";
  const choose=(p:Piece)=>{if(fixed)return;set(p.machine!);select?.(p.machine!)};
@@ -90,7 +96,7 @@ export function IsoMap({room,stations,busy,selected,select,fixed=false}:Props){
   </div>
   <div className="lv-mapview" tabIndex={0} aria-label="Vista isométrica da sala">
    <div style={{width:100*zoom+"%",height:100*zoom+"%"}}>
-    <svg viewBox={[-h*.866-.65,-2.5,s*.866+1.3,s*.5+3.45].join(" ")} aria-label={"Planta de "+room.name} role="img">
+    <svg viewBox={[-h*.866-.65,-top,s*.866+1.3,s*.5+top+.95].join(" ")} aria-label={"Planta de "+room.name} role="img">
      <defs><linearGradient id={id} x1="0" x2="0.9" y1="0" y2="1"><stop stopColor="#fff"/><stop offset="1" stopColor="#d9e5f4"/></linearGradient></defs>
      <polygon points={corners} transform="translate(0 .25)" fill="#9dabc3" stroke="#92a2bc" strokeWidth=".09"/>
      <polygon points={corners} fill={"url(#"+id+")"} stroke="#8094af" strokeWidth=".05"/>
@@ -99,11 +105,11 @@ export function IsoMap({room,stations,busy,selected,select,fixed=false}:Props){
      {route.length>0&&<><polyline points={route.map(point).join(" ")} fill="none" stroke="white" strokeWidth=".24" strokeLinejoin="round"/><polyline className="lv-trail" points={route.map(point).join(" ")} fill="none" stroke="#d61838" strokeWidth=".14" strokeLinecap="round" strokeLinejoin="round" strokeDasharray=".18 .2"/></>}
      {parts.map(p=><g key={p.id} onClick={p.machine?()=>choose(p):undefined} style={{cursor:p.machine&&!fixed?"pointer":"default"}}>
       <title>{p.machine?name(p):p.label}</title>
-      <Model p={p} accent={mark(p)}/>
+      <Model height={p.machine?height(p):undefined} p={p} accent={mark(p)}/>
       {p.machine&&<polygon points={base(p)} fill="transparent" stroke={mark(p)} strokeWidth={p===current?.115:.042}/>}
      </g>)}
-     {machines.map(p=><g key={p.id} transform={"translate("+proj(p.x,p.y,p===current?1.9:.12).join(" ")+")"} style={{cursor:fixed?"default":"pointer"}} onClick={()=>choose(p)}>
-      {current===p&&<path d="M0 0V1.8" stroke="#dd193f" strokeWidth=".065"/>}
+     {machines.map(p=><g key={p.id} transform={"translate("+proj(p.x,p.y,p===current?pin(p):.12).join(" ")+")"} style={{cursor:fixed?"default":"pointer"}} onClick={()=>choose(p)}>
+      {current===p&&<path d={"M0 0V"+(pin(p)-.1)} stroke="#dd193f" strokeWidth=".065"/>}
       <circle r={current===p?k*1.22:k*.48} stroke="white" strokeWidth={k*.14} fill={mark(p)}/>
       {current===p&&<path d="M-.34 -.05 L-.08 .25 .42 -.34" stroke="white" strokeWidth=".16" fill="none" transform={"scale("+k*1.6+")"}/>}
      </g>)}
@@ -114,6 +120,7 @@ export function IsoMap({room,stations,busy,selected,select,fixed=false}:Props){
   {machines.length?<div className="lv-row lv-destination"><MapPin size={18}/><select disabled={fixed} aria-label="Destino na sala" value={current?.machine||""} onChange={e=>{const obj=machines.find(p=>p.machine===e.target.value);if(obj)choose(obj)}}>
    <option disabled value="">Escolha um aparelho</option>{machines.map(p=><option key={p.id} value={p.machine}>{name(p)} · {m.get(p.machine!)?.status!=="Disponível"?"Indisponível":busy.includes(p.machine!)?"Em uso":"Livre"}</option>)}
   </select></div>:<small>Adicione um aparelho à planta para traçar um caminho.</small>}
+  {current&&<small>Base no mapa · {qty(current.w,4)} × {qty(current.h,4)} m{height(current)>0?" · Altura "+qty(height(current),4)+" m":" · Altura ilustrativa"}</small>}
   {current&&doors.length>1&&<select aria-label="Entrada de partida" value={entrance?.id} onChange={e=>entry(e.target.value)}>{doors.map((d,i)=><option value={d.id} key={d.id}>{d.label} {i+1}</option>)}</select>}
   {current&&<div className="lv-path"><Route size={16}/><small>{!entrance?"Esta sala ainda não tem uma entrada marcada.":!route.length?"Não foi encontrado caminho livre na planta. Confira o espaço no salão.":"Trajeto estimado a partir de "+entrance.label+". Confira a passagem no local."}</small></div>}
  </div>

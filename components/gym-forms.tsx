@@ -1,4 +1,5 @@
 "use client";
+import {SpecEditor,fromSpecs,parseSpecs,Prescription} from "./machine-settings";
 import {
   useEffect,
   useRef,
@@ -177,6 +178,7 @@ export function MachineForm({
   save,
   busy,
 }: { value?: Machine } & Props) {
+  const [technical,configure]=useState(()=>fromSpecs(value?.specs));
   const [qr,setQr]=useState(""),[qrError,setQrError]=useState("");
   async function makeQr(){
     if(!value)return;
@@ -187,6 +189,8 @@ export function MachineForm({
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
     const status = fv(f, "status") as Machine["status"];
+    const parsed=parseSpecs(technical);
+    if(parsed.error){ev.currentTarget.querySelector<HTMLElement>(".mc-error")?.scrollIntoView({block:"center"});return}
     const check = { date: today(), status, note: fv(f, "note") };
     await save({
       kind: "machine",
@@ -195,12 +199,20 @@ export function MachineForm({
       area: fv(f, "area"),
       status,
       nextCheck: fv(f,"nextCheck")||null,
-      checks: [...(value?.checks || []), check],
+      specs:parsed.value,
+      checks: (status!==(value?.status??"Disponível")||check.note||f.has("verified"))?[...(value?.checks||[]),check]:value?.checks??[],
     });
   }
   return (
-    <form onSubmit={submit}>
+    <form onSubmit={submit} className="mc-editor">
       <div className="formgrid">
+        <div role="group" className="wide mc-jump" aria-label="Seções do aparelho">
+        {(["Medidas","Carga","Regulagens","Manutenção"] as const).map((label,i)=><button type="button" key={label} onClick={ev=>{
+          const form=ev.currentTarget.form;
+          const anchor=form?.querySelectorAll<HTMLElement>(".mc-head,.sectionline")[i];
+          anchor?.scrollIntoView({block:"start"});
+          if(anchor){anchor.tabIndex=-1;anchor.focus({preventScroll:true})}
+        }}>{label}</button>)}</div>
         <label className="wide">
           Nome do aparelho
           <input
@@ -227,6 +239,9 @@ export function MachineForm({
             ))}
           </select>
         </label>
+        <SpecEditor draft={technical} change={configure}/>
+        <h3 className="wide sectionline">Manutenção</h3>
+        <label className="wide mc-check"><input type="checkbox" name="verified"/>Registrar verificação hoje</label>
         <label className="wide">Próxima verificação<input name="nextCheck" type="date" defaultValue={value?.nextCheck??""}/></label>
         <label className="wide">
           Observações da verificação
@@ -250,7 +265,7 @@ export function MachineForm({
       </div>
       <Footer
         busy={busy}
-        label={value ? "Registrar verificação" : "Cadastrar aparelho"}
+        label={value ? "Salvar aparelho" : "Cadastrar aparelho"}
       />
     </form>
   );
@@ -300,7 +315,7 @@ export function PlanForm({
     });
   }
   return (<>
-    <form onSubmit={submit}>
+    <form className="mc-workout" onSubmit={submit}>
       <div className="formgrid">
         <label>
           Nome da ficha
@@ -397,7 +412,7 @@ export function PlanForm({
                 Aparelho
                 <select
                   value={e.machineId}
-                  onChange={(a) => update(i, { machineId: a.target.value })}
+                  onChange={(a) => update(i, { machineId: a.target.value,settings:undefined })}
                 >
                   <option value="">Peso livre</option>
                   {machines.map((m) => (
@@ -446,7 +461,7 @@ export function PlanForm({
                       type={k === "reps" ? "text" : "number"}
                       min={min}
                       max={max || undefined}
-                      step={k === "kg" ? ".1" : "1"}
+                      step={k === "kg" ? ".01" : "1"}
                       maxLength={90}
                       value={e[k]}
                       onChange={(a) =>
@@ -463,6 +478,7 @@ export function PlanForm({
                   </label>
                 ))}
               </div>
+              <Prescription setKg={kg=>update(i,{kg})} spec={machines.find(m=>m.id===e.machineId)?.specs} settings={e.settings} kg={e.kg} set={settings=>update(i,{settings})}/>
             </div>
           </div>
         )})}

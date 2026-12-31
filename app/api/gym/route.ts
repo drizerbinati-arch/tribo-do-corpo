@@ -1,6 +1,6 @@
 import { DB, database } from "@/db/portable";
 import {currentUser,sameOrigin} from "@/lib/portable-auth";
-import { demoData, entrySchema, today } from "@/lib/gym";
+import { demoData, entrySchema, today, setupIssue, type Machine } from "@/lib/gym";
 import {teacherDirectory,lockLinks,replaceForStudent,linkSelection,linkError,type LinkSelection} from "@/lib/teacher-links";
 const json = (v: unknown, status = 200) =>
   Response.json(v, { status, headers: { "Cache-Control": "no-store" } });
@@ -111,6 +111,15 @@ export async function POST(req: Request) {
   }
   if (e.kind === "checkin" && (e.date !== today() || e.id !== "checkin:"+e.studentId+":"+e.date)) return json({error:"O check-in deve corresponder ao dia de hoje."},422);
   if(e.kind==="checkin"&&body.version!==0)return json({error:"Presença já registrada. Use o módulo Frequência para confirmar."},409);
+  if(e.kind==="plan"){
+    const ids=[...new Set(e.exercises.map(x=>x.machineId).filter(Boolean))];
+    const rows=ids.length?(await database().query<{id:string;payload:string}>("SELECT id,payload FROM gym_entries WHERE owner=$1 AND id=ANY($2::text[]) AND payload::jsonb->>'kind'='machine'",[user,ids])).rows:[];
+    const catalog=new Map(rows.map(row=>[row.id,(JSON.parse(row.payload) as Machine).specs]));
+    for(const x of e.exercises){
+      const error=setupIssue(x.kg,x.settings,catalog.get(x.machineId));
+      if(error)return json({error:x.name+" · "+error},422);
+    }
+  }
   if (e.kind === "assessment") {
     if (e.date > today())
       return json({ error: "A data da avaliação não pode ser futura." }, 422);

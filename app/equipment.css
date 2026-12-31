@@ -1,0 +1,98 @@
+/* Ficha técnica, prescrição e painel de séries */
+.mc,.mc-tags{--mc-bg:#f6f8fc;--mc-fg:#18263a;--mc-sub:#455771;--mc-line:#ccd7e5;--mc-field:#fff;--mc-accent:#b41631;--mc-ok:#07684f;--mc-soft:#e1f5ef;--mc-warn:#8e4100;--mc-alert:#fff1da}
+html[data-tribo="dark"] :is(.mc,.mc-tags){--mc-bg:#172336;--mc-fg:#f3f7ff;--mc-sub:#c1cfe2;--mc-line:#40536f;--mc-field:#0f1928;--mc-accent:#ff8295;--mc-ok:#80ecc9;--mc-soft:#103b37;--mc-warn:#ffd194;--mc-alert:#422c1b}
+html body .mc{container:settings / inline-size;display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;padding:16px;background:var(--mc-bg);border:1px solid var(--mc-line);color:var(--mc-fg);border-radius:16px;text-align:left;font-size:14px;line-height:1.42}
+.mc *{box-sizing:border-box;min-width:0}
+.mc .mc-head,.mc .mc-row,.mc .mc-drawing,.mc .mc-field,.mc-tags,.mc-tags span,html body .mc button,html body .formgrid .mc-check{display:flex;align-items:center;gap:8px}
+html body .mc .mc-head{font-size:16px;letter-spacing:-.02em;color:var(--mc-fg)}
+.mc .mc-head:not(:first-child){border-top:1px solid var(--mc-line);padding-top:16px;margin-top:4px}
+.mc .mc-head svg{color:var(--mc-accent)}
+html body .mc svg.lucide,.mc-tags span svg{height:18px;width:18px;flex:none}
+html body .mc :is(p,small){margin:0;color:var(--mc-sub);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.mc .mc-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.mc .mc-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body .mc label{color:var(--mc-fg);font-weight:600;font-size:13px;display:flex;flex-direction:column;gap:6px;justify-content:flex-end;align-items:stretch;line-height:1.35}
+.mc .mc-field{position:relative}
+.mc .mc-field>span{position:absolute;right:10px;pointer-events:none;color:var(--mc-sub);font-size:12px}
+html body .mc :is(input,select,button){background:var(--mc-field);color:var(--mc-fg);border:1px solid var(--mc-line);min-height:44px;padding:8px 10px;border-radius:10px;font:inherit;width:100%;margin:0;box-shadow:none}
+html body .mc :is(input,select){font-size:16px}
+html body .mc .mc-field input{padding-right:34px;font-variant-numeric:tabular-nums}
+html body .mc .mc-field:has(span:empty) input{padding-right:6px}
+html body .mc button{flex:none;width:auto;min-width:44px;justify-content:center;cursor:pointer;font-size:14px;font-weight:650;color:var(--mc-accent)}
+html body .mc button:disabled{cursor:default;opacity:.52}
+html body .mc button:enabled:hover{border-color:var(--mc-accent)}
+html body .mc :is(button,input,select):focus-visible{outline:2px solid var(--mc-accent);outline-offset:2px}
+.mc .mc-drawing{background:var(--mc-field);border-radius:12px;padding:6px 12px;gap:12px}
+.mc .mc-drawing>svg{width:32%;max-width:128px;color:var(--mc-ok)}
+.mc .mc-drawing b{font-size:22px;display:block;letter-spacing:-.025em}
+.mc .mc-line{border-block-start:1px dashed var(--mc-line);padding:10px 0 0;display:grid;gap:8px}
+.mc .mc-row{justify-content:space-between}
+.mc .mc-line .mc-row select{width:44%;margin-left:auto}
+html body .mc p.mc-error{display:flex;align-items:center;gap:8px;padding:10px;background:var(--mc-alert);color:var(--mc-warn);border-radius:10px;font-weight:600}
+.mc-tags{gap:6px;flex-wrap:wrap}
+.mc-tags span{font-weight:650;background:var(--mc-soft);color:var(--mc-ok);font-size:13px;line-height:1.4;border-radius:8px;padding:5px 9px;gap:4px}
+html body .mc:is(.mc-student,.mc-steps){gap:8px;padding:10px 12px;border-radius:12px}
+html body .mc.mc-steps{padding:0;background:transparent;border:none}
+html body .mc .mc-row b{color:var(--mc-fg)}
+html body .mc.mc-student .mc-head{font-size:14px}
+.mc p:empty{display:none}
+html body .formgrid .mc-check{flex-direction:row;justify-content:start}
+html body .formgrid .mc-check input{width:20px;height:20px}
+@container settings (max-width:370px){
+ .mc .mc-grid{gap:6px}
+ html body .mc label{font-size:12px}
+ html body .mc .mc-field input{padding:6px}
+ .mc .mc-field{display:grid;gap:2px}
+ .mc .mc-field>span{position:static;text-align:center}
+ html body .mc .mc-row select{font-size:14px;padding:5px}
+ .mc .mc-row{gap:4px}
+ html body .mc button{padding:6px}
+ .mc .mc-drawing{padding:6px}
+}
+@container settings (max-width:265px){
+ .mc .mc-grid.mc-two{grid-template-columns:1fr}
+ .mc .mc-row:not(.mc-steps .mc-row){flex-wrap:wrap}
+ .mc .mc-line .mc-row select{width:55%}
+ html body .mc label{overflow-wrap:anywhere}
+ html body .mc .mc-steps b{font-size:12px}
+}
+html[data-tribo=dark] body .portal .ma-selected :is(.ma-station,small){color:#c4d2e4}
+.student-portal.portal.jr-focus{align-content:start;grid-auto-rows:max-content}
+.mc-editor .mc-jump{display:flex;flex-wrap:wrap;gap:6px}
+.mc-editor .mc-jump button{flex:1;background:transparent;color:inherit;font-size:13px;min-height:40px;border-radius:9px;border:1px solid #8395ad90;cursor:pointer;padding:5px 9px;font-weight:600}
+.mc-editor .mc-jump button:hover{border-color:#db2544}
+.mc-editor :is(.mc-head,.sectionline){scroll-margin-top:18px}
+.mc-editor .formfoot{z-index:3}
+.mc-editor .mc-head:focus{outline:none}
+@media(max-width:480px){.mc-editor .mc-jump{display:grid;grid-template-columns:1fr 1fr}}
+/* Cadastro dentro dos diálogos do painel */
+html body dialog form:is(.mc-editor,.mc-workout) :is(.formgrid,.fourfields,.exedit,.formgrid>*,label,.plan-illustration-choice>div,select,textarea,input){min-width:0}
+html body dialog form:is(.mc-editor,.mc-workout) .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body dialog form:is(.mc-editor,.mc-workout) :is(input,select,textarea){max-width:100%}
+html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.formgrid label,.exedit,.sectionline,.plan-exercise-preview strong,.mc-jump button,.equipment-qr .btn.outline){color:#edf3fc}
+html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.formfoot,.exedit,.plan-illustration-choice,.daychecks label,.equipment-qr .btn.outline){background:#111c2d;border-color:#40506a}
+html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.exedit .textbtn,.plan-illustration-choice .helper,.plan-exercise-preview small,.muted){color:#cad9ee}
+html[data-tribo=dark] body dialog .mc-editor .mc-jump button{border-color:#566984}
+.mc-editor .mc-head,.mc-editor .sectionline{scroll-margin-top:90px}
+@media(max-width:490px){
+ html body dialog form.mc-workout .formgrid{grid-template-columns:minmax(0,1fr)}
+ html body dialog form.mc-workout .fourfields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body dialog form.mc-workout .daychecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
+ html body dialog form.mc-workout .daychecks label{flex-direction:row;align-items:center}
+ html body dialog form.mc-workout .plan-exercise-preview{grid-template-columns:80px minmax(0,1fr);overflow-wrap:anywhere}
+ html body dialog form.mc-workout .plan-exercise-preview .textbtn{white-space:normal;min-width:0}
+ html body dialog .mc-editor .mc-jump button{min-height:44px}
+ html body dialog :is(.mc-workout,.mc-editor) .formgrid{row-gap:12px}
+}
+@media(max-width:360px){
+ html body dialog form.mc-editor .formgrid,html body dialog form.mc-workout .plan-illustration-choice{grid-template-columns:minmax(0,1fr)}
+ html body dialog form.mc-workout .plan-illustration-choice svg{max-width:90px;justify-self:center}
+ html body dialog form.mc-workout .exedit{padding:10px}
+}
+html body dialog form.mc-workout label:has(>select){display:grid;grid-template-columns:minmax(0,1fr);overflow:clip;overflow-clip-margin:4px}
+html body dialog form.mc-workout label>select{width:100%;min-width:0;text-overflow:ellipsis}
+.mc-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+html body .mc .mc-choice button{color:var(--mc-sub);width:100%;padding:6px 4px}
+html body .mc .mc-choice button[aria-pressed=true]{background:#b41232;color:white;border-color:#b41232}
+html body .mc label textarea{font-size:16px;line-height:1.6;padding:9px 12px;background:var(--mc-field);color:var(--mc-fg);border:1px solid var(--mc-line);border-radius:10px;resize:vertical;width:100%}
+html body .mc.mc-steps select{text-align:center}

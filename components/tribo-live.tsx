@@ -1,4 +1,5 @@
 "use client";
+import {rangeLabel,settingText,validSetting,type Specs} from "@/lib/gym";
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {ListOrdered,ArrowRight,BellRing,Check,Hand,Headphones,RefreshCw,Settings2,Users,X} from "lucide-react";
 import {blank,type Action,type LiveData,type Ticket} from "@/lib/live";
@@ -139,10 +140,14 @@ export function LiveNotices({open}:{open?:(id:string)=>void}){
  if(!f||(!f.error&&!f.data.requests.length&&!f.data.lines?.some(l=>l.mine)))return null;
  return <section className="lv lv-feed" aria-live="polite"><Fault feed={f}/><MyLine feed={f} open={open}/>{f.data.requests.map(t=><Notice key={t.id} t={t} open={open} feed={f}/>)}</section>
 }
-export function LiveTools({machine,active=false,busy=false,focus=false}:{machine?:string;active?:boolean;busy?:boolean;focus?:boolean}){
+export function LiveTools({machine,spec,active=false,busy=false,focus=false}:{spec?:Specs;machine?:string;active?:boolean;busy?:boolean;focus?:boolean}){
  const f=useContext(Context),[editing,edit]=useState(false),[saved,show]=useState(false);
  if(!machine||!f)return null;
  const fit=f.data.fits.find(x=>x.machine===machine);
+ const positions=fit?.positions??[];
+ const available=spec?.adjust??[];
+ const old=!!(fit?.seat||fit?.backrest||fit?.height);
+ const obsolete=positions.some(x=>!validSetting(x,spec));
  const t=f.data.requests.find(x=>!x.incoming&&x.machine===machine);
  const {write,sending}=f;
  const waiting=busy&&!active;
@@ -160,14 +165,21 @@ export function LiveTools({machine,active=false,busy=false,focus=false}:{machine
    {!waiting&&<button type="button" aria-expanded={editing} onClick={()=>{edit(!editing);show(false)}}><Settings2 size={17}/>{editing?"Fechar ajustes":"Minha regulagem"}</button>}
   </div>
   {waiting&&!line?.mine&&<small>Avisos por 30 min com o portal aberto. Sem reserva de lugar.</small>}
-  {!editing&&fit&&<small>{[fit.seat&&"Banco "+fit.seat,fit.backrest&&"Encosto "+fit.backrest,fit.height&&"Altura "+fit.height].filter(Boolean).join("  ·  ")}</small>}
+  {!editing&&obsolete&&<small role="alert">A escala mudou. Revise sua regulagem pessoal.</small>}
+  {!editing&&!!positions.length&&!obsolete&&<small>Minha regulagem · {positions.map(settingText).join(" · ")}</small>}
+  {!editing&&fit&&old&&<small>Minhas anotações · {[fit.seat&&"Banco "+fit.seat,fit.backrest&&"Encosto "+fit.backrest,fit.height&&"Altura "+fit.height].filter(Boolean).join("  ·  ")}</small>}
   {saved&&<small role="status">Regulagem atualizada.</small>}
   {editing&&!waiting&&<form key={machine} onSubmit={async e=>{
     e.preventDefault();const form=new FormData(e.currentTarget),v=(k:string)=>String(form.get(k)||"");
-    if(await write({action:"fit",machine,settings:{seat:v("seat"),backrest:v("backrest"),height:v("height")}})){edit(false);show(true)}
+    const positions=available.flatMap((a,i)=>v("pos"+i)===""?[]:[{part:a.part,unit:a.unit,value:Number(v("pos"+i))}]);
+    if(await write({action:"fit",machine,settings:{positions,seat:v("seat"),backrest:v("backrest"),height:v("height")}})){edit(false);show(true)}
    }}>
-   <div className="lv-inputs">{([["seat","Banco"],["backrest","Encosto"],["height","Altura"]] as const).map(([key,label])=><label key={key}>{label}<input name={key} defaultValue={fit?.[key]||""} maxLength={32} placeholder="Posição"/></label>)}</div>
-   <small>Guarde suas posições neste aparelho. Apague os três campos e salve para limpar.</small>
+   {!!available.length&&<div className="mc mc-plan"><div className="mc-grid mc-two">{available.map((a,i)=>
+     <label key={a.part}>{a.part} · {a.unit}<input type="number" name={"pos"+i} inputMode="decimal" step={a.step??(a.unit==="posição"?1:.01)} min={a.min} max={a.max} placeholder="—" defaultValue={positions.find(x=>x.part===a.part&&validSetting(x,spec))?.value??""}/><small>{rangeLabel(a,a.unit)}</small></label>)}</div></div>}
+   {obsolete&&<small>Ao salvar, os ajustes incompatíveis serão removidos.</small>}
+   {old&&<small>Anotações anteriores</small>}
+   {(!available.length||old)&&<div className="lv-inputs">{([["seat","Banco"],["backrest","Encosto"],["height","Altura"]] as const).map(([key,label])=><label key={key}>{label}<input name={key} defaultValue={fit?.[key]||""} maxLength={32} placeholder="Posição"/></label>)}</div>}
+   <small>Uso pessoal. A ficha do professor permanece igual. Deixe os campos vazios e salve para limpar.</small>
    <button type="submit" disabled={sending} className="lv-accent"><Check size={17}/>Salvar regulagem</button>
   </form>}
  </div>

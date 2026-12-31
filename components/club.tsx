@@ -1,4 +1,5 @@
 "use client";
+import {SpecsSummary} from "./machine-settings";
 import {MachineMark} from "@/components/tribo-art";
 import {preset} from "@/lib/floor-plan";
 import {useEffect,useState} from "react";
@@ -73,8 +74,9 @@ export function Club({data,students,machines,initial="Ranking",reload,studentId,
  <div className="fit-between"><small>{m.area}</small><span className={"pill "+(statusOf(m)==="Disponível"?"green":"orange")}>{statusOf(m)}</span></div>
  <div className="tc-machine-title"><MachineMark shape={preset(m)[0]}/><h3>{m.name}</h3></div>
  {u?<div><b>{studentName(u.studentId)} · {duration(u.started,clock)}</b> <button className="textbtn" disabled={busy} onClick={()=>{if(confirm("Cancelar o uso sem pontuar e liberar o aparelho?"))void act({action:"end",studentId:u.studentId,usageId:u.id,exercise:"",sets:0,reps:"",kg:0,cancel:true},"Aparelho liberado.")}}>Liberar</button></div>:<small>{usage.filter(x=>x.machineId===m.id&&x.ended&&!x.cancelled).length} usos concluídos</small>}
+ <SpecsSummary spec={m.specs}/>
  {inspect&&<small>{m.checks.length?"Última verificação · "+prettyDate(m.checks.at(-1)!.date):"Sem verificação"}{m.nextCheck&&<b style={{color:m.nextCheck<today()?"#b52028":undefined}}> · Próxima {prettyDate(m.nextCheck,true)}</b>}</small>}
- <div className="fit-controls">{inspect&&<button className="btn outline compact" onClick={()=>inspect(m)}><Settings2 size={15}/> Verificar</button>}<Label machine={m} origin={publicOrigin}/></div>
+ <div className="fit-controls">{inspect&&<button className="btn outline compact" onClick={()=>inspect(m)}><Settings2 size={15}/> Configurar</button>}<Label machine={m} origin={publicOrigin}/></div>
  </article>})}</div>
  {!visible.length&&<div className="card empty">Nenhum aparelho encontrado.</div>}
  <section className="card club-panel"><h2>Histórico de aparelhos</h2><div className="tablewrap"><table><thead><tr><th>Aluno</th><th>Aparelho</th><th>Início</th><th>Tempo</th><th>Resultado</th></tr></thead><tbody>{usage.slice(0,100).map(u=><tr key={u.id}><td>{studentName(u.studentId)}</td><td>{machineName(u.machineId)}</td><td>{new Date(u.started).toLocaleString("pt-BR")}</td><td>{duration(u.started,u.ended||clock)}</td><td>{u.cancelled?"Cancelado":u.ended?u.exercise+" · "+u.sets+" × "+u.reps+" · "+u.kg+" kg":"Em uso"} · {u.source}</td></tr>)}</tbody></table></div>{!usage.length&&<p className="helper">Nenhuma utilização registrada.</p>}</section>

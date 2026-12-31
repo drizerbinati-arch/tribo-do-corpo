@@ -224,3 +224,51 @@ html[data-tribo=dark] .st-tv-settings .st-card:nth-child(2) h3 svg{color:#65d9b4
 
 .air-condition:has(.air-queue){flex-wrap:wrap;gap:.3em}
 .air .air-queue{font-size:.91em;background:#384363;border-radius:1em;padding:.12em .55em;color:#f2f5ff;white-space:nowrap}
+
+/* O painel de exibição tem tema separado da administração. */
+.st .air-theme-pick{padding:0;min-width:0;border:0;margin:0}
+.st .air-theme-pick legend{font-size:14px;font-weight:700;margin-bottom:8px}
+.st .air-theme-pick>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+html body .st .st-tv-settings .air-theme-pick button{min-height:48px;padding:8px 2px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:center;font-size:13px;border-radius:11px;border:1px solid #8a98ab;line-height:1.2}
+html body .st .st-tv-settings .air-theme-pick button[aria-pressed=true]{color:white!important;background:#b21432!important;border-color:#b21432}
+html body .air-buttons .air-switch{position:relative;display:flex;align-items:center;justify-content:center;gap:.38em;cursor:pointer;border:1px solid #46536a;background:#1c283c;color:#f8fbff;height:max(2.45em,36px);padding:0 .7em;border-radius:.7em;font-size:inherit;font-weight:650;flex:none}
+html body .air-buttons .air-switch select{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;cursor:pointer;font-size:16px;padding:0}
+.air-switch:focus-within{outline:3px solid #2493eb;outline-offset:2px}
+.air-frame[data-air=dark],.air-screen[data-air=dark]{color-scheme:dark}
+.air-frame[data-air=light],.air-screen[data-air=light]{color-scheme:light;background:#edf2f8;color:#15233a}
+[data-air=light] :is(.air,.air-wait){--edge:#d5deea;--dim:#485d76;--accent:#bd1432;background:linear-gradient(135deg,#f7f9fc,#e8eef6);color:#15233a}
+.air-frame[data-air=light] .air,.air-frame[data-air=light] .air h2,[data-air=light] .air-pair h1{color:#15233a}
+[data-air=light] :is(.air-stage section:not(.air-goal),.air-foot,.air-pair){background:white;border-color:#d5dfeb;box-shadow:0 3px 12px #122c5209}
+[data-air=light] .air .air-goal{color:white}
+[data-air=light] .air-pair p{color:var(--dim)}
+[data-air=light] .air-live{background:#e0f6ef;color:#006446;border-color:#96d6c0}
+[data-air=light] .air-live.late{color:#7e390a;border-color:#ecb67d;background:#fff1da}
+html body [data-air=light] :is(.air,.air-wait) .air-buttons :is(button,.air-switch){background:white;border-color:#c4d0df;color:#243b57}
+html body [data-air=light] .air-buttons button:is(:hover,:focus-visible){background:#dfe9fa;color:#15233a}
+[data-air=light] .air .free{color:#006b50}
+[data-air=light] .air .busy,[data-air=light] .air-row b,[data-air=light] .air .air-agenda h2 svg{color:#1857a2}
+[data-air=light] .air .off,[data-air=light] .air-row b[data-podium="3"]{color:#934208}
+[data-air=light] .air-meter{background:#dce4ed}
+[data-air=light] .air-device{background:#f6f8fc;border-color:#d9e2ed}
+.air-frame[data-air=light] .air .tribo-mark{stroke:#2b405d;background:#e6edf6}
+.air-frame[data-air=light] .air .air-map{background:#edf3f9}
+.air-frame[data-air=light] .air-map .tribo-mark{background:none}
+[data-air=light] .air-map .air-floor{fill:#e7eff6}
+[data-air=light] .air-map pattern path{stroke:#b7c8d9}
+[data-air=light] .air-map .air-base,[data-air=light] .air-map text{fill:white}
+[data-air=light] .air-map .air-dot{stroke:white}
+[data-air=light] .air .air-rank h2 svg,[data-air=light] .air-row b[data-podium="1"]{color:#895600}
+[data-air=light] .air-row :is(small,strong,b[data-podium="2"]){color:#40546c}
+[data-air=light] .air-notice span{color:var(--accent)}
+.air-frame[data-air=light] .air .air-notice>svg{color:#b81736;background:#ffe9ed}
+@container air (max-width:1020px){
+ .air-switch span{display:none}
+ html body .air .air-buttons .air-switch{width:max(2.45em,36px);padding:0}
+}
+@container air (max-width:760px){
+ .air-head .air-buttons{gap:5px}
+ html body .air .air-buttons :is(button,.air-switch){height:44px;width:44px;min-width:44px;padding:0}
+}
+@container air (max-width:355px){
+ html body .air .air-buttons :is(button,.air-switch){width:40px;min-width:40px}
+}

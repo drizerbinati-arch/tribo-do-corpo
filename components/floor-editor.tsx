@@ -202,6 +202,7 @@ export function FloorEditor({initial,editor,stations,busy,save,onNew,onSelect,gu
     <div className="fl-pair">
      <Value name="Largura" value={part.w} update={w=>adjust({w})}/><Value name="Comprimento" value={part.h} update={h=>adjust({h})}/>
     </div>
+    {machine?.specs?.width&&machine.specs.depth&&<button className="fl-btn" type="button" onClick={()=>adjust({w:machine.specs!.width!/100,h:machine.specs!.depth!/100})}>Usar medidas do cadastro · {qty(machine.specs.width)} × {qty(machine.specs.depth)} cm</button>}
     {part.machine?<label>Desenho do aparelho<select value={part.shape} onChange={e=>adjust({shape:e.target.value as Piece["shape"]})}>{silhouettes.map(s=><option key={s} value={s}>{shapeLabels[s]}</option>)}</select></label>:
     <label>Identificação<input maxLength={50} key={part.label} defaultValue={part.label} onBlur={e=>adjust({label:e.target.value.trim()||fixtures[part.kind as keyof typeof fixtures]})} onKeyDown={e=>{if(e.key==="Enter")e.currentTarget.blur()}}/></label>}
     {(part.machine||part.kind==="zone")&&<div className="fl-colors">{colors.map((c,i)=><button style={{background:c}} type="button" key={c} aria-label={["Vermelho","Azul","Verde","Violeta","Laranja","Cinza"][i]} aria-pressed={part.color===c} onClick={()=>adjust({color:c})}>{c===part.color&&<Check/>}</button>)}</div>}

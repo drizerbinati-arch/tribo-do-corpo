@@ -1,3 +1,4 @@
+import {machineSetting,controls,validSetting,type Specs} from "@/lib/gym";
 import {cleanLine,joinLine,leaveLine,lines} from "@/lib/line-server";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
@@ -9,7 +10,7 @@ import type {Ticket} from "@/lib/live";
 
 const machine=z.string().min(1).max(160),setting=z.string().trim().max(32);
 const schema=z.union([
- z.object({action:z.literal("fit"),machine,settings:z.object({seat:setting,backrest:setting,height:setting}).strict()}).strict(),
+ z.object({action:z.literal("fit"),machine,settings:z.object({seat:setting,backrest:setting,height:setting,positions:z.array(machineSetting).max(controls.length).optional()}).strict()}).strict(),
  z.object({action:z.enum(["help","share","watch","join"]),machine}).strict(),
  z.object({action:z.literal("leave"),ticket:z.string().regex(/^\d{1,19}$/)}).strict(),
  z.object({action:z.enum(["take","done","accept","decline","dismiss"]),id:z.string().uuid()}).strict()
@@ -45,7 +46,7 @@ export async function GET(req:Request){
    state:r.kind==="help"?(r.ended===null?r.state:"done"):r.status!=="Disponível"?"blocked":r.ended===null?r.state:r.busy?"ended":"free",
    ...(!s?{student:r.person,mine:r.actor===user.id}:{incoming:r.student!==s})
   }));
-  const fits=s?(await db.query("SELECT machine,seat,backrest,height FROM live_fit WHERE owner=$1 AND student=$2",[o,s])).rows:[];
+  const fits=s?(await db.query("SELECT machine,seat,backrest,height,positions FROM live_fit WHERE owner=$1 AND student=$2",[o,s])).rows:[];
   return answer({requests,fits,lines:await lines(db,o,s)});
  }catch(e){return fail(e)}
 }
@@ -67,13 +68,17 @@ export async function POST(req:Request){
    if(!await leaveLine(c,o,s,b.ticket))throw new Reject("Esta fila já foi atualizada.");
   }else if("machine" in b){
    if(!s)throw new Reject("Somente o aluno pode enviar pedidos.",403);
-   const m=(await c.query("SELECT payload::jsonb->>'status' AS status FROM gym_entries WHERE owner=$1 AND id=$2 AND payload::jsonb->>'kind'='machine' FOR SHARE",[o,b.machine])).rows[0];
+   const m=(await c.query("SELECT payload::jsonb->>'status' AS status,payload::jsonb->'specs' AS specs FROM gym_entries WHERE owner=$1 AND id=$2 AND payload::jsonb->>'kind'='machine' FOR SHARE",[o,b.machine])).rows[0];
    if(!m)throw new Reject("Aparelho não encontrado.",404);
    if(b.action==="fit"){
-    const {seat,backrest,height}=b.settings;
-    if(!seat&&!height&&!backrest)await c.query("DELETE FROM live_fit WHERE owner=$1 AND student=$2 AND machine=$3",[o,s,b.machine]);
-    else await c.query(`INSERT INTO live_fit(owner,student,machine,seat,backrest,height) VALUES($1,$2,$3,$4,$5,$6)
-     ON CONFLICT(owner,student,machine) DO UPDATE SET seat=excluded.seat,backrest=excluded.backrest,height=excluded.height`,[o,s,b.machine,seat,backrest,height]);
+    const {seat,backrest,height,positions}=b.settings;
+    if(positions&&(positions.some(x=>!validSetting(x,m.specs as Specs|undefined))||new Set(positions.map(x=>x.part)).size!==positions.length))
+     throw new Reject("Confira as posições e os limites atuais do aparelho.",422);
+    // Preserve posições salvas por uma tela nova se uma versão antiga editar as anotações.
+    const existing=positions??(await c.query("SELECT positions FROM live_fit WHERE owner=$1 AND student=$2 AND machine=$3 FOR UPDATE",[o,s,b.machine])).rows[0]?.positions??[];
+    if(!seat&&!height&&!backrest&&!existing.length)await c.query("DELETE FROM live_fit WHERE owner=$1 AND student=$2 AND machine=$3",[o,s,b.machine]);
+    else await c.query(`INSERT INTO live_fit(owner,student,machine,seat,backrest,height,positions) VALUES($1,$2,$3,$4,$5,$6,$7::jsonb)
+     ON CONFLICT(owner,student,machine) DO UPDATE SET seat=excluded.seat,backrest=excluded.backrest,height=excluded.height,positions=excluded.positions`,[o,s,b.machine,seat,backrest,height,JSON.stringify(existing)]);
    }else{
     const usage=(await c.query("SELECT id,student_id FROM equipment_use WHERE owner=$1 AND machine_id=$2 AND ended IS NULL FOR UPDATE",[o,b.machine])).rows[0];
     if(!usage)throw new Reject("O uso já terminou. Atualize a ficha.");

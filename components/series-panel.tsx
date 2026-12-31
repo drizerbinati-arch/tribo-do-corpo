@@ -1,8 +1,10 @@
 "use client";
+import {StudentSettings,LoadSteps} from "./machine-settings";
+import type {Specs} from "../lib/gym";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {LiveTools,LineDuringSet} from "./tribo-live";
 import {Maximize2,Minimize2,ArrowRight,Check,ChevronRight,Clock3,History,MessageSquareText,Pencil,Play,ShieldCheck,Volume2,VolumeX,X} from "lucide-react";
-import {levels,prettyDate,type Feedback,type IllustrationProfile,type Plan,type Session,type Round} from "../lib/gym";
+import {onScale,levels,prettyDate,type Feedback,type IllustrationProfile,type Plan,type Session,type Round} from "../lib/gym";
 import {describe,kgText,previousItem,type Exercise,type SaveSeries,type SeriesChange} from "../lib/training";
 import {ExerciseThumbnail,MotionDialog,motionFor} from "./workout-motion";
 import type {RestTimer} from "./student-workout";
@@ -42,11 +44,11 @@ export type PanelControls={
  stopRest:()=>void;sounds:Sounds;error?:string;syncMessage?:string;
 };
 type Props=PanelControls&{
- plan:Plan;exercise:Exercise;sessions:Session[];day:string;profile:IllustrationProfile;station?:string;
+ plan:Plan;exercise:Exercise;sessions:Session[];day:string;profile:IllustrationProfile;station?:string;spec?:Specs;
  usageId?:string;remaining?:number;onFinished?:()=>void;onClose?:()=>void;
 };
 
-function EntryForm({index,initial,editing,busy,commit,cancel}:{index:number;initial:Round;editing:boolean;busy:boolean;commit:(entry:Round)=>void;cancel:()=>void}){
+function EntryForm({index,initial,editing,busy,commit,cancel,scale}:{scale?:Specs["load"];index:number;initial:Round;editing:boolean;busy:boolean;commit:(entry:Round)=>void;cancel:()=>void}){
  const [kg,setKg]=useState(String(initial.kg).replace(".",",")),[reps,setReps]=useState(initial.reps),[warning,setWarning]=useState("");
  function submit(ev:FormEvent){
    ev.preventDefault();
@@ -58,6 +60,7 @@ function EntryForm({index,initial,editing,busy,commit,cancel}:{index:number;init
  return <form className="td-entry" onSubmit={submit}>
    <div><label>Carga (kg)<input inputMode="decimal" required maxLength={7} value={kg} onFocus={e=>e.target.select()} onChange={e=>setKg(e.target.value)}/></label>
    <label>Repetições ou tempo<input required inputMode={/^\d*$/.test(initial.reps)?"numeric":"text"} maxLength={90} value={reps} onFocus={e=>e.target.select()} onChange={e=>setReps(e.target.value)}/></label></div>
+   {scale&&<LoadSteps scale={scale} x={kg} change={v=>{setKg(v);setWarning("")}}/>}
    {warning&&<p role="alert" className="td-warn">{warning}</p>}
    <button type="submit" disabled={busy} className="td-primary"><Check size={19}/>{busy?"Salvando…":editing?"Salvar correção":"Concluir série "+(index+1)}</button>
    {editing&&<button type="button" className="td-text" onClick={cancel}>Cancelar edição</button>}
@@ -80,7 +83,8 @@ export function SeriesPanel(props:Props){
  const left=ownRest?Math.min(ownRest.seconds,Math.max(0,Math.ceil((ownRest.end-clock)/1000))):0;
  const pos=edit??count,previous=prev?.item.rounds?.[pos];
  const prior=previous??(prev&&!prev.item.rounds?{kg:prev.item.kg,reps:/^\d+$/.test(prev.item.reps)?prev.item.reps:e.reps}:undefined);
- const initial=log[pos]??prior??log.at(-1)??{kg:e.kg,reps:e.reps};
+ const previousLoad=prior??log.at(-1);
+ const initial=log[pos]??(previousLoad&&(!props.spec?.load||onScale(previousLoad.kg,props.spec.load))?previousLoad:{kg:e.kg,reps:e.reps});
  async function send(change:SeriesChange){
    if(busy)return;
    warn(false);receipt("");
@@ -124,7 +128,8 @@ export function SeriesPanel(props:Props){
      {onClose&&<button className="td-dismiss" type="button" aria-label="Fechar séries" onClick={onClose}><X size={19}/></button>}
    </header>
    {(focus||onClose)&&<LineDuringSet/>}
-   {e.machineId&&<LiveTools key={e.machineId} machine={e.machineId} active={!!usageId} focus={focus||!!onClose}/>}
+   {e.machineId&&<LiveTools spec={props.spec} key={e.machineId} machine={e.machineId} active={!!usageId} focus={focus||!!onClose}/>}
+   <StudentSettings spec={props.spec} settings={e.settings} kg={e.kg}/>
    {e.guide&&<p className="td-guide">{e.guide}</p>}
    {demo&&showMotion&&<MotionDialog name={e.name} movementId={e.movementId} station={station} profile={profile} guide={e.guide} onClose={()=>animate(false)}/>}
    <div className="td-space">
@@ -140,7 +145,7 @@ export function SeriesPanel(props:Props){
          <span><Check size={15}/> Série {i+1}</span><b>{kgText(r.kg)}</b><span>{r.reps}</span>{!done&&<Pencil size={14}/>}
       </button>)}</div>}
      {done&&!count&&item&&<p>{describe(item)}</p>}
-     {!done&&(!full||edit!==null)&&<EntryForm key={pos+"-"+(edit!==null)} index={pos} initial={initial} busy={busy} editing={edit!==null} cancel={()=>choose(null)} commit={entry=>void send({op:"set",index:pos,entry})}/>}
+     {!done&&(!full||edit!==null)&&<EntryForm scale={props.spec?.load} key={pos+"-"+(edit!==null)} index={pos} initial={initial} busy={busy} editing={edit!==null} cancel={()=>choose(null)} commit={entry=>void send({op:"set",index:pos,entry})}/>}
      {saved&&<span role="status" className="td-success"><ShieldCheck size={15}/>{saved}</span>}
      {hasFeedback&&<div className="td-prev"><MessageSquareText size={16}/>{hasFeedback.level} · {hasFeedback.readAt?"Visto pela equipe":"Relato enviado"}</div>}
      {!feedbackVisible&&<button type="button" className="td-text td-report" onClick={()=>expand(true)}><MessageSquareText size={16}/>{count?"Dar feedback ou encerrar antes":"Relatar desconforto"} <ChevronRight size={15}/></button>}

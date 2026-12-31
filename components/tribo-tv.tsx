@@ -1,8 +1,8 @@
 "use client";
-import {useEffect,useMemo,useRef,useState,type ReactNode} from "react";
-import {ArrowLeft,ArrowRight,CalendarDays,Check,CircleUserRound,Clock3,Dumbbell,Flame,Maximize,Medal,Megaphone,Minimize,MonitorPlay,Pause,Play,Radio,RefreshCw,ScanLine,Trophy,Unplug,Users,WifiOff,Wrench} from "lucide-react";
+import {useSyncExternalStore,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
+import {Sun,Moon,Monitor,ArrowLeft,ArrowRight,CalendarDays,Check,CircleUserRound,Clock3,Dumbbell,Flame,Maximize,Medal,Megaphone,Minimize,MonitorPlay,Pause,Play,Radio,RefreshCw,ScanLine,Trophy,Unplug,Users,WifiOff,Wrench} from "lucide-react";
 import QRCode from "qrcode";
-import {dateText,timeText,type Broadcast} from "@/lib/studio";
+import {dateText,timeText,type Broadcast,type TVTheme} from "@/lib/studio";
 import {preset,type Station} from "@/lib/floor-plan";
 import {chunks,messages,pagesFor,refreshMs,staleMs,status} from "@/lib/tv";
 import {MachineMark} from "./tribo-art";
@@ -59,6 +59,19 @@ function Equipment({d,turn,pages}:{d:Broadcast;turn:number;pages:ReturnType<type
    </div>:<div className="air-blank"><Dumbbell/><b>Bom treino!</b><span>Os aparelhos aparecerão aqui assim que forem cadastrados.</span></div>}
  </section>
 }
+const scheme="(prefers-color-scheme: dark)";
+function subscribe(notify:()=>void){
+ const watch=window.matchMedia?.(scheme);
+ watch?.addEventListener?.("change",notify);
+ return ()=>watch?.removeEventListener?.("change",notify);
+}
+const prefersNight=()=>window.matchMedia?.(scheme)?.matches??true;
+function useTVTheme(theme:TVTheme="dark"){
+ const dark=useSyncExternalStore(subscribe,prefersNight,()=>true);
+ return theme==="auto"?(dark?"dark":"light"):theme;
+}
+type Display=TVTheme|"academy";
+const displayKey="tribo.screen.display";
 export function TVBoard({data:d,preview=false,offline=false,actions}:{data:Broadcast;preview?:boolean;offline?:boolean;actions?:ReactNode}){
  const [reading,tick]=useState({stamp:d.stamp,now:d.stamp}),[turn,next]=useState(0),[paused,pause]=useState(false);
  useEffect(()=>{
@@ -83,7 +96,8 @@ export function TVBoard({data:d,preview=false,offline=false,actions}:{data:Broad
   pause(true);
   next(t=>Math.max(0,t+dir));
  }
- return <div className="air-frame"><div className="air">
+ const resolved=useTVTheme(d.theme);
+ return <div className="air-frame" data-air={resolved}><div className="air">
   <div className="air-head">
    <Wordmark/>
    <span role="status" className={"air-live"+(offline?" late":"")}>{offline?<WifiOff/>:<Radio/>}{preview?"Prévia":offline?"Sem sinal":"Ao vivo"}</span>
@@ -132,8 +146,21 @@ export function TVScreen(){
  const [token,setToken]=useState(""),[data,receive]=useState<Broadcast>(),[message,warn]=useState("Preparando a tela…");
  const [full,expand]=useState(false),[hint,instruct]=useState(""),retry=useRef(()=>{}),first=useRef(true);
  const session=useRef("");
+ const [display,select]=useState<Display>("academy");
+ const choice=display==="academy"?data?.theme??"dark":display;
+ const resolved=useTVTheme(choice);
+ function choose(v:Display){
+  select(v);
+  try{if(v==="academy")localStorage.removeItem(displayKey);else localStorage.setItem(displayKey,v)}catch{}
+ }
+ const picker=<label className="air-switch" title="Tema desta TV">
+   {choice==="auto"?<Monitor/>:choice==="light"?<Sun/>:<Moon/>}<span>Tema</span>
+   <select aria-label="Tema desta TV" value={display} onChange={e=>choose(e.target.value as Display)}>
+    <option value="academy">Padrão da academia</option><option value="light">Claro</option>
+    <option value="dark">Escuro</option><option value="auto">Automático</option>
+   </select></label>;
  function disconnect(){
-  session.current="";
+  session.current="";choose("academy");
   try{localStorage.removeItem("tribo.screen")}catch{}
   setToken("");receive(undefined);warn("Abra um novo link de pareamento da administração.");
  }
@@ -144,6 +171,11 @@ export function TVScreen(){
   if(fragment)history.replaceState(null,"",location.pathname);
   try{if(!fragment)key=localStorage.getItem("tribo.screen")||""}catch{}
   if(!/^[a-f0-9]{64}$/.test(key)){warn("Na administração, abra Operação → Tribo TV e gere um link. Abra o link privado neste dispositivo.");return}
+  try{
+   const saved=localStorage.getItem(displayKey);
+   if(fragment&&key!==localStorage.getItem("tribo.screen"))choose("academy");
+   else if(saved==="light"||saved==="dark"||saved==="auto")select(saved);
+  }catch{}
   session.current=key;setToken(key);
  },[]);
  useEffect(()=>{
@@ -199,14 +231,14 @@ export function TVScreen(){
    instruct("");
   }catch{instruct("Tela cheia indisponível neste navegador.")}
  }
- const actions=token&&<>
+ const actions=token&&<>{picker}
   <button aria-label={full?"Sair da tela cheia":"Tela cheia"} title={full?"Sair da tela cheia":"Tela cheia"} onClick={fullscreen}>{full?<Minimize/>:<Maximize/>}</button>
   <button aria-label="Desconectar esta TV" title="Desconectar esta TV" onClick={()=>{if(confirm("Remover o pareamento deste dispositivo?"))disconnect()}}><Unplug/></button>
  </>;
- return <main className="air-screen">
-  {data?<TVBoard data={data} offline={!!message} actions={actions}/>:<div className="air-wait">
+ return <main className="air-screen" data-air={resolved}>
+  {data?<TVBoard data={{...data,theme:choice}} offline={!!message} actions={actions}/>:<div className="air-wait">
    <Wordmark/><div className="air-pair"><MonitorPlay/><h1>{token?"Conectando à academia":"Conecte esta TV"}</h1>
-   <p role="status">{message}</p>
+   <p role="status">{message}</p>{!token&&<div className="air-buttons">{picker}</div>}
    {token&&<div className="air-buttons"><button onClick={()=>retry.current()}><RefreshCw/>Tentar novamente</button>{actions}</div>}
    </div></div>}
   {hint&&<button className="air-hint" onClick={()=>instruct("")}>{hint} Fechar</button>}

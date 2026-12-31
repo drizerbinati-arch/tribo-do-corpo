@@ -1,7 +1,7 @@
 "use client";
 import {TriboArt,MachineMark} from "./tribo-art";
 import {useEffect,useCallback,useRef,useState,type FormEvent,type ReactNode} from "react";
-import {Megaphone,Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
+import {Sun,Moon,Monitor,Megaphone,Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
 import {dateText,elapsed,money,timeText,type Service,type Device,type Studio,type Broadcast} from "@/lib/studio";
 import {eqName,qty,preset} from "@/lib/floor-plan";
 import {IsoMap} from "./iso-map";
@@ -153,9 +153,10 @@ function Maintenance({data:d,write,loading}:Context){
 }
 function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadcast>}&Context){
  const [link,pair]=useState(""),[message,notify]=useState(""),[error,warn]=useState(""),[preview,show]=useState<Broadcast>();
- const [draft,edit]=useState<Pick<Studio["sign"],"notice"|"promo"|"map">>(),[preparing,prepare]=useState(false);
+ const [draft,edit]=useState<Pick<Studio["sign"],"notice"|"promo"|"map"|"theme">>(),[preparing,prepare]=useState(false);
  const content=draft??d.sign;
- const dirty=content.notice!==d.sign.notice||content.promo!==d.sign.promo||content.map!==d.sign.map;
+ const theme=content.theme??"dark";
+ const dirty=theme!==(d.sign.theme??"dark")||content.notice!==d.sign.notice||content.promo!==d.sign.promo||content.map!==d.sign.map;
  const input=useRef<HTMLInputElement>(null);
  function update(patch:Partial<typeof content>){
   edit({...content,...patch});notify("");warn("");
@@ -164,7 +165,7 @@ function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadc
   prepare(true);warn("");
   try{
    const current=await screen();
-   show({...current,notice:content.notice,promo:content.promo,plan:content.map?(current.plan??d.plan):null});
+   show({...current,theme,notice:content.notice,promo:content.promo,plan:content.map?(current.plan??d.plan):null});
   }catch{warn("Não foi possível carregar a prévia. Verifique sua conexão.")}
   finally{prepare(false)}
  }
@@ -173,7 +174,7 @@ function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadc
   if((action==="revoke"||action==="pair"&&d.sign.enabled)&&!confirm("As telas que usam o link atual perderão o acesso. Continuar?"))return;
   notify("");warn("");
   try{
-   const {token}=await write({action,version:d.sign.version,...(action==="screen"?{notice:content.notice,promo:content.promo,map:content.map}:{})});
+   const {token}=await write({action,version:d.sign.version,...(action==="screen"?{theme,notice:content.notice,promo:content.promo,map:content.map}:{})});
    if(token)pair(location.origin+"/tv#"+token);
    if(action==="revoke")pair("");
    if(action==="screen")edit(undefined);
@@ -184,6 +185,9 @@ function ScreenSettings({data:d,write,loading,screen}:{screen:()=>Promise<Broadc
  <div className="st-tv-settings">
  <form className="st-card" onSubmit={e=>{e.preventDefault();void send("screen")}}>
   <div className="st-row"><h3><Megaphone/>Conteúdo da TV</h3><span className={"st-pill "+(dirty?"amber":"")}>{dirty?"Rascunho":"Salvo"}</span></div>
+  <fieldset disabled={loading} className="air-theme-pick"><legend>Tema da TV</legend>
+  <div>{([["light","Claro",Sun],["dark","Escuro",Moon],["auto","Automático",Monitor]] as const).map(([key,title,Icon])=><button key={key} type="button" aria-pressed={theme===key} onClick={()=>update({theme:key})}><Icon/>{title}</button>)}</div>
+  <p>Automático segue o tema do dispositivo. A prévia usa o tema deste navegador.</p></fieldset>
   <label><span>Aviso da academia <small>{content.notice.length}/155</small></span>
    <textarea name="notice" rows={3} disabled={loading} maxLength={155} value={content.notice} onChange={e=>update({notice:e.target.value})} placeholder="Horários e informações da semana"/></label>
   <label><span>Promoção <small>{content.promo.length}/105</small></span>

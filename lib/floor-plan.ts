@@ -1,5 +1,5 @@
 // All dimensions and positions are in metres. Device coordinates refer to the footprint centre.
-export type Station={id:string;name:string;area:string;status:"Disponível"|"Em revisão"|"Em manutenção"};
+export type Station={specs?:{width?:number;depth?:number;height?:number};id:string;name:string;area:string;status:"Disponível"|"Em revisão"|"Em manutenção"};
 export const silhouettes=["press","bench","cable","bike","treadmill","rack","row","station"] as const;
 export type Silhouette=typeof silhouettes[number];
 export const shapeLabels:Record<Silhouette,string>={press:"Leg press",bench:"Banco / supino",cable:"Polia",bike:"Bicicleta",treadmill:"Esteira",rack:"Halteres",row:"Remada",station:"Máquina"};
@@ -32,7 +32,7 @@ export function preset(m:Station):[Silhouette,number,number,string]{
 export function makePiece(id:string,kind:Kind,m?:Station):Piece{
  const sizes={wall:[3,.16],column:[.5,.5],counter:[2.1,.8],aisle:[3,1.2],zone:[4,3],door:[1.4,.45],machine:[1,1]};
  const [shape,w,h,color]=m?preset(m):["station" as const,...sizes[kind],kind==="zone"?colors[1]:colors[5]] as [Silhouette,number,number,string];
- return {id,kind,...(m?{machine:m.id}:{}),label:kind==="machine"?"":fixtures[kind],shape,w,h,color,x:0,y:0,angle:0,locked:false};
+ return {id,kind,...(m?{machine:m.id}:{}),label:kind==="machine"?"":fixtures[kind],shape,w:m?.specs?.width?m.specs.width/100:w,h:m?.specs?.depth?m.specs.depth/100:h,color,x:0,y:0,angle:0,locked:false};
 }
 export const rotate=(p:Point,a:number):Point=>({x:p.x*Math.cos(rad(a))-p.y*Math.sin(rad(a)),y:p.x*Math.sin(rad(a))+p.y*Math.cos(rad(a))});
 export function extent(p:Piece){

@@ -32,11 +32,11 @@ export async function studio(u:User,days:number):Promise<Studio>{
     LEFT JOIN equipment_use u ON u.owner=e.owner AND u.machine_id=e.id AND COALESCE(u.payload::jsonb->>'cancelled','false')<>'true'
     WHERE e.owner=$1 AND e.payload::jsonb->>'kind'='machine' GROUP BY e.id,i.hours`,[owner,now]),
   db.query(`SELECT id,machine,kind,note,due::text,blocked,photo IS NOT NULL AS photo,to_char(closed_at AT TIME ZONE 'America/Sao_Paulo','YYYY-MM-DD') AS closed,resolution,supplier,cents FROM studio_service WHERE owner=$1 ORDER BY (closed_at IS NOT NULL),closed_at DESC,due,id`,[owner]),
-  db.query<Sign>("SELECT notice,promo,show_map AS map,version,digest IS NOT NULL AS enabled FROM studio_screen WHERE owner=$1",[owner])
+  db.query<Sign>("SELECT notice,promo,show_map AS map,theme,version,digest IS NOT NULL AS enabled FROM studio_screen WHERE owner=$1",[owner])
  ]);
  const hours=new Map(counts.rows.map(k=>[k.id,k]));
  const stations=map.stations.map(m=>({...m,hours:(hours.get(m.id)?.duration??0)/3600000,interval:hours.get(m.id)?.hours??0}));
- return {...map,stations,day,days,from,work:work.rows,heat:heatReport(stations.map(m=>m.id),usage.rows,start,now),canPair:u.isOwner,sign:screen.rows[0]??{notice:"",promo:"",enabled:false,map:false,version:0}};
+ return {...map,stations,day,days,from,work:work.rows,heat:heatReport(stations.map(m=>m.id),usage.rows,start,now),canPair:u.isOwner,sign:screen.rows[0]??{theme:"dark",notice:"",promo:"",enabled:false,map:false,version:0}};
 }
 export async function missions(u:User):Promise<Missions>{
  const db=database(),sid=await memberStudent(db,u),day=today(),o=u.owner;
@@ -50,7 +50,7 @@ export async function missions(u:User):Promise<Missions>{
  const pref=consent.rows[0];
  return {...metrics(logs.rows.map(e=>JSON.parse(e.payload) as Session),att.rows.map(a=>a.day),day),alias:pref?.alias??"",consent:pref?.enabled??false,active:config.active,balance:balance.balance,attendancePoints:config.rules.attendance,workoutPoints:config.rules.workout,earnedToday:ledger.rows[0].pts,eligible:!!config.startDay&&config.active&&day>=config.startDay};
 }
-export async function screenData(owner:string,settings:{notice:string;promo:string;show_map:boolean}):Promise<Broadcast>{
+export async function screenData(owner:string,settings:{notice:string;promo:string;show_map:boolean;theme?:Sign["theme"]}):Promise<Broadcast>{
  const db=database(),{day,minute}=academyClock();
  const [map,classes,records,permissions,counts]=await Promise.all([
   floor(owner),
@@ -78,5 +78,5 @@ export async function screenData(owner:string,settings:{notice:string;promo:stri
  }
  let portal="";try{const link=new URL(process.env.APP_URL||"");if(link.protocol==="https:")portal=link.origin+"/aluno"}catch{}
  const stations=map.stations.map(({id,name,area,status})=>({id,name,area,status,waiting:status==="Disponível"?(counts.get(id)??0):0}));
- return {day,stamp:Date.now(),portal,notice:settings.notice,promo:settings.promo,leaders,classes:classes.rows,challenges,stations,busy:map.busy,plan:settings.show_map?map.plan:null};
+ return {day,stamp:Date.now(),portal,theme:settings.theme??"dark",notice:settings.notice,promo:settings.promo,leaders,classes:classes.rows,challenges,stations,busy:map.busy,plan:settings.show_map?map.plan:null};
 }

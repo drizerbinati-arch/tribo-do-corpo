@@ -51,6 +51,16 @@ try{
  check((await request("student")).fits[0].seat==="2" && !(await request("teacher")).fits.length && !(await request("s2user")).fits.length,"regulagens individuais");
  await request("student",{action:"fit",machine:"m1",settings:{seat:"",backrest:"",height:""}});
  check(!(await request("student")).fits.length,"limpar regulagens");
+ const spec={adjust:[{part:"Banco",unit:"posição",min:1,max:9,step:2}]};
+ await query("UPDATE gym_entries SET payload=$1 WHERE id='m1' AND owner='admin'",[JSON.stringify({...m,specs:spec})]);
+ const fitCmd=(value)=>({action:"fit",machine:"m1",settings:{...settings,positions:[{part:"Banco",unit:"posição",value}]}});
+ await request("student",fitCmd(2),422);
+ await request("student",fitCmd(11),422);
+ await request("student",fitCmd(3));
+ await request("student",{action:"fit",machine:"m1",settings});
+ check((await request("student")).fits[0].positions[0].value===3&&!(await request("s2user")).fits.length,"posições pessoais protegidas e edição antiga preservada");
+ await request("student",{action:"fit",machine:"m1",settings:{seat:"",backrest:"",height:"",positions:[]}});
+ check(!(await request("student")).fits.length,"limpa ajustes estruturados");
  await request("student",{action:"help",machine:"m1"},409);
  await query("INSERT INTO equipment_use VALUES('admin','use1','m1','s1',1,NULL,$1,'{}')",[day]);
  await request("s2user",{action:"help",machine:"m1"},403);
