@@ -114,8 +114,8 @@ function ActivityList({x,day}:{x:Detail;day:string}){
   <small>{dates.filter(d=>x.checks.has(d)).length} dias com presença no mês</small></section>
   <section><h3>Linha do tempo</h3><div className="jr-scroll">{events.map(([when,name,detail],i)=><div key={i}><b>{name}</b><small>{prettyDate(when)} · {detail}</small></div>)}{!events.length&&<p>Sem registros neste mês.</p>}</div></section></div>
 }
-export function Profile360({club,student,teachers,data,day,admin,go,link,assess,book,edit,createPlan}:Common&{
- club:(tab:string)=>void;student:Student;go:(page:Page)=>void;link:()=>void;assess:()=>void;book:()=>void;edit:()=>void;createPlan:()=>void
+export function Profile360({quick,reload,club,student,teachers,data,day,admin,go,link,assess,book,edit,createPlan}:Common&{
+ quick:(p:Page)=>void;reload:()=>Promise<boolean>;club:(tab:string)=>void;student:Student;go:(page:Page)=>void;link:()=>void;assess:()=>void;book:()=>void;edit:()=>void;createPlan:()=>void
 }){
  const {snapshot,failed,retry}=useJourney(day,student.id);
  const [tab,open]=useState("Cadastro"),[note,write]=useState(""),[saving,save]=useState(false),[error,warn]=useState(""),[msg,show]=useState("");
@@ -152,7 +152,11 @@ export function Profile360({club,student,teachers,data,day,admin,go,link,assess,
    <div className="jr-meta"><span><Users size={16}/> {x.coaches.map(t=>t.name).join(", ")||"Sem vínculo ativo"}</span><span><CalendarDays size={16}/> {x.finished.length} treinos concluídos</span></div>
   </header>
   <div className="jr-tabs">{["Cadastro","Tribo Start","Evolução","Histórico","Fotos","Observações",...(admin?["Plano"]:[])].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{open(t);show("");warn("")}}>{t}</button>)}</div>
-  {tab==="Cadastro"&&<RegistrationPanel student={student} coaches={x.coaches.map(t=>t.name)} day={day} view={admin?"admin":"teacher"} edit={edit} link={link} account={()=>club("Acessos")} plan={()=>open("Plano")}/>}
+  {tab==="Cadastro"&&<><div className="sc sc-actions sc-fast">
+   <button onClick={assess}>Avaliar</button><button onClick={()=>quick("Treinos")}>Treinos</button>
+   {admin&&<><button onClick={()=>quick("Relacionamento")}>WhatsApp</button><button onClick={()=>quick("Tribo Pay")}>Tribo Pay</button>
+   <button onClick={()=>quick("Financeiro")}>Financeiro</button><button onClick={()=>quick("Recepção")}>Recepção</button></>}
+  </div><RegistrationPanel changed={()=>void reload()} student={student} coaches={x.coaches.map(t=>t.name)} day={day} view={admin?"admin":"teacher"} edit={edit} link={link} account={()=>club("Acessos")} plan={()=>open("Plano")}/></>}
   {tab==="Tribo Start"&&(!marker?<Load failed={failed} retry={retry}/>:<>
    <div className="jr-line"><h3>Primeiros passos</h3><b>{done}/{x.steps.length} · {percent}%</b></div>
    <progress max="100" value={percent} aria-label="Etapas concluídas"/>

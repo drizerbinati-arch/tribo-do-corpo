@@ -1,4 +1,5 @@
 "use client";
+import {useOverlayBack} from "./smart-ui";
 import {VisualOptions} from "./visual-options";
 import {useEffect,useRef,useState} from "react";
 import {Handshake,BrainCircuit,ChartPie,Flame,Wrench,MonitorPlay,MapPinned,LayoutGrid,ChevronDown,ChevronRight,FileText,ShoppingBag,CalendarDays,ShieldCheck,MapPin,Gift,Award,Activity,DoorOpen,Receipt,ArrowUpRight,CalendarCheck,ClipboardCheck,ClipboardList,Crown,Dumbbell,House,LayoutDashboard,MessageCircle,Plus,ScanLine,Search,Settings2,Shield,UserRound,Users,Wallet,X,ChartNoAxesCombined,type LucideIcon} from "lucide-react";
@@ -10,12 +11,14 @@ import {Logout} from "./logout";
 import {MobileNav} from "./mobile-nav";
 
 const icons:Record<Page,LucideIcon>={
+  Recepção:ClipboardCheck,
   "Mapa de calor":Flame,"Manutenção":Wrench,"Tribo TV":MonitorPlay,
   "Tribo Connect":Handshake,"Tribo Sign":FileText,"Tribo Insights":ChartNoAxesCombined,"Tribo Store":ShoppingBag,"Tribo Classes":CalendarDays,"Tribo Coach AI":BrainCircuit,"Tribo Safe":ShieldCheck,"Tribo Multi":MapPin,
   Monitor:Activity,Hoje:House,Painel:LayoutDashboard,Alunos:Users,Agenda:CalendarCheck,Frequência:ClipboardCheck,"Tribo Access":DoorOpen,"Tribo Pay":Receipt,Avaliações:ClipboardList,Treinos:Dumbbell,
   "Tribo Evolution":Award,"Tribo Rewards":Gift,"Mapa da academia":MapPinned,Aparelhos:Settings2,Gestão:ChartPie,Financeiro:Wallet,Relacionamento:MessageCircle,"Clube VIP":Crown,Equipe:Shield,Perfil:UserRound,
 };
 const details:Record<Page,string>={
+  Recepção:"Matrículas por QR, solicitações e pendências",
   "Mapa de calor":"Uso por horário e aparelho","Manutenção":"Revisões, defeitos, custos e fornecedores","Tribo TV":"Avisos, aulas, ranking e pareamento",
   "Tribo Connect":"CRM e matrículas","Tribo Sign":"Documentos e aceites","Tribo Insights":"Indicadores e análises","Tribo Store":"Produtos, vendas e estoque","Tribo Classes":"Aulas, reservas e presença","Tribo Coach AI":"Assistente de fichas","Tribo Safe":"Backups e auditoria","Tribo Multi":"Unidades e vínculos",
   Monitor:"Relatos e acompanhamento de treinos",Hoje:"Resumo do dia",Painel:"Objetivos, treino e evolução",Alunos:"Cadastros e professores",Agenda:"Atendimentos e reavaliações",
@@ -28,6 +31,7 @@ type Mode="all"|"student"|"modules"|null;
 type Props={page:Page;profile:User|null;students:Student[];student?:Student;go:(p:Page)=>void;select:(s:Student)=>void;scan:()=>void;add:()=>void;mode:Mode;search:(m:Mode)=>void};
 export function WorkspaceNav(props:Props){
   const {page,profile,go,scan,mode,search}=props;
+  useOverlayBack(!!mode,()=>search(null));
   const groups=areas.map(([name,pages])=>({name,items:pages.filter(p=>canOpen(p,profile))})).filter(g=>g.items.length);
   const items=groups.flatMap(g=>g.items.map(key=>({key,label:label(key),icon:icons[key],description:details[key],group:g.name})));
   const activeGroup=groups.find(g=>g.items.includes(page))?.name;
@@ -40,7 +44,7 @@ export function WorkspaceNav(props:Props){
   const activePage=items.find(i=>i.key===page);
   useEffect(()=>{
     function shortcut(e:KeyboardEvent){
-      if(!profile||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="k"||document.querySelector("dialog[open]"))return;
+      if(!profile||e.defaultPrevented||!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=="k"||document.querySelector("dialog[open],.sc-screen"))return;
       e.preventDefault();search("all");
     }
     window.addEventListener("keydown",shortcut);

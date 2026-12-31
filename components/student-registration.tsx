@@ -3,12 +3,13 @@ import {useEffect,useState,useRef,type FormEvent,type ReactNode} from "react";
 import {UserRound,ShieldCheck,BookOpen,EyeOff,Eye,Pencil,IdCard,Phone,MapPin,HeartPulse,Wallet,RefreshCw,Save,ChevronRight,TriangleAlert,MessageCircle} from "lucide-react";
 import {illustrationLabels,workoutProfile,type Student} from "@/lib/gym";
 import {birthdayLabel,detailsSchema,states,type Registration,type Additional} from "@/lib/registration";
-import {Modal} from "./gym-forms";
+import {EditorScreen} from "./smart-ui";
+import {PrivatePanel} from "./smart-form";
 import {ContactForm} from "./gym-relationships";
 
 type Props={
  student:Student;day:string;coaches:string[];view:"admin"|"teacher"|"portal"|"preview";
- edit?:()=>void;link?:()=>void;account?:()=>void;plan?:()=>void
+ changed?:()=>void;edit?:()=>void;link?:()=>void;account?:()=>void;plan?:()=>void
 };
 const date=(d?:string|null)=>!d?"":d.length===10?d.split("-").reverse().join("/"):new Date(d).toLocaleDateString("pt-BR",{timeZone:"America/Sao_Paulo"});
 const currency=(x?:number)=>x==null?"":x.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -103,6 +104,7 @@ export function RegistrationPanel(props:Props){
   {privateView&&!r&&<div className="rg-info" role="status">{failed?<><TriangleAlert/>Dados complementares indisponíveis.<button type="button" onClick={refresh}>Tentar de novo</button></>:"Consultando cadastro…"}</div>}
   {message&&<p className="rg-info" role="status">{message}</p>}
   {hidden&&<p className="rg-info"><EyeOff/>Contato, endereço, acesso, valores e observações estão ocultos nesta aba.</p>}
+  {privateView&&!hidden&&<PrivatePanel key={s.id} id={s.id} view={view} rev={(r?.version||0)*100000+(c?.version||0)} onSaved={()=>{refresh();props.changed?.()}}/>}
   <div className="rg-grid">
    <Card icon={<UserRound/>} title="Identificação" action={visible&&<Edit action={more("code")} label="Matrícula"/>}>
     <Detail label="Nome completo" wide>{s.name}</Detail>
@@ -156,9 +158,9 @@ export function RegistrationPanel(props:Props){
   {visible&&sub&&m&&(m.plan.trim()!==sub.name||m.due!==sub.due||m.status!==sub.status||m.fee!==sub.price)&&<p className="rg-info"><TriangleAlert/>O cadastro e a assinatura têm dados diferentes. {admin?"Confira o plano, os valores, a situação e os vencimentos no Clube VIP.":"Consulte a recepção para conferir o plano."}</p>}
   {r&&<div className="rg-bottom"><small>{view==="portal"?"Para corrigir sua matrícula, endereço ou contato de emergência, procure a recepção.":r.updatedAt?"Dados complementares atualizados em "+date(r.updatedAt):"Campos complementares opcionais"}</small>
    <button type="button" onClick={refresh}><RefreshCw/>Atualizar complementos</button></div>}
-  {editor&&r&&<Modal title={editor!=="contact"?"Dados complementares":"Contato e autorizações"} subtitle={s.name} onClose={()=>open(undefined)}>
+  {editor&&r&&<EditorScreen title={editor!=="contact"?"Dados complementares":"Contato e autorizações"} subtitle={s.name} onClose={()=>open(undefined)}>
    {editor!=="contact"&&admin?<Complement start={editor} record={r} saved={data=>{set(data);open(undefined);say("Dados complementares salvos.")}}/>:
     <div className="modalbody"><ContactForm contact={r.contact} studentId={s.id} student={!admin} readOnly={view==="preview"} onSaved={contact=>{set({...r,contact});open(undefined);say("Preferências de contato salvas.")}}/></div>}
-  </Modal>}
+  </EditorScreen>}
  </div>;
 }

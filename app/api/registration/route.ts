@@ -1,3 +1,4 @@
+import {audit} from "@/lib/smart-audit";
 import {z} from "zod";
 import {database} from "@/db/portable";
 import {currentUser,sameOrigin} from "@/lib/portable-auth";
@@ -66,11 +67,13 @@ export async function POST(req:Request){
   if(!(await db.query("SELECT 1 FROM gym_entries g WHERE g.owner=$1 AND g.id=$2 AND "+real+" FOR SHARE",[u.owner,student])).rowCount){
    await db.query("ROLLBACK");return missing();
   }
+  const old=(await db.query("SELECT details FROM student_registration WHERE owner=$1 AND student_id=$2",[u.owner,student])).rows[0]?.details||{};
   const args=[u.owner,student,details.code,JSON.stringify(details)];
   const saved=version===0?
     await db.query("INSERT INTO student_registration(owner,student_id,code,details) VALUES($1,$2,$3,$4::jsonb) ON CONFLICT(owner,student_id) DO NOTHING RETURNING version,updated_at AS \"updatedAt\"",args):
     await db.query("UPDATE student_registration SET code=$3,details=$4::jsonb,version=version+1,updated_at=now() WHERE owner=$1 AND student_id=$2 AND version=$5 RETURNING version,updated_at AS \"updatedAt\"",[...args,version]);
   if(!saved.rowCount){await db.query("ROLLBACK");return answer({error:"Este cadastro foi atualizado em outra tela. Feche o editor e atualize os dados antes de tentar de novo."},409)}
+  await audit(db,u.owner,student,u.id,"Dados complementares",old,details);
   await db.query("COMMIT");
   return answer({...saved.rows[0],details});
  }catch(error){

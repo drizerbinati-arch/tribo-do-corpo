@@ -1,3 +1,4 @@
+import {audit} from "@/lib/smart-audit";
 import {database} from "@/db/portable";
 import {currentUser,sameOrigin,type User} from "@/lib/portable-auth";
 import {lockLinks} from "@/lib/teacher-links";
@@ -101,6 +102,7 @@ export async function POST(req:Request){
    VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(owner,student_id) DO UPDATE SET phone=excluded.phone,birth_month=excluded.birth_month,birth_day=excluded.birth_day,birth_year=excluded.birth_year,birthday_consent_at=excluded.birthday_consent_at,renewal_consent_at=excluded.renewal_consent_at,version=excluded.version,updated_at=now()`,[u.owner,sid,phone,v.birthMonth,v.birthDay,b,r,version,year]);
    await c.query("INSERT INTO relationship_contact_audit(owner,student_id,version,actor_id,actor_role,birthday_allowed,renewal_allowed,phone_last4,phone_changed) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",[u.owner,sid,version,u.id,u.role,!!b,!!r,phone.slice(-4),changed]);
    const saved=(await listStudents(c,u.owner,sid))[0].contact;
+   await audit(c,u.owner,sid,u.id,"Contato e preferências",{...old,birth:[old.birthDay,old.birthMonth,old.birthYear]},{...saved,birth:[saved.birthDay,saved.birthMonth,saved.birthYear]});
    await c.query("COMMIT");return respond({ok:true,contact:saved});
   }
   if(v.action==="prepare"){

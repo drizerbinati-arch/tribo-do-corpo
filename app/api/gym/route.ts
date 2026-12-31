@@ -1,3 +1,5 @@
+import {saveCatalog} from "@/lib/catalog";
+import {audit} from "@/lib/smart-audit";
 import { DB, database } from "@/db/portable";
 import {currentUser,sameOrigin} from "@/lib/portable-auth";
 import { demoData, entrySchema, today, setupIssue, type Machine } from "@/lib/gym";
@@ -59,7 +61,7 @@ export async function POST(req: Request) {
     return json({ error: "Origem inválida." }, 403);
   let body;
   try {
-    body = (await req.json()) as { data: unknown; version: number; links?:unknown; draftRevision?:number };
+    body = (await req.json()) as { data: unknown; photo?:string; version: number; links?:unknown; draftRevision?:number };
   } catch {
     return json({ error: "Dados inválidos." }, 400);
   }
@@ -83,15 +85,17 @@ export async function POST(req: Request) {
    selectedLinks=parsedLinks.data;
   }
   // Cadastro e vínculos são gravados na mesma transação: não há cadastro parcial.
-  if(e.kind==="student"&&selectedLinks){
+  if(e.kind==="student"){
    const c=await database().connect();
    try{
     await c.query("BEGIN");await lockLinks(c,user);
+    const previous=(await c.query("SELECT payload::jsonb AS data FROM gym_entries WHERE owner=$1 AND id=$2 FOR UPDATE",[user,e.id])).rows[0]?.data||{};
     const result=body.version===0?
       await c.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",[user,e.id,JSON.stringify(e)]):
       await c.query("UPDATE gym_entries SET payload=$1,version=version+1 WHERE owner=$2 AND id=$3 AND version=$4 AND payload::jsonb->>'kind'='student'",[JSON.stringify(e),user,e.id,body.version]);
     if(!result.rowCount){await c.query("ROLLBACK");return json({error:"Cadastro alterado em outra tela. Atualize e tente novamente."},409)}
-    await replaceForStudent(c,user,e.id,selectedLinks.teacherIds,selectedLinks.expectedTeacherIds);
+    if(selectedLinks)await replaceForStudent(c,user,e.id,selectedLinks.teacherIds,selectedLinks.expectedTeacherIds);
+    if(!e.demo)await audit(c,user,e.id,identity.id,body.version?"Dados do aluno":"Aluno cadastrado",{...previous,teachers:selectedLinks?.expectedTeacherIds},{...e,teachers:selectedLinks?.teacherIds});
     await c.query("COMMIT");return json({version:body.version+1});
    }catch(err){await c.query("ROLLBACK");const [message,status]=linkError(err)||["Não foi possível salvar aluno e professores.",500];return json({error:message},status)}
    finally{c.release()}
@@ -163,6 +167,21 @@ export async function POST(req: Request) {
   if(e.kind==="machine"&&e.status!=="Em manutenção"&&body.version>0){
     const open=await database().query("SELECT 1 FROM studio_service WHERE owner=$1 AND machine=$2 AND closed_at IS NULL AND blocked",[user,e.id]);
     if(open.rowCount)return json({error:"Conclua a ordem na Manutenção antes de liberar o aparelho."},409);
+  }
+  if(e.kind==="machine"&&body.photo!==undefined){
+   if(typeof body.photo!=="string")return json({error:"Imagem inválida."},422);
+   const c=await database().connect();
+   try{
+    await c.query("BEGIN");await lockLinks(c,user);
+    e.imageKey=await saveCatalog(c,user,"machine",e.id,body.photo);
+    const result=body.version===0?
+     await c.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",[user,e.id,JSON.stringify(e)]):
+     await c.query("UPDATE gym_entries SET payload=$3,version=version+1 WHERE owner=$1 AND id=$2 AND version=$4 AND payload::jsonb->>'kind'='machine'",[user,e.id,JSON.stringify(e),body.version]);
+    if(!result.rowCount){await c.query("ROLLBACK");return json({error:"O aparelho mudou. Atualize os dados."},409)}
+    if(e.status!=="Disponível")await c.query("DELETE FROM live_line WHERE owner=$1 AND machine=$2",[user,e.id]);
+    await c.query("COMMIT");return json({version:body.version+1,imageKey:e.imageKey});
+   }catch{await c.query("ROLLBACK");return json({error:"Não foi possível salvar a imagem do aparelho."},422)}
+   finally{c.release()}
   }
   // Check date uniqueness within the write so simultaneous requests cannot both insert.
   const sameDate =

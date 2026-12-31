@@ -614,3 +614,39 @@ CREATE TABLE IF NOT EXISTS student_registration (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS unique_registration_code
  ON student_registration(owner,lower(code)) WHERE code<>'';
+
+-- Matrícula digital. Dados privados ficam fora do diretório compartilhado com os professores.
+CREATE TABLE IF NOT EXISTS smart_terms (
+ owner text PRIMARY KEY REFERENCES auth_users(id), contract text NOT NULL, privacy text NOT NULL, unit text NOT NULL,
+ version integer NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS smart_invites (
+ token_hash text PRIMARY KEY, owner text NOT NULL REFERENCES auth_users(id), version integer NOT NULL,
+ due date NOT NULL, expires_at timestamptz NOT NULL, issuer text NOT NULL REFERENCES auth_users(id)
+);
+CREATE TABLE IF NOT EXISTS smart_profiles (
+ owner text NOT NULL, student_id text NOT NULL, cpf text NOT NULL, rg text NOT NULL, photo text NOT NULL,
+ experience text NOT NULL, health jsonb NOT NULL, PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS smart_cpf ON smart_profiles(owner,cpf) WHERE cpf<>'';
+CREATE TABLE IF NOT EXISTS smart_requests (
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, student_id text, actor text REFERENCES auth_users(id),
+ kind text NOT NULL CHECK(kind IN ('join','update')), state text NOT NULL DEFAULT 'pending' CHECK(state IN ('pending','approved','rejected')),
+ data jsonb, base text, email text, password_hash text, offer jsonb, due date, version integer, submitted timestamptz NOT NULL DEFAULT now(),
+ reason text, reviewer text REFERENCES auth_users(id), reviewed timestamptz, PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS smart_email_pending ON smart_requests(lower(email)) WHERE state='pending' AND kind='join';
+CREATE UNIQUE INDEX IF NOT EXISTS smart_cpf_pending ON smart_requests(owner,(data->>'cpf')) WHERE state='pending' AND kind='join';
+CREATE UNIQUE INDEX IF NOT EXISTS smart_update_pending ON smart_requests(owner,student_id) WHERE state='pending' AND kind='update';
+CREATE INDEX IF NOT EXISTS smart_queue ON smart_requests(owner,state,submitted);
+CREATE TABLE IF NOT EXISTS smart_audit (
+ owner text NOT NULL, student_id text, event text NOT NULL, actor text NOT NULL, at timestamptz NOT NULL DEFAULT now(),
+ request_id uuid, changes jsonb NOT NULL, reason text NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS smart_log ON smart_audit(owner,student_id,at DESC);
+CREATE TABLE IF NOT EXISTS catalog_photos (
+ owner text NOT NULL REFERENCES auth_users(id), category text NOT NULL CHECK(category IN ('machine','product')),
+ item text NOT NULL, revision uuid NOT NULL UNIQUE, image bytea NOT NULL, PRIMARY KEY(owner,category,item)
+);

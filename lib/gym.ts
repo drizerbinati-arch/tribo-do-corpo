@@ -162,6 +162,7 @@ export function settingText(x:Setting){
  return x.part+" "+(x.unit==="posição"?"nº ":"")+numPT(x.value)+(x.unit==="posição"?"":x.unit==="°"?"°":" cm");
 }
 const machine = z.object({
+  imageKey:z.string().uuid().optional(),
   specs:specsSchema.optional(),
   kind: z.literal("machine"),
   id: key,

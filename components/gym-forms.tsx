@@ -1,4 +1,5 @@
 "use client";
+import {ImageInput,imagePath} from "@/components/smart-ui";
 import {Impact} from "./plan-review";
 import {conflicts} from "@/lib/plan-review";
 import {SpecEditor,fromSpecs,parseSpecs,Prescription} from "./machine-settings";
@@ -180,7 +181,8 @@ export function MachineForm({
   value,
   save,
   busy,
-}: { value?: Machine;entries?:Entry[] } & Props) {
+}: { value?: Machine;entries?:Entry[];save:(item:Machine,photo?:string)=>Promise<boolean>;busy:boolean }) {
+  const [photo,changePhoto]=useState<string>(),[upload,uploading]=useState(false);
   const [technical,configure]=useState(()=>fromSpecs(value?.specs));
   const technicalResult=parseSpecs(technical);
   const [qr,setQr]=useState(""),[qrError,setQrError]=useState("");
@@ -192,12 +194,13 @@ export function MachineForm({
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
+    if(upload)return;
     const status = fv(f, "status") as Machine["status"];
     const parsed=parseSpecs(technical);
     if(parsed.error){ev.currentTarget.querySelector<HTMLElement>(".mc-error")?.scrollIntoView({block:"center"});return}
     const check = { date: today(), status, note: fv(f, "note") };
     await save({
-      kind: "machine",
+      kind: "machine",imageKey:value?.imageKey,
       id: value?.id || crypto.randomUUID(),
       name: fv(f, "name"),
       area: fv(f, "area"),
@@ -205,11 +208,12 @@ export function MachineForm({
       nextCheck: fv(f,"nextCheck")||null,
       specs:parsed.value,
       checks: (status!==(value?.status??"Disponível")||check.note||f.has("verified"))?[...(value?.checks||[]),check]:value?.checks??[],
-    });
+    },photo);
   }
   return (
     <form onSubmit={submit} className="mc-editor">
       <div className="formgrid">
+        <ImageInput value={photo??imagePath(value?.imageKey)} pending={uploading} change={changePhoto} label="Imagem do aparelho"/>
         <div role="group" className="wide mc-jump" aria-label="Seções do aparelho">
         {(["Medidas","Carga","Regulagens","Manutenção"] as const).map((label,i)=><button type="button" key={label} onClick={ev=>{
           const form=ev.currentTarget.form;
@@ -270,7 +274,7 @@ export function MachineForm({
       </div>
       <Footer
         busy={busy}
-        label={value ? "Salvar aparelho" : "Cadastrar aparelho"}
+        label={upload?"Preparando imagem…":value ? "Salvar aparelho" : "Cadastrar aparelho"}
       />
     </form>
   );

@@ -225,7 +225,7 @@ export function AssessmentForm({
     if (issue) setIssue(null);
   }
   const issues=validateAssessment(snapshot,student.id,existing,today(),value?.id);
-  function scrollTop(){requestAnimationFrame(()=>form.current?.closest("dialog")?.scrollTo({top:0,behavior:"instant"}))}
+  function scrollTop(){requestAnimationFrame(()=>form.current?.closest("dialog,.sc-screen")?.scrollTo({top:0,behavior:"instant"}))}
   function navigate(step:number){if(adding&&step!==1){setCustomError("Inclua a medida ou cancele antes de mudar de etapa.");return}setIssue(null);setTab(step);scrollTop()}
   function nextStep(){const found=issues.find(x=>x.tab===tab);if(found)return fail(found.field,found.text,found.tab);navigate(Math.min(4,tab+1))}
   function advanceMeasure(){

@@ -1,0 +1,135 @@
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {join,dirname,resolve} from "node:path";
+import {fileURLToPath} from "node:url";
+import {createRequire} from "node:module";
+import {PGlite} from "@electric-sql/pglite";
+import ts from "typescript";
+const root=fileURLToPath(new URL("../",import.meta.url)),require=createRequire(new URL("../package.json",import.meta.url));
+const db=new PGlite(),schema=readFileSync(join(root,"db/schema.sql"),"utf8");await db.exec(schema);await db.exec(schema);
+const query=async(s,p=[])=>{const result=await db.query(s,p);return {...result,rowCount:result.affectedRows||result.rows.length}};
+const c={query,release(){}},pool={query,connect:async()=>c};
+const dbSource=readFileSync(join(root,"db/portable.ts"),"utf8");
+const trans=new Function(ts.transpile(dbSource.slice(dbSource.indexOf("export function translate"),dbSource.indexOf("type Param")).replace("export function","function"),{target:ts.ScriptTarget.ES2022})+";return translate;")();
+const DB={prepare(s){return {bind(...params){const exec=()=>query(trans(s),params);return {all:async()=>({results:(await exec()).rows}),first:async()=>(await exec()).rows[0]||null,run:async()=>({meta:{changes:(await exec()).rowCount}})}}}}};
+const map=new Map([[join(root,"db/portable.ts"),{database:()=>pool,initDb:async()=>{},DB}]]);
+function load(f){
+ let path=resolve(root,f);if(!existsSync(path))path+=".ts";if(map.has(path))return map.get(path);
+ const js=ts.transpileModule(readFileSync(path,"utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,esModuleInterop:true,target:ts.ScriptTarget.ES2022}}).outputText;
+ const ex={};map.set(path,ex);new Function("exports","require",js)(ex,n=>n.startsWith("@/")?load(n.slice(2)):n.startsWith(".")?load(resolve(dirname(path),n)):require(n));return ex
+}
+const auth=load("lib/portable-auth.ts"),gym=load("lib/gym.ts");
+const origin="https://academy.invalid",password="Example-only-test",day=gym.today(),due=gym.shift(day,5);
+process.env.APP_URL=origin;
+const sessions={};
+for(const [id,role] of [["admin","admin"],["other","admin"],["staff","admin"],["teacher","teacher"],["student","student"],["s2user","student"],["otherstudent","student"]]){
+ await query("INSERT INTO auth_users(id,email,password_hash,role) VALUES($1,$2,$3,$4)",[id,id+"@example.invalid",auth.hashPassword(password),role]);
+ if(id==="staff"||id==="teacher")await query("INSERT INTO staff_accounts(user_id,owner,enabled,activated_at) VALUES($1,'admin',true,now())",[id]);
+ sessions[id]=await auth.createSession({id});
+}
+const person=(id,name)=>({kind:"student",id,name,unit:"Principal",demo:false,notes:"observação reservada",instructor:"referência reservada",membership:{plan:"Mensal",fee:150,status:"Ativo",due}});
+for(const [owner,student,email] of [["admin",person("s1","Aluno A"),"student"],["admin",person("s2","Aluno B"),"s2user"],["other",person("s3","Outro"),"otherstudent"]]){
+ await query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1)",[owner,student.id,JSON.stringify(student)]);
+ await query("INSERT INTO club_members(email,owner,student_id,enabled) VALUES($1,$2,$3,1)",[email+"@example.invalid",owner,student.id]);
+}
+let n=0;function check(v,msg){assert.ok(v,msg);console.log("PASS "+msg);n++}
+async function call(route,body,role="admin",extra={}){
+ const r=await route[body===undefined?"GET":"POST"](new Request(origin+"/api/test"+(extra.query||""),{method:body===undefined?"GET":"POST",headers:{origin:extra.origin||origin,cookie:sessions[role]?"tribo_session="+sessions[role]:"","Content-Type":"application/json",...(extra.bearer?{authorization:"Bearer "+extra.bearer}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})}));
+ return {status:r.status,body:await r.json()};
+}
+const route=load("app/api/smart/route.ts"),lib=load("lib/smart.ts");
+const api=(a,r="admin",q="")=>call(route,a,r,{query:q});
+const get=(s,r="admin")=>api(undefined,r,"?student="+s);
+const ok=async p=>{const r=await p;assert.equal(r.status,200,r.body.error);return r.body};
+const offer={id:"gold",name:"Ouro",period:"Mensal",price:100};
+const settings={action:"terms",version:0,unit:"Centro",contract:"Termos de demonstração da academia",privacy:"Aviso de demonstração da academia"};
+const issue=async()=> (await ok(api({action:"issue",due}))).token;
+const decide=(id,approve=true)=>({action:"decide",id,approve,verified:true,reason:"Conferência de teste"});
+const data={...lib.blankSmart,name:"Nome Exemplo",phone:"16988880000",birth:"1990-01-01",cpf:"529.982.247-25",goal:"Força",experience:"Iniciante",health:["Não","Não","Sim"]};
+try{
+ check((await api(undefined,"teacher")).status===403&& (await api(undefined,"student")).status===403,"fila privada");
+ check((await get("s2","student")).status===404&&(await get("s1","other")).status===404,"privacidade entre alunos e academias");
+ check((await api(settings,"student")).status===403,"aluno não configura contrato");
+ await ok(api(settings));
+ check((await api({action:"issue",due})).status===409,"exige planos ativos");
+ await query("INSERT INTO club_records(owner,id,payload) VALUES ('admin','gold',$1)",[JSON.stringify({...offer,kind:"offer",active:true})]);
+ const gone=await issue(),token=await issue(),lookup={action:"read",token};
+ check((await api({...lookup,token:gone},"guest")).status===410,"substituição do convite anterior");
+ check((await ok(api(lookup,"guest"))).offers.length===1,"carrega opções");
+ const send={action:"submit",token,data,email:"novo@example.invalid",password,signature:data.name,version:1,offer,contract:true,privacy:true};
+ check((await api({...send,privacy:false},"guest")).status===422,"termos obrigatórios");
+ check((await api({...send,data:{...data,cpf:"11111111111"}},"guest")).status===422,"valida o CPF");
+ check((await api({...send,offer:{...offer,price:1}},"guest")).status===409,"recusa plano adulterado");
+ check((await api({...send,data:{...data,photo:'data:image/jpeg;base64,aaaa'}},"guest")).status===422,"recusa foto falsa");
+ const photo="data:image/jpeg;base64,"+(await require("sharp")({create:{width:10,height:10,channels:3,background:"red"}}).jpeg().toBuffer()).toString("base64");
+ await ok(api({...send,data:{...data,photo}},"guest"));
+ check((await api(send,"guest")).status===410,"uso único");
+ const dashboard=await ok(api()),id=dashboard.groups[0][0].id;
+ check(!JSON.stringify(dashboard).includes("529982")&&!JSON.stringify(dashboard).includes("jpeg"),"resumo sem dados reservados");
+ check(!(await query("SELECT 1 FROM auth_users WHERE email=$1",[send.email])).rowCount,"aguarda decisão antes de criar a conta");
+ const detail=await ok(api(undefined,"admin","?request="+id));
+ check(!JSON.stringify(detail).includes("password")&&detail.agreement.includes(settings.contract),"confere aceite sem senha");
+ check((await api(decide(id),"other")).status===404,"pedido isolado por academia");
+ check((await api({...decide(id),verified:false})).status===422,"confere identidade");
+ const {student:sid}=await ok(api(decide(id)));
+ check((await api(decide(id))).status===404,"sem duplicação de matrícula");
+ const user=(await query("SELECT * FROM auth_users WHERE email=$1",[send.email])).rows[0];
+ check(auth.verifyPassword(password,user.password_hash)&&user.role==="student","senha e conta do aluno");
+ check((await ok(get(sid))).signed,"contrato aceito");
+ const en=load("lib/suite-enrollment.ts");
+ check(await en.enrollmentPending(c,'admin',sid),"acesso aguarda baixa");
+ const iid=crypto.randomUUID(),next=load("lib/tribo-pay.ts").nextBilling(due,"Mensal");
+ await query("INSERT INTO pay_invoices(owner,id,student_id,due,next_due,amount_cents,txid,pix_payload,merchant,created_by) VALUES ('admin',$1,$2,$3,$4,10000,'T123','demo','Teste','admin')",[iid,sid,due,next]);
+ await load("lib/pay-settlement.ts").settlePay(c,"admin",iid,{student_id:sid,due,next_due:next,amount_cents:10000,status:"open",version:1,txid:"T123"},"admin",day,10000,"teste-001","manual");
+ check(!await en.enrollmentPending(c,'admin',sid),"ativação pelo Tribo Pay");
+ check((await ok(api({action:"search",text:data.cpf}))).includes(sid),"pesquisa por CPF");
+ check((await api({action:"search",text:data.phone},"teacher")).status===403,"busca protegida");
+ const a=await ok(get('s1','student'));
+ const edit={action:"edit",student:"s1",data:{...a.data,name:"Nome alterado"},stamp:a.stamp};
+ await ok(api(edit,"student"));
+ check((await api(edit,"student")).status===409,"só uma solicitação em aberto");
+ const change=async()=> (await ok(api())).groups[1][0].id;
+ await ok(api(decide(await change(),false)));
+ check((await ok(get("s1"))).data.name===a.data.name,"rejeição sem alteração");
+ await ok(api(edit,"student"));
+ await query("UPDATE gym_entries SET payload=(payload::jsonb||'{\"name\":\"Editado\"}'::jsonb)::text WHERE id='s1'");
+ check((await api(decide(await change()))).status===409,"conflito preserva dados recentes");
+ await ok(api(decide(await change(),false)));
+ const current=await ok(get("s1"));
+ await ok(api({...edit,stamp:current.stamp},"student"));
+ await ok(api(decide(await change())));
+ check((await ok(get("s1"))).data.name===edit.data.name,"alteração aprovada");
+ check((await ok(get("s1","student"))).history.length===0,"auditoria exclusiva");
+ const initialPhoto=await ok(get("s1","student"));
+ const avatar={action:"photo",student:"s1",stamp:initialPhoto.stamp,photo};
+ check((await api({...edit,stamp:initialPhoto.stamp,data:initialPhoto.data},"student")).status===422,"pedido sem mudanças é recusado");
+ check((await api(avatar,"teacher")).status===403,"professor não altera foto privada");
+ check((await api({...avatar,student:sid},"student")).status===404,"aluno não altera imagem de outro perfil");
+ await ok(api(avatar,"student"));
+ check(!(await ok(get("s1"))).data.photo,"foto do aluno aguarda aprovação");
+ await ok(api(decide(await change())));
+ const updatedPhoto=await ok(get("s1","student"));
+ check(updatedPhoto.data.photo.startsWith("data:image/jpeg;")&&updatedPhoto.data.name===initialPhoto.data.name,"aprovar foto isolada preserva cadastro");
+ await ok(api({...avatar,photo:"",stamp:updatedPhoto.stamp}));
+ check(!(await ok(get("s1"))).data.photo,"remover foto de perfil");
+ const media=load("app/api/catalog/route.ts"),suite=load("app/api/suite/route.ts"),machines=load("app/api/gym/route.ts");
+ const photoRead=(id,role="admin")=>media.GET(new Request(origin+"/api/catalog?id="+id,{headers:{cookie:"tribo_session="+sessions[role]}}));
+ const prod={action:"productCreate",id:crypto.randomUUID(),name:"Camiseta",priceCents:3500,sku:"T1",minStock:1,photo};
+ check((await call(suite,prod,"student")).status===403,"produto restrito à gestão");
+ await ok(call(suite,prod));
+ const catalog=async()=>(await ok(call(suite,undefined,"student",{query:"?module=store"}))).products[0];
+ const pic=(await catalog()).image;
+ check(pic&&(await photoRead(pic,"student")).headers.get("content-type")==="image/jpeg","imagem de produto disponível ao aluno");
+ check((await photoRead(pic,"other")).status===404,"isolamento de imagens");
+ await ok(call(suite,{...prod,action:"productEdit",version:1,active:true,photo:""}));
+ check(!(await catalog()).image&&(await photoRead(pic)).status===404,"remove imagem do produto");
+ const machine={name:"Leg press",kind:"machine",id:"leg",area:"Força",status:"Disponível",checks:[]};
+ const created=await ok(call(machines,{data:machine,version:0,photo}));
+ check((await photoRead(created.imageKey)).ok,"foto de aparelho");
+ check((await call(machines,{data:machine,version:0,photo})).status===409&&(await photoRead(created.imageKey)).ok,"conflito não apaga imagem existente");
+ const changed=await ok(call(machines,{data:machine,version:1,photo}));
+ check((await photoRead(created.imageKey)).status===404&&(await photoRead(changed.imageKey,"student")).ok,"substituição da imagem");
+ await ok(call(machines,{data:machine,version:2,photo:""}));
+ check((await photoRead(changed.imageKey)).status===404,"remoção da imagem do aparelho");
+ console.log(n+" testes Smart concluídos");
+}finally{await db.close()}

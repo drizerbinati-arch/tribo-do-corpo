@@ -3,7 +3,7 @@ import type {Appointment} from "./appointments";
 import type {User} from "./portable-auth";
 
 export const areas=[
-  ["Rotina",["Hoje","Monitor","Agenda","Frequência","Tribo Access"]],
+  ["Rotina",["Hoje","Recepção","Monitor","Agenda","Frequência","Tribo Access"]],
   ["Acompanhamento",["Alunos","Painel","Avaliações","Treinos","Tribo Evolution","Aparelhos","Mapa da academia"]],
   ["Academia",["Gestão","Financeiro","Tribo Pay","Relacionamento","Tribo Rewards","Clube VIP","Equipe"]],
   ["Comercial",["Tribo Connect","Tribo Sign","Tribo Store"]],
@@ -48,7 +48,7 @@ export function liveAgenda(list:Appointment[],day:string,minute:number,professio
 
 // Um aparelho pode constar em mais de um exercício. A prévia usa o primeiro pendente.
 export function machineDirectory(
-  machines:Pick<Machine,"id"|"name"|"area"|"status">[],
+  machines:Pick<Machine,"id"|"name"|"area"|"status"|"imageKey">[],
   occupied:string[],plan:Plan|undefined,session:Session|undefined,
   search:string,free:boolean,onlyPlan:boolean
 ){

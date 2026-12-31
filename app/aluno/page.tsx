@@ -1,4 +1,5 @@
 "use client";
+import {Illustration,usePageHistory} from "@/components/smart-ui";
 import {LiveProvider,LiveTools,LiveNotices} from "@/components/tribo-live";
 import {VisualOptions} from "@/components/visual-options";
 import {RegistrationPanel} from "@/components/student-registration";
@@ -63,7 +64,7 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Minha conta",key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
  {group:"Minha conta",key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
-type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status"|"specs">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
+type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status"|"specs"|"imageKey">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
  const [motion,setMotion]=useState(false);
  const profile=workoutProfile(student.illustrationProfile,plan.illustrationProfile);
@@ -77,6 +78,7 @@ function MachineBrief({student,plan,exercise:e,station}:{station:string;student:
 }
 export default function StudentPortal(){
  const [serverInfo,setInfo]=useState<Portal|null>(null),[sid,setSid]=useState(""),[machine,setMachine]=useState(""),[tag,setTag]=useState(""),[tab,setTab]=useState<PortalTab>("Treino"),[busy,setBusy]=useState(false),[error,setError]=useState(""),[message,setMessage]=useState(""),[clock,setClock]=useState(Date.now()),[loaded,setLoaded]=useState(false);
+ usePageHistory(tab,!!serverInfo,t=>{if(portalNav.some(v=>v.key===t))navigateTab(t as PortalTab)});
  const [source,readBy]=useState<ScanMethod>("Lista");
  const actionLock=useRef(false),refreshId=useRef(0);
  const [pendingSeries,setPending]=useState<PendingSeries[]>([]),[syncConflict,setSyncConflict]=useState("");
@@ -324,7 +326,7 @@ export default function StudentPortal(){
  {!immersive&&tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
    <p>{info.teachers?.length?info.teachers.join(" · "):"Conte com os professores da academia."}</p></div></div>
-   <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Loja"].includes(t.key)).map(t=>
+   <div>{portalNav.filter(t=>["Meu cadastro","Agenda","Frequência","Contato","Segurança","Loja"].includes(t.key)).map(t=>
      <button key={t.key} onClick={()=>navigateTab(t.key)}><t.icon size={18}/>{t.label}<ChevronRight size={16}/></button>)}</div>
  </section>}
  {(["Documentos","Aulas","Loja"] as PortalTab[]).includes(tab)&&(info.admin?<section className="card club-panel"><p>Esta área está disponível na conta do próprio aluno.</p></section>:<SuitePanel key={tab+info.student.id} module={tab==="Documentos"?"sign":tab==="Aulas"?"classes":"store"} onChange={()=>void refresh()}/>)}
@@ -414,7 +416,7 @@ export default function StudentPortal(){
      }}>
      <span className="fit-between"><small>{m.area} · {stationCode(m.id)}</small><span className={"pill "+(available?"green":"orange")}>{label}</span></span>
      <span className="machine-info">
-       <span className="machine-sketch" aria-hidden="true">{motion?<MotionDrawing motion={motion} profile={previewProfile} decorative progress={.6}/>:<MachineMark shape={preset(m)[0]}/>}</span>
+       <span className="machine-sketch" aria-hidden="true"><Illustration rev={m.imageKey} alt={m.name}>{motion?<MotionDrawing motion={motion} profile={previewProfile} decorative progress={.6}/>:<MachineMark shape={preset(m)[0]}/>}</Illustration></span>
        <span><strong>{m.name}</strong>
        {preview&&<small>{preview.name===m.name?preview.sets+" × "+preview.reps+" · "+fmt(preview.kg,1)+" kg":preview.name}{assigned.length>1?" +"+(assigned.length-1):""}</small>}
        {preview&&<span className={"machine-plan"+(finished?" finished":"")}>{finished&&<Check size={13}/>}{plan?.name}{finished?" · concluído":""}</span>}</span>

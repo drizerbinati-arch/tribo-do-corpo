@@ -1,3 +1,4 @@
+import {saveCatalog} from "@/lib/catalog";
 import {randomUUID,createHash} from "node:crypto";
 import {readFile,stat} from "node:fs/promises";
 import {database} from "@/db/portable";
@@ -69,8 +70,8 @@ export async function GET(req:Request){
    const docs=await rows(c,`SELECT d.id::text,d.student_id,d.title,d.body,d.document_hash,d.status,d.created_at,d.signed_at,d.signed_name,d.void_reason,g.payload::jsonb->>'name' AS student_name FROM suite_contracts d JOIN gym_entries g ON g.owner=d.owner AND g.id=d.student_id WHERE d.owner=$1 AND ($2::text IS NULL OR d.student_id=$2) ORDER BY d.created_at DESC`,[o,sid||null]);
    result={docs,enrollments:await enrollmentRows(c,o,sid||undefined),students:u.role==="admin"?await students(c,o):undefined};
   }else if(mod==="store"){
-   const products=await rows(c,"SELECT id::text,sku,name,price_cents,stock,min_stock,active,version FROM suite_products WHERE owner=$1 AND ($2 OR active) ORDER BY name",[o,u.role==="admin"]);
-   result=u.role==="student"?{products:products.map(({id,name,price_cents,stock})=>({id,name,price_cents,available:stock>0}))}:{products,students:await students(c,o),units:await units(c,o),sales:await rows(c,"SELECT s.id::text,s.product_name,s.quantity,s.total_cents,s.method,s.day::text,u.name AS unit_name,EXISTS(SELECT 1 FROM suite_returns r WHERE r.owner=s.owner AND r.sale_id=s.id) AS returned FROM suite_sales s LEFT JOIN suite_units u ON u.owner=s.owner AND u.id=s.unit_id WHERE s.owner=$1 ORDER BY s.created_at DESC LIMIT 100",[o]),stock:await rows(c,"SELECT s.id::text,p.name,s.quantity,s.reason,s.created_at FROM suite_stock s JOIN suite_products p ON p.owner=s.owner AND p.id=s.product_id WHERE s.owner=$1 ORDER BY s.created_at DESC LIMIT 100",[o])};
+   const products=await rows(c,"SELECT id::text,sku,name,price_cents,stock,min_stock,active,version,(SELECT revision FROM catalog_photos x WHERE x.owner=suite_products.owner AND x.category='product' AND x.item=suite_products.id::text) AS image FROM suite_products WHERE owner=$1 AND ($2 OR active) ORDER BY name",[o,u.role==="admin"]);
+   result=u.role==="student"?{products:products.map(({id,name,price_cents,stock,image})=>({id,name,price_cents,image,available:stock>0}))}:{products,students:await students(c,o),units:await units(c,o),sales:await rows(c,"SELECT s.id::text,s.product_name,s.quantity,s.total_cents,s.method,s.day::text,u.name AS unit_name,EXISTS(SELECT 1 FROM suite_returns r WHERE r.owner=s.owner AND r.sale_id=s.id) AS returned FROM suite_sales s LEFT JOIN suite_units u ON u.owner=s.owner AND u.id=s.unit_id WHERE s.owner=$1 ORDER BY s.created_at DESC LIMIT 100",[o]),stock:await rows(c,"SELECT s.id::text,p.name,s.quantity,s.reason,s.created_at FROM suite_stock s JOIN suite_products p ON p.owner=s.owner AND p.id=s.product_id WHERE s.owner=$1 ORDER BY s.created_at DESC LIMIT 100",[o])};
   }else if(mod==="classes"){
    const list=await rows(c,`SELECT a.id::text,a.name,a.day::text,a.start_min,a.end_min,a.capacity,a.status,a.teacher_id,COALESCE(NULLIF(u.display_name,''),'Equipe') AS teacher_name,b.name AS unit_name,
  (SELECT COUNT(*)::int FROM suite_bookings x WHERE x.owner=a.owner AND x.class_id=a.id AND x.status IN ('booked','attended','missed')) AS booked,
@@ -119,7 +120,7 @@ async function promote(c:Q,o:string,cls:any){
 export async function POST(req:Request){
  if(!sameOrigin(req))return json({error:"Origem inválida."},403);
  const u=await currentUser(req);if(!u)return json({error:"Entre para continuar."},401);
- let body:unknown;try{const raw=await req.text();if(raw.length>36000)return json({error:"Dados excedem o limite."},413);body=JSON.parse(raw)}catch{return json({error:"Dados inválidos."},400)}
+ let body:unknown;try{const raw=await req.text();if(raw.length>300000)return json({error:"Dados excedem o limite."},413);body=JSON.parse(raw)}catch{return json({error:"Dados inválidos."},400)}
  const p=suiteAction.safeParse(body);if(!p.success)return json({error:"Confira os campos informados."},400);
  const v=p.data,mod=actionModule(v.action),o=u.owner;
  if(!allowed(u,mod)||u.role==="student"&&!["contractSign","book","unbook"].includes(v.action)||u.role==="teacher"&&!["coachSuggest","coachPublish","classAttendance","classFinish"].includes(v.action)||mod==="multi"&&!u.isOwner)return json({error:"Operação não autorizada."},403);
@@ -248,6 +249,9 @@ export async function POST(req:Request){
    if(keys.size!==v.items.length||v.items.some(i=>!coachCatalog.some(c=>c.key===i.key&&(v.focus==="Geral"||v.focus===c.area))))reject("Exercícios inválidos.");
    const plan:Plan=entrySchema.parse({kind:"plan",id:v.id,studentId:v.studentId,name:v.name,focus:v.focus,minutes:v.minutes,days:[...new Set(v.days)],exercises:v.items.map(i=>({id:randomUUID(),name:coachCatalog.find(c=>c.key===i.key)!.name,machineId:"",sets:i.sets,reps:i.reps,kg:i.kg,rest:i.rest})),illustrationProfile:m.student.illustrationProfile,notes:"Ficha publicada após revisão do profissional. Vincule aparelhos na tela Treinos."}) as Plan;
    await c.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1)",[o,v.id,JSON.stringify(plan)]);
+  }
+  if((v.action==="productCreate"||v.action==="productEdit")&&v.photo!==undefined){
+   try{await saveCatalog(c,o,"product",v.id,v.photo)}catch{reject("Confira a imagem do produto.",422)}
   }
   await audit(c,u,mod,v.action,entity||v.action);await c.query("COMMIT");return json({ok:true,entity});
  }catch(e){await c.query("ROLLBACK");if(e instanceof Fault)return json({error:e.message},e.status);if((e as {code?:string}).code==="23505")return json({error:"Registro duplicado. Atualize a tela."},409);return json({error:"Não foi possível concluir a operação."},500)}

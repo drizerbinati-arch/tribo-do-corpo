@@ -1,5 +1,6 @@
 "use client";
 import {useEffect,useRef,useState} from "react";
+import {useOverlayBack} from "./smart-ui";
 import {matchesSearch} from "@/lib/workspace";
 import {Ellipsis,X,ChevronRight,Search,LayoutGrid,type LucideIcon} from "lucide-react";
 
@@ -8,9 +9,11 @@ type Action={label:string;icon:LucideIcon;description?:string;onClick:()=>void};
 type MenuProps<T extends string>={items:readonly NavigationItem<T>[];primary:readonly T[];current:T;onSelect:(key:T)=>void;actions?:Action[];desktop?:boolean;desktopPrimary?:readonly T[]};
 export function MobileNav<T extends string>({items,primary,current,onSelect,actions=[],desktop=false,desktopPrimary}:MenuProps<T>){
  const [open,setOpen]=useState(false),[filter,setFilter]=useState(""),[fromDesktop,setFromDesktop]=useState(false),dialog=useRef<HTMLDialogElement>(null);
+ useOverlayBack(open,()=>setOpen(false));
  const visible=primary.flatMap(k=>items.filter(i=>i.key===k)),extra=items.filter(i=>!primary.includes(i.key)),isExtra=extra.some(i=>i.key===current);
  const desktopKeys=desktopPrimary||primary,desktopItems=desktopKeys.flatMap(k=>items.filter(i=>i.key===k)),desktopExtra=items.filter(i=>!desktopKeys.includes(i.key));
- const candidates=fromDesktop?desktopExtra:extra,searchable=candidates.length>6;
+ const secondary=fromDesktop?desktopExtra:extra,searchable=items.length>6;
+ const candidates=searchable&&filter.trim()?items:secondary;
  const found=candidates.filter(i=>!searchable||matchesSearch(i.label+" "+(i.description||"")+" "+(i.group||""),filter));
  const shortcuts=actions.filter(a=>!searchable||matchesSearch(a.label+" "+(a.description||""),filter));
  const groups=Array.from(new Set(found.map(x=>x.group||"Menu")));

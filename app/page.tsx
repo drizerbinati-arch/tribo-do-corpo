@@ -1,5 +1,7 @@
 "use client";
-import {CoachHub,Profile360} from "@/components/journey";
+import {Reception} from "@/components/smart-desk";
+import {EditorScreen,usePageHistory,smart} from "@/components/smart-ui";
+import {Profile360} from "@/components/journey";
 import {StaffLive} from "@/components/tribo-live";
 import {StudioPanel} from "@/components/studio";
 import {FloorMap} from "@/components/floor-editor";
@@ -129,6 +131,7 @@ export default function Home() {
   const [cardStudent,setCardStudent]=useState<Student|null>(null),[scanner,setScanner]=useState(false);
   const [qrNote,setQrNote]=useState(""),[qrError,setQrError]=useState(false),[qrPending,setQrPending]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [billingId,bill]=useState("");
   const [clubTab,setClubTab]=useState("Ranking");
   const [profile,setProfile]=useState<User|null>(null);
   const [evolutionSeed,setEvolutionSeed]=useState<string|undefined>();
@@ -231,11 +234,19 @@ export default function Home() {
   const realStudents=students.filter(s=>!s.demo);
   const memberStatus=(s:Student)=>s.demo?"Demonstração":!s.membership?"Sem plano":s.membership.status==="Pausado"?"Pausado":s.membership.status==="Pendente"?"Pendente":!s.membership.due?"Sem vencimento":s.membership.due<date?"Vencido":"Ativo";
   const unitOptions=[...new Set(realStudents.map(s=>s.unit).filter((u):u is string=>!!u))].sort((a,b)=>a.localeCompare(b,"pt-BR"));
+  const [privateMatches,match]=useState<string[]>([]),[lookupError,lookupWarn]=useState(false);
+  useEffect(()=>{
+    match([]);lookupWarn(false);
+    if(!isAdmin||page!=="Alunos"||query.replace(/\D/g,"").length<4||/[a-z]/i.test(query))return;
+    let current=true;
+    const timer=setTimeout(()=>{smart<string[]>({action:"search",text:query}).then(ids=>{if(current)match(ids)}).catch(()=>{if(current)lookupWarn(true)})},300);
+    return()=>{clearTimeout(timer);current=false};
+  },[query,page,isAdmin]);
   const filteredStudents=students.filter(s=>{
     const linked=responsibleTeachers(teachers,s.id);
 
     return (responsibleFilter==="all"||(!s.demo&&(responsibleFilter==="unassigned"?!linked.some(t=>t.enabled):linked.some(t=>t.id===responsibleFilter))))&&
-      (!isAdmin||membershipFilter==="all"||membershipFilter==="real"&&!s.demo||memberStatus(s)===membershipFilter)&&(unitFilter==="all"||s.unit===unitFilter)&&matchesSearch([s.name,s.unit,...linked.map(t=>t.name)].join(" "),query);
+      (!isAdmin||membershipFilter==="all"||membershipFilter==="real"&&!s.demo||memberStatus(s)===membershipFilter)&&(unitFilter==="all"||s.unit===unitFilter)&&(matchesSearch([s.name,s.unit,...linked.map(t=>t.name)].join(" "),query)||isAdmin&&privateMatches.includes(s.id));
   });
   const checkins = data.filter((e):e is Checkin=>e.kind==="checkin" && e.studentId===student?.id);
   const checkedIn = checkins.some(e=>e.date===today());
@@ -258,12 +269,26 @@ export default function Home() {
         s.date >= shift(date, -29) &&
         s.date <= date,
     ).length;
+  const directory=useRef<{view:typeof studentView;size:number;filter:string;teacher:string;plan:string;unit:string;scroll:number}|null>(null);
+  usePageHistory(page,!!profile,(name,id)=>{
+   if(name in titles&&allowed(name as Page)){
+    if(!go(name as Page))return false;
+    if(id&&students.some(x=>x.id===id))selectStudent(id);
+    const d=directory.current;
+    if(name==="Alunos"&&d){
+     setQuery(d.filter);setPageSize(d.size);setStudentView(d.view);setResponsibleFilter(d.teacher);setMembershipFilter(d.plan);setUnitFilter(d.unit);
+     requestAnimationFrame(()=>window.scrollTo({top:d.scroll,behavior:"instant"}));
+    }
+   }
+  },student?.id);
   function go(p: Page) {
     if(page==="Mapa da academia"&&p!==page&&dirtyMap.current&&!confirm("Sair sem salvar as alterações no mapa?"))return;
+    if(page==="Alunos"&&p!==page)directory.current={view:studentView,size:pageSize,filter:query,teacher:responsibleFilter,plan:membershipFilter,unit:unitFilter,scroll:window.scrollY};
     if(p!=="Tribo Evolution")setEvolutionSeed(undefined);
     if(p!=="Tribo Rewards")setRewardsSeed(undefined);
     if(!allowed(p))return;
-    setPage(p);
+    if(p!=="Tribo Pay")bill("");
+    setFinder(null);setPage(p);
     setView("Histórico");
     setPageSize(24);
     if(p!=="Clube VIP")setClubTab("Ranking");
@@ -275,6 +300,7 @@ export default function Home() {
     setQuery("");
     setHistoryId("");
     window.scrollTo({ top: 0, behavior: "instant" });
+    return true;
   }
   function selectStudent(id: string) {
     setQrNote("");
@@ -323,7 +349,7 @@ export default function Home() {
     if(item){go("Aparelhos");open({kind:"machine",value:item});}
     else {go("Aparelhos");setNotice("Este equipamento não foi encontrado na sua academia.");}
   },[loaded,rows.length]);
-  async function persist(e: Entry, form = true, links?:LinkSelection,draftRevision?:number) {
+  async function persist(e: Entry, form = true, links?:LinkSelection,draftRevision?:number,photo?:string) {
     if (lock.current) return false;
     lock.current = true;
     setBusy(true);
@@ -335,17 +361,17 @@ export default function Home() {
       const res = await fetch("/api/gym", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ version, data: e, links, draftRevision }),
+        body: JSON.stringify({ version, data: e, links, draftRevision,photo }),
       });
-      const v = (await res.json()) as { version: number; error?: string };
+      const v = (await res.json()) as { version: number; error?: string; imageKey?:string };
       if (!res.ok) {
         if (res.status === 409 || (e.kind==="assessment"&&res.status===422&&v.error?.includes("Já existe"))) {
           await reload();
-          // Preserve an evaluator's unsaved readings on a conflicting write.
-          if(e.kind!=="assessment")setDlg(null);
+          if(form&&e.kind!=="assessment")throw Error((v.error||"Conflito ao salvar.")+" Confira os dados desta tela antes de voltar e reabrir o registro atualizado.");
         }
         throw Error(v.error || "Falha ao salvar. Tente novamente.");
       }
+      if(e.kind==="machine"&&photo!==undefined)e.imageKey=v.imageKey;
       refreshId.current++;
       setRows((prev) => [
         ...prev.filter((r) => r.data.id !== e.id),
@@ -370,6 +396,7 @@ export default function Home() {
       const msg = (err as Error).message;
       setNotice(msg);
       setModalErr(msg);
+      if(form)document.querySelector(".sc-screen")?.scrollTo({top:0});
       return false;
     } finally {
       lock.current = false;
@@ -519,8 +546,9 @@ export default function Home() {
     );
   }
   function schedule(seed:AgendaSeed) { setAgendaSeed(seed); go("Agenda"); }
-  function openPage(id:string,target:Page) { selectStudent(id); go(target); }
+  function openPage(id:string,target:Page) { if(target==="Tribo Pay")bill(id);selectStudent(id); go(target); }
   const titles: Record<Page, string> = {
+    Recepção:"Recepção",
     "Tribo Connect":"Tribo Connect","Tribo Sign":"Tribo Sign","Tribo Insights":"Tribo Insights","Tribo Store":"Tribo Store","Tribo Classes":"Tribo Classes","Tribo Coach AI":"Tribo Coach AI","Tribo Safe":"Tribo Safe","Tribo Multi":"Tribo Multi",
     Hoje: "Hoje",
     Monitor:"Acompanhamento de treinos",
@@ -542,6 +570,7 @@ export default function Home() {
     Perfil:"Meu perfil",
   };
   const subs: Record<Page, string> = {
+    Recepção:"Matrículas, cadastros e acompanhamento.",
     "Tribo Connect":"Matrículas e relacionamento.","Tribo Sign":"Documentos e aceites eletrônicos.","Tribo Insights":"Visão consolidada da academia.","Tribo Store":"Produtos e estoque.","Tribo Classes":"Aulas e lista de espera.","Tribo Coach AI":"Assistente de treino.","Tribo Safe":"Backups e registro de operações.","Tribo Multi":"Gestão de unidades.",
     Hoje: "",
     Monitor:"Veja os relatos dos alunos e escolha quais fichas revisar.",
@@ -571,7 +600,7 @@ export default function Home() {
           scan={()=>setScanner(true)} add={()=>open({kind:"student"})}
           mode={finder} search={setFinder} select={s=>finder==="student"?selectStudent(s.id):openPage(s.id,"Painel")}/>
         <main id="conteudo" tabIndex={-1}>
-          {profile&&<StaffLive key={profile.id} admin={isAdmin} home={page==="Hoje"}/>}
+          {profile&&page==="Hoje"&&<StaffLive key={profile.id} admin={isAdmin} home/>}
           {!["Hoje","Mapa da academia","Tribo TV","Manutenção","Mapa de calor"].includes(page)&&
           <div className="pagehead">
             <div>
@@ -585,7 +614,7 @@ export default function Home() {
                 <ChevronDown size={16}/>
               </button>{isAdmin&&<button onClick={()=>setCardStudent(student)} className="btn outline student-card-shortcut" aria-label={"Cartão QR de "+student.name}><QrCode size={18}/> Cartão QR</button>}</div>
             ) : page === "Alunos" ? (
-              <div className="student-page-actions"><button className="btn outline" onClick={()=>setScanner(true)}><ScanLine size={18}/> Ler QR</button>{isAdmin&&buttonAdd("Novo aluno", "student")}</div>
+              <div className="student-page-actions">{isAdmin&&buttonAdd("Novo aluno", "student")}</div>
             ) : page === "Aparelhos" ? (
               <div className="student-page-actions"><button className="btn outline" onClick={()=>go("Mapa da academia")}><MapPinned size={18}/>Mapa da academia</button>{buttonAdd("Novo aparelho", "machine")}</div>
             ) : null}
@@ -611,8 +640,10 @@ export default function Home() {
             <div className="card empty" aria-live="polite"><ScanLine/> Localizando ficha do aluno…</div>
           ) : !loaded ? (
             <div className="ws-loading" role="status"><span>Carregando a academia…</span><div/><div/><div/><div/></div>
+          ) : page==="Recepção"&&isAdmin ? (
+            <Reception go={p=>{if(p==="Clube VIP")setClubTab("Planos VIP");go(p)}} open={openPage} reload={reload}/>
           ) : page==="Hoje"&&profile ? (
-            <><CoachHub key={date} data={data} day={date} teachers={teachers} admin={isAdmin} actor={profile.id} refresh={reload} open={id=>openPage(id,"Painel")}/>
+            <>
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
               add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/></>
           ) : (page==="Manutenção"||page==="Mapa de calor"||page==="Tribo TV")&&isAdmin ? (
@@ -622,7 +653,7 @@ export default function Home() {
           ) : moduleFor(page)&&profile ? (
             <SuitePanel key={page} module={moduleFor(page)!} go={go} onChange={()=>void reload()}/>
           ) : page==="Tribo Pay"&&isAdmin ? (
-            <PayManagement onChange={()=>void reload()}/>
+            <PayManagement seed={billingId} onChange={()=>void reload()}/>
           ) : page==="Tribo Access"&&isAdmin ? (
             <AccessManagement onChange={()=>void reload()}/>
           ) : page==="Tribo Rewards"&&isAdmin ? (
@@ -646,6 +677,7 @@ export default function Home() {
             <Finance openPlans={()=>go("Gestão")}/>
           ) : page === "Alunos" ? (
             <div className="team-layout">
+              {isAdmin&&<button className="btn lime" onClick={()=>go("Recepção")}><QrCode size={17}/>Recepção e matrícula digital</button>}
               <a className="btn outline" href="/demonstracao" target="_blank" rel="noopener noreferrer"><Users size={17}/>Turma de demonstração · 10 alunos e 3 professores</a>
               <div className="responsibility-tabs" role="group" aria-label="Modo de acompanhamento">
                 <button aria-pressed={studentView==="students"} className={studentView==="students"?"selected":""} onClick={()=>{setStudentView("students");setQuery("")}}><Users size={18}/> Alunos</button>
@@ -654,7 +686,7 @@ export default function Home() {
               {studentView==="teachers"?<TeacherDirectory teachers={teachers} students={students} admin={isAdmin} profileId={profile?.id||""} onSaved={reload} onViewStudents={id=>{setResponsibleFilter(id);setStudentView("students");setQuery("")}}/>:
                 <>{isAdmin&&<div className="directory-kpis" aria-label="Resumo dos alunos">{[["real","Alunos reais",realStudents.length],["Ativo","Planos ativos",realStudents.filter(s=>memberStatus(s)==="Ativo").length],["Vencido","Vencidos",realStudents.filter(s=>memberStatus(s)==="Vencido").length],["Pendente","Pendentes",realStudents.filter(s=>memberStatus(s)==="Pendente").length]].map(([key,title,count])=><button key={key} className="card" aria-pressed={membershipFilter===key} onClick={()=>{setMembershipFilter(String(key));setPageSize(24)}}><small>{title}</small><strong>{count}</strong></button>)}</div>}<section className="card responsibility-list">
                   <div className="responsibility-list-head">
-                    <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" value={query} onChange={e=>{setPageSize(24);setQuery(e.target.value)}} placeholder="Aluno, professor ou unidade"/></label></div>
+                    <div className="team-between"><h2>Alunos cadastrados <span className="num">{filteredStudents.length}</span></h2><label className="search"><Search size={17}/><input aria-label="Buscar aluno ou professor" autoComplete="off" value={query} onChange={e=>{setPageSize(24);setQuery(e.target.value)}} placeholder={isAdmin?"Nome, CPF ou telefone":"Aluno, professor ou unidade"}/></label></div>{lookupError&&<small role="alert">Busca de CPF ou telefone indisponível.</small>}
                     <div className="responsibility-filters">
                       <button type="button" className={"btn "+(responsibleFilter==="all"?"lime":"outline")} onClick={()=>{setResponsibleFilter("all");setPageSize(24)}}>Todos <span>{students.length}</span></button>
                       {profile?.role==="teacher"&&<button type="button" className={"btn "+(responsibleFilter===profile.id?"lime":"outline")} onClick={()=>{setResponsibleFilter(profile.id);setPageSize(24)}}>Meus alunos <span>{myStudents.length}</span></button>}
@@ -687,7 +719,7 @@ export default function Home() {
               {page === "Painel" && (
                 <>
                   {student.demo&&<section className="jr"><RegistrationPanel key={student.id} student={student} day={date} view={isAdmin?"admin":"teacher"} coaches={[]} edit={()=>open({kind:"student",value:student})}/></section>}
-                  {!student.demo&&<Profile360 club={tab=>{setClubTab(tab);go("Clube VIP")}} key={student.id} student={student} data={data} day={date} teachers={teachers} admin={isAdmin} go={go}
+                  {!student.demo&&<Profile360 reload={reload} quick={p=>{if(p==="Relacionamento")setRelationshipSeed(student.id);openPage(student.id,p)}} club={tab=>{setClubTab(tab);go("Clube VIP")}} key={student.id} student={student} data={data} day={date} teachers={teachers} admin={isAdmin} go={go}
                   link={()=>setResponsibilityStudent(student)} assess={()=>startAssessment(student.id)} createPlan={()=>open({kind:"plan"})}
                   book={()=>schedule({day:date,studentId:student.id,kind:"orientation"})} edit={()=>open({kind:"student",value:student})}/>}
                   <div className="ws-student-grid">
@@ -1054,10 +1086,10 @@ export default function Home() {
       {isAdmin&&responsibilityStudent&&<ResponsibilityDialog student={responsibilityStudent} teachers={teachers} onClose={()=>setResponsibilityStudent(null)} onSaved={reload}/>}
       {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
       {cardStudent&&<Modal key={"card-"+cardStudent.id} title="Cartão digital do aluno" onClose={()=>setCardStudent(null)}><StudentCard key={cardStudent.id} studentId={cardStudent.id} name={cardStudent.name} admin/></Modal>}
-      {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy}/></Modal>}
-      {dlg?.kind==="machine"&&!student&&isAdmin&&<Modal title={dlg.value?"Configurar aparelho":"Novo aparelho"} onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<MachineForm entries={data} value={dlg.value} save={persist} busy={busy}/></Modal>}
+      {dlg?.kind==="student"&&!student&&<EditorScreen busy={busy} title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy}/></EditorScreen>}
+      {dlg?.kind==="machine"&&!student&&isAdmin&&<EditorScreen busy={busy} title={dlg.value?"Configurar aparelho":"Novo aparelho"} onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<MachineForm entries={data} value={dlg.value} save={(e,photo)=>persist(e,true,undefined,undefined,photo)} busy={busy}/></EditorScreen>}
       {dlg && student && (
-        <Modal
+        <EditorScreen busy={busy} guard={!(["assessment","report"].includes(dlg.kind))}
           key={dlg.kind + "-" + (dlg.value?.id || "new")}
           title={
             dlg.kind === "report"
@@ -1086,7 +1118,8 @@ export default function Home() {
               : undefined
           }
           onClose={() => {
-            if (!busy&&(dlg.kind!=="assessment"||assessmentCloseGuard.current?.()!==false)&&(dlg.kind!=="report"||photoCloseGuard.current?.()!==false)) setDlg(null);
+            if (busy||(dlg.kind==="assessment"&&assessmentCloseGuard.current?.()===false)||(dlg.kind==="report"&&photoCloseGuard.current?.()===false))return false;
+            setDlg(null);
           }}
         >
           {modalErr && dlg.kind!=="assessment" && (
@@ -1142,7 +1175,7 @@ export default function Home() {
               busy={busy}
             />
           ) : dlg.kind === "machine" ? (
-            <MachineForm entries={data} value={dlg.value} save={persist} busy={busy} />
+            <MachineForm entries={data} value={dlg.value} save={(e,photo)=>persist(e,true,undefined,undefined,photo)} busy={busy} />
           ) : (
             <SessionForm
               value={dlg.value}
@@ -1152,7 +1185,7 @@ export default function Home() {
               busy={busy}
             />
           )}
-        </Modal>
+        </EditorScreen>
       )}
       {trainerMotion&&<MotionDialog movementId={trainerMotion.exercise.movementId} station={machines.find(m=>m.id===trainerMotion.exercise.machineId)?.name} key={trainerMotion.exercise.id} profile={trainerMotion.profile} name={trainerMotion.exercise.name} guide={trainerMotion.exercise.guide} onClose={()=>setTrainerMotion(null)}/>}
       {notice && (

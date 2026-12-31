@@ -66,31 +66,31 @@ html[data-tribo=dark] body .portal .ma-selected :is(.ma-station,small){color:#c4
 .mc-editor .mc-head:focus{outline:none}
 @media(max-width:480px){.mc-editor .mc-jump{display:grid;grid-template-columns:1fr 1fr}}
 /* Cadastro dentro dos diálogos do painel */
-html body dialog form:is(.mc-editor,.mc-workout) :is(.formgrid,.fourfields,.exedit,.formgrid>*,label,.plan-illustration-choice>div,select,textarea,input){min-width:0}
-html body dialog form:is(.mc-editor,.mc-workout) .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
-html body dialog form:is(.mc-editor,.mc-workout) :is(input,select,textarea){max-width:100%}
-html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.formgrid label,.exedit,.sectionline,.plan-exercise-preview strong,.mc-jump button,.equipment-qr .btn.outline){color:#edf3fc}
-html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.formfoot,.exedit,.plan-illustration-choice,.daychecks label,.equipment-qr .btn.outline){background:#111c2d;border-color:#40506a}
-html[data-tribo=dark] body dialog form:is(.mc-workout,.mc-editor) :is(.exedit .textbtn,.plan-illustration-choice .helper,.plan-exercise-preview small,.muted){color:#cad9ee}
-html[data-tribo=dark] body dialog .mc-editor .mc-jump button{border-color:#566984}
+html body :is(dialog,.sc-screen) form:is(.mc-editor,.mc-workout) :is(.formgrid,.fourfields,.exedit,.formgrid>*,label,.plan-illustration-choice>div,select,textarea,input){min-width:0}
+html body :is(dialog,.sc-screen) form:is(.mc-editor,.mc-workout) .formgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+html body :is(dialog,.sc-screen) form:is(.mc-editor,.mc-workout) :is(input,select,textarea){max-width:100%}
+html[data-tribo=dark] body :is(dialog,.sc-screen) form:is(.mc-workout,.mc-editor) :is(.formgrid label,.exedit,.sectionline,.plan-exercise-preview strong,.mc-jump button,.equipment-qr .btn.outline){color:#edf3fc}
+html[data-tribo=dark] body :is(dialog,.sc-screen) form:is(.mc-workout,.mc-editor) :is(.formfoot,.exedit,.plan-illustration-choice,.daychecks label,.equipment-qr .btn.outline){background:#111c2d;border-color:#40506a}
+html[data-tribo=dark] body :is(dialog,.sc-screen) form:is(.mc-workout,.mc-editor) :is(.exedit .textbtn,.plan-illustration-choice .helper,.plan-exercise-preview small,.muted){color:#cad9ee}
+html[data-tribo=dark] body :is(dialog,.sc-screen) .mc-editor .mc-jump button{border-color:#566984}
 .mc-editor .mc-head,.mc-editor .sectionline{scroll-margin-top:90px}
 @media(max-width:490px){
- html body dialog form.mc-workout .formgrid{grid-template-columns:minmax(0,1fr)}
- html body dialog form.mc-workout .fourfields{grid-template-columns:repeat(2,minmax(0,1fr))}
- html body dialog form.mc-workout .daychecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
- html body dialog form.mc-workout .daychecks label{flex-direction:row;align-items:center}
- html body dialog form.mc-workout .plan-exercise-preview{grid-template-columns:80px minmax(0,1fr);overflow-wrap:anywhere}
- html body dialog form.mc-workout .plan-exercise-preview .textbtn{white-space:normal;min-width:0}
- html body dialog .mc-editor .mc-jump button{min-height:44px}
- html body dialog :is(.mc-workout,.mc-editor) .formgrid{row-gap:12px}
+ html body :is(dialog,.sc-screen) form.mc-workout .formgrid{grid-template-columns:minmax(0,1fr)}
+ html body :is(dialog,.sc-screen) form.mc-workout .fourfields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html body :is(dialog,.sc-screen) form.mc-workout .daychecks{display:grid;grid-template-columns:repeat(auto-fit,minmax(68px,1fr));gap:6px}
+ html body :is(dialog,.sc-screen) form.mc-workout .daychecks label{flex-direction:row;align-items:center}
+ html body :is(dialog,.sc-screen) form.mc-workout .plan-exercise-preview{grid-template-columns:80px minmax(0,1fr);overflow-wrap:anywhere}
+ html body :is(dialog,.sc-screen) form.mc-workout .plan-exercise-preview .textbtn{white-space:normal;min-width:0}
+ html body :is(dialog,.sc-screen) .mc-editor .mc-jump button{min-height:44px}
+ html body :is(dialog,.sc-screen) :is(.mc-workout,.mc-editor) .formgrid{row-gap:12px}
 }
 @media(max-width:360px){
- html body dialog form.mc-editor .formgrid,html body dialog form.mc-workout .plan-illustration-choice{grid-template-columns:minmax(0,1fr)}
- html body dialog form.mc-workout .plan-illustration-choice svg{max-width:90px;justify-self:center}
- html body dialog form.mc-workout .exedit{padding:10px}
+ html body :is(dialog,.sc-screen) form.mc-editor .formgrid,html body :is(dialog,.sc-screen) form.mc-workout .plan-illustration-choice{grid-template-columns:minmax(0,1fr)}
+ html body :is(dialog,.sc-screen) form.mc-workout .plan-illustration-choice svg{max-width:90px;justify-self:center}
+ html body :is(dialog,.sc-screen) form.mc-workout .exedit{padding:10px}
 }
-html body dialog form.mc-workout label:has(>select){display:grid;grid-template-columns:minmax(0,1fr);overflow:clip;overflow-clip-margin:4px}
-html body dialog form.mc-workout label>select{width:100%;min-width:0;text-overflow:ellipsis}
+html body :is(dialog,.sc-screen) form.mc-workout label:has(>select){display:grid;grid-template-columns:minmax(0,1fr);overflow:clip;overflow-clip-margin:4px}
+html body :is(dialog,.sc-screen) form.mc-workout label>select{width:100%;min-width:0;text-overflow:ellipsis}
 .mc-choice{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
 html body .mc .mc-choice button{color:var(--mc-sub);width:100%;padding:6px 4px}
 html body .mc .mc-choice button[aria-pressed=true]{background:#b41232;color:white;border-color:#b41232}
