@@ -43,7 +43,7 @@ export type PanelControls={
 };
 type Props=PanelControls&{
  plan:Plan;exercise:Exercise;sessions:Session[];day:string;profile:IllustrationProfile;station?:string;
- usageId?:string;remaining?:number;onClose?:()=>void;
+ usageId?:string;remaining?:number;onFinished?:()=>void;onClose?:()=>void;
 };
 
 function EntryForm({index,initial,editing,busy,commit,cancel}:{index:number;initial:Round;editing:boolean;busy:boolean;commit:(entry:Round)=>void;cancel:()=>void}){
@@ -92,13 +92,13 @@ export function SeriesPanel(props:Props){
      choose(null);receipt("Série "+(pos+1)+" salva.");
    }
    if(change.op==="finish"){
-     if(ownRest)stopRest();receipt("Exercício concluído.");onClose?.();
+     if(ownRest)stopRest();receipt("Exercício concluído.");(props.onFinished??onClose)?.();
    }
    if(change.op==="feedback"){if(change.feedback.level===levels[5]&&ownRest)stopRest();receipt("Relato disponível para a equipe.");expand(false)}
    if(change.op==="reopen"){choose(null);expand(false);receipt("Exercício reaberto.")}
  }
  const demo=motionFor(e.name,station,e.movementId);
- const [focus,zoom]=useState(false),shell=useRef<HTMLDialogElement>(null);
+ const [focus,zoom]=useState(true),shell=useRef<HTMLDialogElement>(null);
  useEffect(()=>{
    const el=shell.current;
    if(!el)return;
@@ -130,7 +130,8 @@ export function SeriesPanel(props:Props){
      <div className="td-between"><strong>{done?"Exercício concluído":full?"Séries registradas":"Série "+(pos+1)+" de "+e.sets}</strong>
        <button className="td-sound" type="button" aria-pressed={sounds.enabled} onClick={sounds.toggle} title="Som e vibração no fim do descanso, em dispositivos compatíveis">{sounds.enabled?<Volume2 size={16}/>:<VolumeX size={16}/>} Aviso {sounds.enabled?"ativo":"desligado"}</button>
      </div>
-     <div className="td-bars" aria-label={count+" séries salvas"}>{Array.from({length:e.sets},(_,i)=><i key={i} className={i<count?"stored":i===pos?"now":""}/>)}</div>
+     {prev&&count>0&&typeof log[count-1]?.kg==="number"&&<div className="jr-compare"><span>Última série · {kgText(log[count-1].kg)}</span>{(()=>{const prior=prev.item.rounds?.[count-1]?.kg??(!prev.item.rounds&&prev.item.sets>=count?prev.item.kg:undefined);if(prior==null)return null;const delta=log[count-1].kg-prior;return <b>{delta===0?"Mesma carga":(delta>0?"+":"")+kgText(delta)} vs. série {count} anterior</b>})()}</div>}
+   <div className="td-bars" aria-label={count+" séries salvas"}>{Array.from({length:e.sets},(_,i)=><i key={i} className={i<count?"stored":i===pos?"now":""}/>)}</div>
      {ownRest&&!done&&<div className="td-rest"><div className="lv-ring"><svg viewBox="0 0 70 70" aria-hidden="true"><circle cx="35" cy="35" r="30"/><circle cx="35" cy="35" r="30" pathLength="100" strokeDasharray="100" strokeDashoffset={100-100*left/Math.max(1,ownRest.seconds)}/></svg>{left?<Clock3 size={20}/>:<Check size={21}/>}</div><span>{left?"Descanso":"Descanso concluído"}</span><strong>{Math.floor(left/60)}:{String(left%60).padStart(2,"0")}</strong><button type="button" onClick={stopRest}>{left?"Pular":"Fechar"}</button></div>}
      {prev&&<div className="td-prev"><History size={15}/>Última sessão · {prettyDate(prev.date)} {prior&&!full&&<b>{kgText(prior.kg)} × {prior.reps}</b>}</div>}
      {count>0&&<div className="td-log">

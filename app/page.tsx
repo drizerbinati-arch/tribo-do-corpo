@@ -1,4 +1,5 @@
 "use client";
+import {CoachHub,Profile360} from "@/components/journey";
 import {StaffLive} from "@/components/tribo-live";
 import {StudioPanel} from "@/components/studio";
 import {FloorMap} from "@/components/floor-editor";
@@ -604,8 +605,9 @@ export default function Home() {
           ) : !loaded ? (
             <div className="ws-loading" role="status"><span>Carregando a academia…</span><div/><div/><div/><div/></div>
           ) : page==="Hoje"&&profile ? (
+            <><CoachHub key={date} data={data} day={date} teachers={teachers} admin={isAdmin} actor={profile.id} refresh={reload} open={id=>openPage(id,"Painel")}/>
             <DailyOverview key={date} data={data} day={date} profile={profile} student={student}
-              add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/>
+              add={()=>open({kind:"student"})} reload={reload} open={openPage} go={go} schedule={schedule}/></>
           ) : (page==="Manutenção"||page==="Mapa de calor"||page==="Tribo TV")&&isAdmin ? (
             <StudioPanel page={page} go={go} goMap={()=>go("Mapa da academia")} changed={()=>void reload()}/>
           ) : page==="Mapa da academia"&&profile ? (
@@ -677,6 +679,9 @@ export default function Home() {
             <>
               {page === "Painel" && (
                 <>
+                  {!student.demo&&<Profile360 key={student.id} student={student} data={data} day={date} teachers={teachers} admin={isAdmin} go={go}
+                  link={()=>setResponsibilityStudent(student)} assess={()=>startAssessment(student.id)} createPlan={()=>open({kind:"plan"})}
+                  book={()=>schedule({day:date,studentId:student.id,kind:"orientation"})} edit={()=>open({kind:"student",value:student})}/>}
                   <div className="ws-student-grid">
                     <section className="card ws-summary">
                       <div className="daily-head"><h2>{student.demo?"Ficha de demonstração":"Acompanhamento"}</h2>

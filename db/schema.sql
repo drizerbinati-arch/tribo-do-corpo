@@ -570,3 +570,16 @@ CREATE TABLE IF NOT EXISTS live_request (
 );
 CREATE INDEX IF NOT EXISTS live_by_usage ON live_request(owner,usage_id);
 CREATE INDEX IF NOT EXISTS live_by_time ON live_request(owner,expires);
+
+-- Jornada do aluno e observações internas. Não entram nas fichas públicas.
+CREATE TABLE IF NOT EXISTS journey_events (
+ owner text NOT NULL, student_id text NOT NULL, id uuid NOT NULL,
+ kind text NOT NULL CHECK(kind IN ('visit','guided','note')),
+ actor_id text NOT NULL REFERENCES auth_users(id),
+ body text NOT NULL DEFAULT '' CHECK(char_length(body)<=800),
+ created_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS journey_milestones ON journey_events(owner,student_id,kind) WHERE kind <> 'note';
+CREATE INDEX IF NOT EXISTS journey_recent ON journey_events(owner,student_id,created_at DESC);

@@ -21,6 +21,7 @@ import {PhysicalChart} from "@/components/gym-chart";
 import {WorkoutPrintSheet} from "@/components/workout-print";
 import {SeriesPanel,useRestSignal,type PanelControls} from "@/components/series-panel";
 import {TrainingChart} from "@/components/training-chart";
+import {BackToWorkout,WorkoutBar,useImmersive} from "@/components/workout-focus";
 import {StudentWorkout,type RestTimer} from "@/components/student-workout";
 import {MobileNav,type NavigationItem} from "@/components/mobile-nav";
 import {StudentPay} from "@/components/tribo-pay";
@@ -77,6 +78,20 @@ export default function StudentPortal(){
  const actionLock=useRef(false),refreshId=useRef(0);
  const [pendingSeries,setPending]=useState<PendingSeries[]>([]),[syncConflict,setSyncConflict]=useState("");
  const conflictRef=useRef("");
+ const screen=useImmersive();
+ const visitId=serverInfo&&!serverInfo.admin&&!serverInfo.student.demo?serverInfo.student.id:"";
+ useEffect(()=>{
+   if(!visitId)return;
+   let finished=false;
+   const ctrl=new AbortController();
+   function visit(){
+    if(finished||!navigator.onLine)return;
+    void fetch("/api/journey",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind:"visit"}),signal:ctrl.signal})
+     .then(res=>{finished=res.ok}).catch(()=>{});
+   }
+   visit();window.addEventListener("online",visit);
+   return()=>{ctrl.abort();window.removeEventListener("online",visit)};
+ },[visitId]);
  const outbox=serverInfo?.offlineScope;
  const evolution=useStudentEvolution(serverInfo&&!serverInfo.student.demo?serverInfo.student.id:undefined);
  const rewards=useRewardsWallet(serverInfo&&!serverInfo.student.demo?serverInfo.student.id:undefined,!!serverInfo?.admin);
@@ -212,8 +227,8 @@ export default function StudentPortal(){
  const linked=active?.usageOnly?undefined:active?.planId?matching.find(x=>x.p.id===active.planId&&x.e.id===active.exerciseId):availableExercises.find(x=>x.key===choice)??(choice===null&&pending.length===1?pending[0]:undefined)
  const remaining=active?Math.max(0,Math.ceil((active.started+info.settings.minSeconds*1000-clock)/1000)):0
  const plan=plans.find(p=>p.id===pick)??workout[0]
- function navigateTab(t:PortalTab){if(t==="Níveis")void evolution.refresh();if(t==="Rewards")void rewards.refresh();setTab(t);setMessage("");window.scrollTo({top:0,behavior:"instant"})}
- function selectMachine(id:string,way:ScanMethod="Lista"){readBy(way);setMachine(id);setTag(way==="Lista"?"":id);setChoice(null);setTab("Aparelhos");setError("");setMessage("");history.replaceState(null,"",location.pathname+(info?.admin&&sid?"?student="+encodeURIComponent(sid):""));window.scrollTo(0,0)}
+ function navigateTab(t:PortalTab){if(t==="Treino")screen.enter();else screen.exit();if(t==="Níveis")void evolution.refresh();if(t==="Rewards")void rewards.refresh();setTab(t);setMessage("");window.scrollTo({top:0,behavior:"instant"})}
+ function selectMachine(id:string,way:ScanMethod="Lista"){if(id)screen.enter();else screen.exit();readBy(way);setMachine(id);setTag(way==="Lista"?"":id);setChoice(null);setTab("Aparelhos");setError("");setMessage("");history.replaceState(null,"",location.pathname+(info?.admin&&sid?"?student="+encodeURIComponent(sid):""));window.scrollTo(0,0)}
  function showDirectory(){setOnlyPlan(false);setFree(false);setSearch("");selectMachine("");requestAnimationFrame(()=>document.querySelector<HTMLInputElement>(".machine-options input")?.focus({preventScroll:true}))}
  const state=(m:Portal["machines"][number])=>info.occupied.includes(m.id)?"Em uso":m.status
  const todaysSession=sessions.find(s=>s.date===todayKey&&s.planId===plan?.id);
@@ -262,7 +277,14 @@ export default function StudentPortal(){
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
  const portalTitles:Record<PortalTab,string>={Missões:"Minhas missões",Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
- return <LiveProvider key={info.student.id} enabled={!info.admin&&!info.student.demo}><main className="portal student-portal">
+ const inWorkout=(tab==="Treino"&&!!plan)||(tab==="Aparelhos"&&!!(active||selected));
+ const immersive=inWorkout&&screen.focused;
+ const activePlan=tab==="Aparelhos"&&linked?linked.p:plan;
+ return <LiveProvider key={info.student.id} enabled={!info.admin&&!info.student.demo}><main className={"portal student-portal"+(immersive?" jr-focus":"")}>
+ {immersive?<WorkoutBar plan={activePlan} session={sessions.find(s=>s.planId===activePlan?.id&&s.date===(active?.day||todayKey))}
+   device={tab==="Aparelhos"?(currentMachine||selected)?.name:undefined} enter={screen.enter}
+   back={tab==="Aparelhos"?()=>navigateTab("Treino"):undefined} exit={()=>{screen.exit();window.scrollTo(0,0)}}/>:null}
+ {!immersive&&<>
  <header className="portal-top"><div className="portal-brand"><Brand/></div><div className="club-actions">{info.admin&&<a className="btn outline compact" href="/"><ArrowLeft size={16}/> Administração</a>}{!info.admin&&<button className="pwa-bell" aria-label={"Avisos, "+pwa.unread+" não lidos"} onClick={()=>navigateTab("Avisos")}><Bell size={21}/>{pwa.unread>0&&<b>{Math.min(pwa.unread,99)}</b>}</button>}<VisualOptions items={["Agenda","Frequência","Ranking","Contato","Loja","Meu plano","Cartão","Avisos"]} home={tab==="Treino"} scope={info.student.id} jump={k=>navigateTab(k as PortalTab)}/><Logout beforeLogout={info.admin?undefined:async()=>{if(actionLock.current)return false;if(readPending().length&&!confirm("Há séries não sincronizadas. Ao sair, elas serão descartadas deste dispositivo. Deseja sair mesmo assim?"))return false;await detachPush();return true}} afterLogout={()=>{for(const c of readPending())removePending(localStorage,c)}}/></div></header>
  {info.admin&&<div className="portal-preview">Prévia administrativa do portal de {info.student.name}. Os registros efetuados aqui são reais.</div>}
  <MobileNav items={portalNav.filter(t=>t.key!=="Missões"||(!info.admin&&!info.student.demo))} primary={["Treino","Aparelhos","Evolução","Cartão"]} desktop desktopPrimary={["Treino","Aparelhos","Evolução","Acesso","Aulas","Pagamentos"]} current={tab} onSelect={navigateTab}/>
@@ -272,6 +294,9 @@ export default function StudentPortal(){
     {tab==="Treino"&&info.student.goal&&<p>{info.student.goal}</p>}
   </div>
   {tab==="Treino"&&info.offer?.ranking!==false&&<button onClick={()=>navigateTab("Ranking")} aria-label={"Ranking, "+(points?.points||0)+" pontos no mês"}><Trophy size={18}/><strong>{points?.points||0} pts</strong><ChevronRight size={15}/></button>}</div>
+ </>}
+ {inWorkout&&!immersive&&<BackToWorkout enter={screen.enter}/>}
+ {immersive&&info.admin&&<div className="portal-preview">Prévia administrativa de {info.student.name} · Os registros são reais.</div>}
  {!info.admin&&<><SyncBanner online={pwa.online} pending={pendingSeries} blocked={syncConflict} retry={()=>void syncPending(true)} discard={()=>void discardPending()} busy={busy}/>{pwa.status&&<p className="pwa-toast" role="status">{pwa.status}</p>}</>}
  {error&&<p className="formerror portal-error" role="alert">{error}<button className="textbtn" onClick={()=>setError("")}>Fechar</button></p>}{message&&<p className="club-success portal-feedback" role="status"><Check size={16}/>{message}</p>}
  <div id="lv-quick-host"/>
@@ -282,18 +307,18 @@ export default function StudentPortal(){
   const paused=m?.status==="Pausado",pending=m?.status==="Pendente"||!!m?.due&&m.due<todayKey;
   return paused||pending?<div className="portal-membership-note" role="status"><Wallet size={20}/><div><strong>{paused?"Plano pausado":"Confira sua mensalidade"}</strong><small>{paused?"Fale com a recepção para regularizar.":m?.due?"Vencimento: "+prettyDate(m.due,true):"Há uma pendência no plano."}</small></div><button className="btn outline compact" onClick={()=>navigateTab(paused?"Contato":"Pagamentos")}>{paused?"Contato":"Pagamentos"}</button></div>:null;
  })()}
- {tab==="Treino"&&!info.admin&&<div className="portal-quick-actions" aria-label="Serviços rápidos">{portalNav.filter(t=>["Acesso","Aulas","Pagamentos","Documentos"].includes(t.key)).map(t=><button key={t.key} onClick={()=>navigateTab(t.key)}><span><t.icon size={21}/></span><strong>{t.key==="Acesso"?"Entrada":t.label}</strong></button>)}</div>}
- {tab==="Treino"&&<StudentWorkout allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} scanner={!active?access:null} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
+ {!immersive&&tab==="Treino"&&!info.admin&&<div className="portal-quick-actions" aria-label="Serviços rápidos">{portalNav.filter(t=>["Acesso","Aulas","Pagamentos","Documentos"].includes(t.key)).map(t=><button key={t.key} onClick={()=>navigateTab(t.key)}><span><t.icon size={21}/></span><strong>{t.key==="Acesso"?"Entrada":t.label}</strong></button>)}</div>}
+ {tab==="Treino"&&<StudentWorkout focusWorkout={screen.enter} allowEquipment={canStart} controls={controls} key={info.student.id} date={today()} scanner={!active?access:null} studentProfile={info.student.illustrationProfile} onPrint={plan?()=>setPrintPlan(plan):undefined} plans={plans} plan={plan} sessions={sessions} machines={info.machines} occupied={info.occupied} activeMachine={active?.machineId} busy={busy} checked={checked} clock={clock} rest={rest}
  choose={setPick}
  checkIn={()=>void act({action:"presence"},"Presença registrada.")}
  openMachine={(machineId,planId,exerciseId)=>{if(active){selectMachine(active.machineId);return}selectMachine(machineId);setChoice(JSON.stringify([planId,exerciseId]));setPick(planId)}}
  record={(planId,exerciseId,kg,sets,reps,done)=>act({action:"session",planId,exerciseId,kg,sets,reps,done},done?"Exercício registrado.":"Exercício reaberto.")}
  startRest={startRest} stopRest={()=>setRest(null)}/>}
- {tab==="Treino"&&!info.admin&&<><h2 className="portal-section-heading">Minha atividade</h2><PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/></>}
+ {!immersive&&tab==="Treino"&&!info.admin&&<><h2 className="portal-section-heading">Minha atividade</h2><PortalHome pwa={pwa} checks={checks} day={todayKey} openNotices={()=>navigateTab("Avisos")} openAttendance={()=>navigateTab("Frequência")}/></>}
  {tab==="Missões"&&!info.admin&&!info.student.demo&&<StudentMissions refreshRewards={rewards.refresh} openWallet={()=>navigateTab("Rewards")}/>}
- {tab==="Treino"&&!info.admin&&!info.student.demo&&<div className="st st-entry"><button onClick={()=>navigateTab("Missões")}><MissionIcon/>Missões, medalhas e recordes<ChevronRight/></button></div>}
- {tab==="Treino"&&!info.student.demo&&<div className="portal-achievements"><EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/><RewardsShortcut state={rewards} open={()=>navigateTab("Rewards")}/></div>}
- {tab==="Treino"&&<section className="card portal-support">
+ {!immersive&&tab==="Treino"&&!info.admin&&!info.student.demo&&<div className="st st-entry"><button onClick={()=>navigateTab("Missões")}><MissionIcon/>Missões, medalhas e recordes<ChevronRight/></button></div>}
+ {!immersive&&tab==="Treino"&&!info.student.demo&&<div className="portal-achievements"><EvolutionShortcut state={evolution} open={()=>navigateTab("Níveis")}/><RewardsShortcut state={rewards} open={()=>navigateTab("Rewards")}/></div>}
+ {!immersive&&tab==="Treino"&&<section className="card portal-support">
    <div><GraduationCap size={22}/><div><h2>{info.teachers?.length===1?"Meu professor":"Equipe de treino"}</h2>
    <p>{info.teachers?.length?info.teachers.join(" · "):"Conte com os professores da academia."}</p></div></div>
    <div>{portalNav.filter(t=>["Agenda","Frequência","Contato","Segurança","Loja"].includes(t.key)).map(t=>
