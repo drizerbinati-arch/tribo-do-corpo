@@ -91,6 +91,8 @@ import {StaffTeam,StaffProfile} from "@/components/staff-team";
 import {ResponsibilityDialog,ResponsibilityLabels,TeacherDirectory,responsibleTeachers} from "@/components/teacher-directory";
 import type {TeacherLink,LinkSelection} from "@/lib/teacher-links";
 import type {User} from "@/lib/portable-auth";
+import {PlanReview} from "@/components/plan-review";
+import {RegistrationPanel} from "@/components/student-registration";
 import { WorkspaceNav } from "@/components/workspace-nav";
 import {RewardsManager} from "@/components/rewards";
 import {EvolutionManager} from "@/components/evolution";
@@ -101,7 +103,7 @@ type Dialog =
   | { kind: "student"; value?: Student }
   | { kind: "assessment"; value?: Assessment }
   | { kind: "report"; value: Assessment }
-  | { kind: "plan"; value?: Plan }
+  | { kind: "plan"; value?: Plan;focusExercise?:string }
   | { kind: "machine"; value?: Machine }
   | { kind: "session"; value: Session };
 export default function Home() {
@@ -127,6 +129,7 @@ export default function Home() {
   const [cardStudent,setCardStudent]=useState<Student|null>(null),[scanner,setScanner]=useState(false);
   const [qrNote,setQrNote]=useState(""),[qrError,setQrError]=useState(false),[qrPending,setQrPending]=useState(false);
   const [loaded,setLoaded]=useState(false);
+  const [clubTab,setClubTab]=useState("Ranking");
   const [profile,setProfile]=useState<User|null>(null);
   const [evolutionSeed,setEvolutionSeed]=useState<string|undefined>();
   const [rewardsSeed,setRewardsSeed]=useState<string|undefined>();
@@ -263,6 +266,7 @@ export default function Home() {
     setPage(p);
     setView("Histórico");
     setPageSize(24);
+    if(p!=="Clube VIP")setClubTab("Ranking");
     if(p!=="Agenda")setAgendaSeed(undefined);
     if(p!=="Frequência")setAttendanceSeed(undefined);
     if(p!=="Relacionamento")setRelationshipSeed(undefined);
@@ -589,6 +593,9 @@ export default function Home() {
           {student&&["Painel","Treinos","Avaliações"].includes(page)&&!qrPending&&<nav className="student-context-nav" aria-label="Seções da ficha do aluno">
             {([["Painel","Visão geral",Users],["Avaliações","Avaliações",ClipboardList],["Treinos","Treinos",Dumbbell]] as const).map(([target,title,Icon])=><button key={target} aria-current={page===target?"page":undefined} onClick={()=>go(target)}><Icon size={18}/>{title}</button>)}
           </nav>}
+          {loaded&&!qrPending&&!failure&&(page==="Treinos"||page==="Aparelhos")&&<PlanReview data={data} open={(plan,focusExercise)=>{
+            selectStudent(plan.studentId);setPlanPick(plan.id);open({kind:"plan",value:plan,focusExercise});
+          }}/>}
           {isAdmin&&loaded&&!qrPending&&!failure&&page==="Gestão"&&<RelationshipShortcut onOpen={()=>go("Relacionamento")}/>}
           {qrNote&&<div className={"qr-result "+(qrError?"error":"success")} role={qrError?"alert":"status"}><span>{qrError?<TriangleAlert size={20}/>:<Check size={20}/>}</span><div><strong>{qrNote}</strong>{!qrError&&<div className="qr-result-actions"><button className="btn outline compact" onClick={()=>go("Treinos")}><Dumbbell size={16}/> Treinos</button><button className="btn outline compact" onClick={()=>go("Avaliações")}><ClipboardList size={16}/> Avaliações</button>{student&&!student.demo&&<button className="btn outline compact" onClick={()=>{setAttendanceSeed(student.id);go("Frequência")}}><ClipboardCheck size={16}/> Confirmar presença</button>}</div>}</div><button className="iconbtn" aria-label="Dispensar aviso" onClick={()=>setQrNote("")}><X size={17}/></button></div>}
           {failure ? (
@@ -679,7 +686,8 @@ export default function Home() {
             <>
               {page === "Painel" && (
                 <>
-                  {!student.demo&&<Profile360 key={student.id} student={student} data={data} day={date} teachers={teachers} admin={isAdmin} go={go}
+                  {student.demo&&<section className="jr"><RegistrationPanel key={student.id} student={student} day={date} view={isAdmin?"admin":"teacher"} coaches={[]} edit={()=>open({kind:"student",value:student})}/></section>}
+                  {!student.demo&&<Profile360 club={tab=>{setClubTab(tab);go("Clube VIP")}} key={student.id} student={student} data={data} day={date} teachers={teachers} admin={isAdmin} go={go}
                   link={()=>setResponsibilityStudent(student)} assess={()=>startAssessment(student.id)} createPlan={()=>open({kind:"plan"})}
                   book={()=>schedule({day:date,studentId:student.id,kind:"orientation"})} edit={()=>open({kind:"student",value:student})}/>}
                   <div className="ws-student-grid">
@@ -1034,7 +1042,7 @@ export default function Home() {
                   </div>
                 </>
               )}
-              {isAdmin&&page === "Clube VIP" && <Club data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
+              {isAdmin&&page === "Clube VIP" && <Club initial={clubTab} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>}
               {isAdmin&&page === "Gestão" && <Management reload={reload} data={data} students={students.map(s=>({...s,instructor:responsibleTeachers(teachers,s.id).map(t=>t.name+(!t.enabled?" (inativo)":!t.activated?" (pendente)":"")).join(", ")||(s.instructor?s.instructor+" (referência antiga)":"")}))} openStudent={(id,mode)=>{selectStudent(id);if(mode==="agenda"){go("Avaliações")}else if(mode==="membership"){const s=students.find(s=>s.id===id);if(s)open({kind:"student",value:s});}else if(!students.find(s=>s.id===id)?.demo){setAttendanceSeed(id);go("Frequência")}else go("Painel");}} onFrequency={()=>go("Frequência")}/>}
               {isAdmin&&page === "Aparelhos" && (
                 <Club initial="Ocupação" inspect={m=>open({kind:"machine",value:m})} data={data} students={students} machines={machines} reload={reload} studentId={student.id}/>
@@ -1047,7 +1055,7 @@ export default function Home() {
       {scanner&&<CardScanner onClose={()=>setScanner(false)}/>}
       {cardStudent&&<Modal key={"card-"+cardStudent.id} title="Cartão digital do aluno" onClose={()=>setCardStudent(null)}><StudentCard key={cardStudent.id} studentId={cardStudent.id} name={cardStudent.name} admin/></Modal>}
       {dlg?.kind==="student"&&!student&&<Modal title="Novo aluno" onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<StudentForm value={dlg.value} teachers={teachers} save={(entry,links)=>persist(entry,true,links)} busy={busy}/></Modal>}
-      {dlg?.kind==="machine"&&!student&&isAdmin&&<Modal title={dlg.value?"Configurar aparelho":"Novo aparelho"} onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<MachineForm value={dlg.value} save={persist} busy={busy}/></Modal>}
+      {dlg?.kind==="machine"&&!student&&isAdmin&&<Modal title={dlg.value?"Configurar aparelho":"Novo aparelho"} onClose={()=>{if(!busy)setDlg(null)}}>{modalErr&&<p className="formerror">{modalErr}</p>}<MachineForm entries={data} value={dlg.value} save={persist} busy={busy}/></Modal>}
       {dlg && student && (
         <Modal
           key={dlg.kind + "-" + (dlg.value?.id || "new")}
@@ -1126,6 +1134,7 @@ export default function Home() {
             />
           ) : dlg.kind === "plan" ? (
             <PlanForm
+              focusExercise={dlg.focusExercise}
               value={dlg.value}
               student={student}
               machines={machines}
@@ -1133,7 +1142,7 @@ export default function Home() {
               busy={busy}
             />
           ) : dlg.kind === "machine" ? (
-            <MachineForm value={dlg.value} save={persist} busy={busy} />
+            <MachineForm entries={data} value={dlg.value} save={persist} busy={busy} />
           ) : (
             <SessionForm
               value={dlg.value}

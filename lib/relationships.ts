@@ -1,12 +1,12 @@
 import {shift,prettyDate} from "./gym";
 export type MessagePurpose="birthday"|"renewal";
-export type ContactPreference={phone:string;birthMonth:number|null;birthDay:number|null;birthdayAllowed:boolean;renewalAllowed:boolean;birthdayConsentAt:string|null;renewalConsentAt:string|null;version:number;updatedAt:string|null};
+export type ContactPreference={birthYear?:number|null;phone:string;birthMonth:number|null;birthDay:number|null;birthdayAllowed:boolean;renewalAllowed:boolean;birthdayConsentAt:string|null;renewalConsentAt:string|null;version:number;updatedAt:string|null};
 export type RelationshipStudent={id:string;name:string;unit:string;due:string|null;paused:boolean;contact:ContactPreference};
 export type ContactEvent={studentId:string;studentName:string;purpose:MessagePurpose;eventDay:string;draftId:string;preparedAt:string;preparedBy:string;sentAt:string|null;sentBy:string|null};
 export type Reminder={studentId:string;purpose:MessagePurpose;eventDay:string;days:number;authorized:boolean};
 export type RelationshipDashboard={day:string;students:RelationshipStudent[];events:ContactEvent[];reminders:Reminder[]};
 export const purposes:Record<MessagePurpose,string>={birthday:"Aniversário",renewal:"Renovação"};
-export const emptyContact:ContactPreference={phone:"",birthMonth:null,birthDay:null,birthdayAllowed:false,renewalAllowed:false,birthdayConsentAt:null,renewalConsentAt:null,version:0,updatedAt:null};
+export const emptyContact:ContactPreference={birthYear:null,phone:"",birthMonth:null,birthDay:null,birthdayAllowed:false,renewalAllowed:false,birthdayConsentAt:null,renewalConsentAt:null,version:0,updatedAt:null};
 
 export function normalizePhone(value:string):string|null{
  const raw=value.trim();
@@ -20,6 +20,13 @@ export function normalizePhone(value:string):string|null{
 }
 const monthDays=[31,29,31,30,31,30,31,31,30,31,30,31];
 export const validBirthday=(month:number|null,day:number|null)=>(month===null&&day===null)||(month!==null&&day!==null&&Number.isInteger(month)&&month>=1&&month<=12&&Number.isInteger(day)&&day>=1&&day<=monthDays[month-1]);
+export function validBirthDate(m:number|null,d:number|null,y:number|null,today:string){
+ if(!validBirthday(m,d))return false;
+ if(y===null)return true;
+ if(!m||!d||!Number.isInteger(y)||y<1900||y>9999)return false;
+ const date=new Date(Date.UTC(y,m-1,d));
+ return date.getUTCMonth()===m-1&&date.toISOString().slice(0,10)<=today;
+}
 const dateText=(y:number,m:number,d:number)=>[y,String(m).padStart(2,"0"),String(d).padStart(2,"0")].join("-");
 export const birthdayInYear=(month:number,day:number,year:number)=>dateText(year,month,month===2&&day===29&&new Date(Date.UTC(year,1,29)).getUTCMonth()!==1?28:day);
 export function nextBirthday(month:number|null,day:number|null,today:string){

@@ -1,6 +1,7 @@
 "use client";
 import {LiveProvider,LiveTools,LiveNotices} from "@/components/tribo-live";
 import {VisualOptions} from "@/components/visual-options";
+import {RegistrationPanel} from "@/components/student-registration";
 import {StudentSettings} from "@/components/machine-settings";
 import {MachineMark} from "@/components/tribo-art";
 import {preset} from "@/lib/floor-plan";
@@ -9,7 +10,7 @@ import {Target as MissionIcon} from "lucide-react";
 import {FloorMap} from "@/components/floor-editor";
 import {SuitePanel} from "@/components/tribo-suite";
 import {useEffect,useRef,useState} from "react";
-import {FileText,ShoppingBag,QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
+import {IdCard,FileText,ShoppingBag,QrCode,ScanLine,ChevronRight,Activity,Crown,Check,Clock,LogIn,LogOut,Trophy,Dumbbell,CalendarDays,Gift,ArrowLeft,RefreshCw,GraduationCap,ClipboardCheck,MessageCircle,Bell,Award,Fingerprint,Wallet,DoorOpen} from "lucide-react";
 import type {Row,Student,Plan,Session,Assessment,Checkin,Machine} from "@/lib/gym";
 import {today,prettyDate,weekdays,fmt,workoutProfile} from "@/lib/gym";
 import {brl,type Usage,type Subscription,type Offer,type Settings,type Challenge} from "@/lib/club";
@@ -39,7 +40,7 @@ import {useRewardsWallet,RewardsShortcut,StudentRewards} from "@/components/rewa
 import {useStudentEvolution,EvolutionShortcut,StudentEvolution} from "@/components/evolution";
 import {usePortalPwa,PortalHome,PortalNotices,SyncBanner,detachPush} from "@/components/portal-pwa";
 import {enqueue,listPending,removePending,overlaySeries,type PendingSeries} from "@/lib/series-outbox";
-type PortalTab="Missões"|"Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
+type PortalTab="Meu cadastro"|"Missões"|"Treino"|"Aparelhos"|"Evolução"|"Cartão"|"Ranking"|"Meu plano"|"Agenda"|"Frequência"|"Contato"|"Avisos"|"Níveis"|"Rewards"|"Segurança"|"Pagamentos"|"Acesso"|"Documentos"|"Aulas"|"Loja";
 const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Treino e evolução",key:"Treino",label:"Treino",icon:Dumbbell},
  {group:"Treino e evolução",key:"Aparelhos",label:"Aparelhos",icon:QrCode},
@@ -50,6 +51,7 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Benefícios",key:"Rewards",label:"Rewards",icon:Gift,description:"Carteira de pontos e recompensas"},
  {group:"Minha conta",key:"Avisos",label:"Avisos",icon:Bell,description:"Lembretes e notificações"},
  {group:"Treino e evolução",key:"Frequência",label:"Frequência",icon:ClipboardCheck,description:"Histórico de presença e check-in"},
+ {group:"Minha conta",key:"Meu cadastro",label:"Meu cadastro",icon:IdCard,description:"Matrícula, contato, plano e professores"},
  {group:"Minha conta",key:"Contato",label:"Contato",icon:MessageCircle,description:"WhatsApp e autorizações"},
  {group:"Academia",key:"Agenda",label:"Agenda",icon:CalendarDays,description:"Seus atendimentos e confirmações"},
  {group:"Benefícios",key:"Ranking",label:"Ranking",icon:Trophy,description:"Sua posição e desafios"},
@@ -277,7 +279,7 @@ export default function StudentPortal(){
   }
  };
  const alreadyDone=linked&&sessions.some(s=>s.planId===linked.p.id&&s.date===(active?.day||todayKey)&&s.items.some(i=>i.id===linked.e.id&&i.done));
- const portalTitles:Record<PortalTab,string>={Missões:"Minhas missões",Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
+ const portalTitles:Record<PortalTab,string>={"Meu cadastro":"Meu cadastro",Missões:"Minhas missões",Treino:"Olá, "+info.student.name.split(" ")[0]+"!",Aparelhos:"Aparelhos",Evolução:"Minha evolução",Cartão:"Meu cartão",Ranking:"Ranking",Agenda:"Minha agenda",Frequência:"Minha frequência",Contato:"Contato e preferências",Avisos:"Meus avisos",Níveis:"Tribo Evolution",Rewards:"Tribo Rewards",Segurança:"Segurança da conta",Documentos:"Meus documentos",Aulas:"Aulas coletivas",Loja:"Loja da academia",Pagamentos:"Tribo Pay",Acesso:"Tribo Access","Meu plano":"Meu plano"};
  const inWorkout=(tab==="Treino"&&!!plan)||(tab==="Aparelhos"&&!!(active||selected));
  const immersive=inWorkout&&screen.focused;
  const activePlan=tab==="Aparelhos"&&linked?linked.p:plan;
@@ -332,6 +334,7 @@ export default function StudentPortal(){
  {tab==="Níveis"&&(info.student.demo?<section className="card club-panel"><h2>Tribo Evolution</h2><p>Esta área é disponível para alunos cadastrados.</p></section>:<StudentEvolution state={evolution}/>)}
  {tab==="Rewards"&&(info.student.demo?<section className="card club-panel"><p>Área disponível para alunos cadastrados.</p></section>:<StudentRewards key={info.student.id} state={rewards} onNotice={()=>void pwa.refresh()}/>)}
  {tab==="Avisos"&&(info.admin?<section className="card club-panel"><h2>Portal do aluno</h2><p>Os avisos e as preferências de notificação estão disponíveis na conta do próprio aluno.</p></section>:<PortalNotices pwa={pwa} onNavigate={navigateTab}/>)}
+ {tab==="Meu cadastro"&&<section className="jr rg-portal"><RegistrationPanel key={info.student.id} student={info.student} coaches={info.teachers??[]} view={info.admin?"preview":"portal"} day={today()} plan={()=>navigateTab("Meu plano")} account={info.admin?undefined:()=>navigateTab("Segurança")}/></section>}
  {tab==="Contato"&&<StudentContactPreferences key={info.student.id} studentId={info.student.id} preview={info.admin}/>}
  {tab==="Frequência"&&<StudentAttendance key={info.student.id} studentId={info.student.id} preview={info.admin} onCard={()=>navigateTab("Cartão")} onCheckIn={()=>act({action:"presence"},"Presença registrada.")} busy={busy}/>}
  {tab==="Agenda"&&<StudentAgenda key={info.student.id} studentId={info.student.id} preview={info.admin}/>}

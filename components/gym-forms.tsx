@@ -1,4 +1,6 @@
 "use client";
+import {Impact} from "./plan-review";
+import {conflicts} from "@/lib/plan-review";
 import {SpecEditor,fromSpecs,parseSpecs,Prescription} from "./machine-settings";
 import {
   useEffect,
@@ -174,11 +176,13 @@ export function StudentForm({
   );
 }
 export function MachineForm({
+  entries=[],
   value,
   save,
   busy,
-}: { value?: Machine } & Props) {
+}: { value?: Machine;entries?:Entry[] } & Props) {
   const [technical,configure]=useState(()=>fromSpecs(value?.specs));
+  const technicalResult=parseSpecs(technical);
   const [qr,setQr]=useState(""),[qrError,setQrError]=useState("");
   async function makeQr(){
     if(!value)return;
@@ -240,6 +244,7 @@ export function MachineForm({
           </select>
         </label>
         <SpecEditor draft={technical} change={configure}/>
+        {value&&!technicalResult.error&&<Impact id={value.id} data={entries} specs={technicalResult.value}/>}
         <h3 className="wide sectionline">Manutenção</h3>
         <label className="wide mc-check"><input type="checkbox" name="verified"/>Registrar verificação hoje</label>
         <label className="wide">Próxima verificação<input name="nextCheck" type="date" defaultValue={value?.nextCheck??""}/></label>
@@ -282,24 +287,39 @@ const newEx = () => ({
   rest: 60,
 });
 export function PlanForm({
+  focusExercise,
   value,
   student,
   machines,
   save,
   busy,
-}: { value?: Plan; student: Student; machines: Machine[] } & Props) {
+}: { value?: Plan; focusExercise?:string;student: Student; machines: Machine[] } & Props) {
   const [ex, setEx] = useState<Plan["exercises"]>(
     () => value?.exercises || [newEx()],
   );
   const [visual,setVisual]=useState<IllustrationProfile|"student">(value?.illustrationProfile??"student");
   const visualProfile=workoutProfile(student.illustrationProfile, visual==="student"?undefined:visual);
   const [animation,setAnimation]=useState<Plan["exercises"][number]|null>(null);
+  const targets=useRef(new Map<string,HTMLDivElement>());
+  function jump(id:string){
+    const target=targets.current.get(id);
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+  }
+  useEffect(()=>{
+    if(!focusExercise)return;
+    const frame=requestAnimationFrame(()=>jump(focusExercise));
+    return ()=>cancelAnimationFrame(frame);
+  },[focusExercise]);
+  const catalog=new Map(machines.map(m=>[m.id,m]));
+  const pending=ex.filter(e=>conflicts(e,catalog.get(e.machineId)).length);
   function update(i: number, p: Partial<Plan["exercises"][number]>) {
     setEx((old) => old.map((e, j) => (i === j ? { ...e, ...p } : e)));
   }
   async function submit(ev: FormEvent<HTMLFormElement>) {
     ev.preventDefault();
     const f = new FormData(ev.currentTarget);
+    if(pending.length){jump(pending[0].id);return}
     await save({
       kind: "plan",
       id: value?.id || crypto.randomUUID(),
@@ -385,7 +405,8 @@ export function PlanForm({
           const automatic=motionFor(e.name,station);
           const chosen=motionFor(e.name,station,e.movementId);
           return (
-          <div className="exedit wide" key={e.id}>
+          <div className="exedit wide" key={e.id} data-review={pending.includes(e)||undefined}>
+            {e.machineId&&!catalog.has(e.machineId)&&<p className="rv-impact">Aparelho fora do cadastro. Selecione outro ou escolha peso livre.</p>}
             <div className="row">
               <b>Exercício {i + 1}</b>
               <button
@@ -445,7 +466,8 @@ export function PlanForm({
                 </div>
               </div>}
               <label className="wide">Orientação de execução<textarea rows={2} maxLength={500} value={e.guide??""} onChange={a=>update(i,{guide:a.target.value})} placeholder="Instruções do profissional"/></label>
-              <div className="fourfields wide">
+              <div className="fourfields wide rv-target" ref={el=>{if(el)targets.current.set(e.id,el);else targets.current.delete(e.id)}} tabIndex={-1} aria-label={"Carga e regulagens de "+e.name}>
+                {pending.includes(e)&&<b className="wide rv-focus-label">Revisar · {e.name}</b>}
                 {(
                   [
                     ["sets", "Séries", 1, 50],
@@ -496,7 +518,7 @@ export function PlanForm({
           <textarea maxLength={1500} name="notes" defaultValue={value?.notes} />
         </label>
       </div>
-      <Footer busy={busy} label="Salvar ficha de treino" />
+      {pending.length?<footer className="formfoot"><button type="button" className="btn outline" onClick={()=>jump(pending[0].id)}>Revisar {pending.length} {pending.length===1?"exercício":"exercícios"}</button></footer>:<Footer busy={busy} label="Salvar ficha de treino" />}
     </form>
     {animation&&<MotionDialog movementId={animation.movementId} station={machines.find(m=>m.id===animation.machineId)?.name} key={animation.id} name={animation.name} guide={animation.guide} profile={visualProfile} onClose={()=>setAnimation(null)}/>}
   </>);

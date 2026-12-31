@@ -1,4 +1,5 @@
 "use client";
+import {RegistrationPanel} from "./student-registration";
 import {useEffect,useState,useRef,useMemo} from "react";
 import {Activity,ArrowRight,Check,ChevronRight,ClipboardCheck,LockKeyhole,RefreshCw,Users,CalendarDays,Search} from "lucide-react";
 import {dims,prettyDate,shift,type Entry,type Student} from "@/lib/gym";
@@ -113,11 +114,11 @@ function ActivityList({x,day}:{x:Detail;day:string}){
   <small>{dates.filter(d=>x.checks.has(d)).length} dias com presença no mês</small></section>
   <section><h3>Linha do tempo</h3><div className="jr-scroll">{events.map(([when,name,detail],i)=><div key={i}><b>{name}</b><small>{prettyDate(when)} · {detail}</small></div>)}{!events.length&&<p>Sem registros neste mês.</p>}</div></section></div>
 }
-export function Profile360({student,teachers,data,day,admin,go,link,assess,book,edit,createPlan}:Common&{
- student:Student;go:(page:Page)=>void;link:()=>void;assess:()=>void;book:()=>void;edit:()=>void;createPlan:()=>void
+export function Profile360({club,student,teachers,data,day,admin,go,link,assess,book,edit,createPlan}:Common&{
+ club:(tab:string)=>void;student:Student;go:(page:Page)=>void;link:()=>void;assess:()=>void;book:()=>void;edit:()=>void;createPlan:()=>void
 }){
  const {snapshot,failed,retry}=useJourney(day,student.id);
- const [tab,open]=useState("Tribo Start"),[note,write]=useState(""),[saving,save]=useState(false),[error,warn]=useState(""),[msg,show]=useState("");
+ const [tab,open]=useState("Cadastro"),[note,write]=useState(""),[saving,save]=useState(false),[error,warn]=useState(""),[msg,show]=useState("");
  const request=useRef("");
  const marker=snapshot?.students[0];
  const x=journey(student,byStudent(data,day),teachers,marker,admin,day);
@@ -139,7 +140,7 @@ export function Profile360({student,teachers,data,day,admin,go,link,assess,book,
   if(k==="register")return admin?edit():go("Avaliações");
   if(k==="plan")return edit();
   if(k==="link")return link();
-  if(k==="portal")return go("Clube VIP");
+  if(k==="portal")return club("Acessos");
   if(k==="assessment")return x.latest?go("Avaliações"):assess();
   if(k==="training")return x.plans.length?go("Treinos"):createPlan();
   if(k==="guided"&&!marker?.guided)return book();
@@ -150,7 +151,8 @@ export function Profile360({student,teachers,data,day,admin,go,link,assess,book,
   <header><div className="jr-line"><div><small>FICHA 360° · {student.unit||"TRIBO DO CORPO"}</small><h2>{student.name}</h2><p>{student.goal||"Objetivo a definir"}</p></div><span className="jr-avatar">{initials(student.name)}</span></div>
    <div className="jr-meta"><span><Users size={16}/> {x.coaches.map(t=>t.name).join(", ")||"Sem vínculo ativo"}</span><span><CalendarDays size={16}/> {x.finished.length} treinos concluídos</span></div>
   </header>
-  <div className="jr-tabs">{["Tribo Start","Evolução","Histórico","Fotos","Observações",...(admin?["Plano"]:[])].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{open(t);show("");warn("")}}>{t}</button>)}</div>
+  <div className="jr-tabs">{["Cadastro","Tribo Start","Evolução","Histórico","Fotos","Observações",...(admin?["Plano"]:[])].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>{open(t);show("");warn("")}}>{t}</button>)}</div>
+  {tab==="Cadastro"&&<RegistrationPanel student={student} coaches={x.coaches.map(t=>t.name)} day={day} view={admin?"admin":"teacher"} edit={edit} link={link} account={()=>club("Acessos")} plan={()=>open("Plano")}/>}
   {tab==="Tribo Start"&&(!marker?<Load failed={failed} retry={retry}/>:<>
    <div className="jr-line"><h3>Primeiros passos</h3><b>{done}/{x.steps.length} · {percent}%</b></div>
    <progress max="100" value={percent} aria-label="Etapas concluídas"/>
@@ -170,7 +172,7 @@ export function Profile360({student,teachers,data,day,admin,go,link,assess,book,
    {!snapshot?<Load failed={failed} retry={retry}/>:<div className="jr-scroll"><small>Últimas 30 observações</small>{snapshot.notes.map(n=><div key={n.id}><b>{n.author} · {localDate(n.at)}</b><p>{n.body}</p></div>)}</div>}</>}
   {admin&&tab==="Plano"&&<><h3>{marker?.subscription?"Assinatura do Clube VIP":student.membership?.plan||"Plano não informado"}</h3>
     <p>{x.sub?.status}{x.sub?.due?" · Vencimento em "+prettyDate(x.sub.due)+(x.sub.due<day?" (vencido)":""):""}</p>
-    <div className="jr-line"><button onClick={edit}>Editar cadastro</button><button onClick={()=>go("Clube VIP")}>Clube VIP</button><button onClick={()=>go("Financeiro")}>Financeiro <ArrowRight size={15}/></button></div></>}
+    <div className="jr-line"><button onClick={edit}>Editar cadastro</button><button onClick={()=>club("Planos VIP")}>Clube VIP</button><button onClick={()=>go("Financeiro")}>Financeiro <ArrowRight size={15}/></button></div></>}
   {error&&<p role="alert">{error}</p>}{msg&&<p role="status">{msg}</p>}
  </section>
 }

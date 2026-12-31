@@ -602,3 +602,15 @@ CREATE INDEX IF NOT EXISTS live_line_order ON live_line(owner,machine,ticket);
 
 ALTER TABLE studio_screen ADD COLUMN IF NOT EXISTS theme text NOT NULL DEFAULT 'dark' CHECK (theme IN ('dark','light','auto'));
 ALTER TABLE live_fit ADD COLUMN IF NOT EXISTS positions jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- Informações complementares ficam fora da carga geral dos alunos e das TVs.
+ALTER TABLE relationship_contacts ADD COLUMN IF NOT EXISTS birth_year smallint CHECK (birth_year BETWEEN 1900 AND 9999);
+CREATE TABLE IF NOT EXISTS student_registration (
+ owner text NOT NULL, student_id text NOT NULL, code text NOT NULL DEFAULT '',
+ details jsonb NOT NULL DEFAULT '{}', version integer NOT NULL DEFAULT 1,
+ updated_at timestamptz NOT NULL DEFAULT now(),
+ PRIMARY KEY(owner,student_id),
+ FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE UNIQUE INDEX IF NOT EXISTS unique_registration_code
+ ON student_registration(owner,lower(code)) WHERE code<>'';

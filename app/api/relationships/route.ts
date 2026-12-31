@@ -2,7 +2,7 @@ import {database} from "@/db/portable";
 import {currentUser,sameOrigin,type User} from "@/lib/portable-auth";
 import {lockLinks} from "@/lib/teacher-links";
 import {today} from "@/lib/gym";
-import {emptyContact,normalizePhone,validBirthday,remindersFor,hasPermission,whatsappLink,eventKey,type ContactPreference,type ContactEvent,type RelationshipStudent} from "@/lib/relationships";
+import {emptyContact,normalizePhone,validBirthday,validBirthDate,remindersFor,hasPermission,whatsappLink,eventKey,type ContactPreference,type ContactEvent,type RelationshipStudent} from "@/lib/relationships";
 import {randomUUID} from "node:crypto";
 import type {PoolClient} from "pg";
 import {z} from "zod";
@@ -10,22 +10,22 @@ type Queryable=Pick<PoolClient,"query">;
 const respond=(v:unknown,status=200)=>Response.json(v,{status,headers:{"Cache-Control":"private, no-store","Referrer-Policy":"no-referrer"}});
 const id=z.string().min(1).max(160),purpose=z.enum(["birthday","renewal"]),date=z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine(x=>!Number.isNaN(Date.parse(x))&&new Date(x).toISOString().slice(0,10)===x);
 const schema=z.discriminatedUnion("action",[
- z.object({action:z.literal("contact"),studentId:id.optional(),phone:z.string().max(48),birthMonth:z.number().int().min(1).max(12).nullable(),birthDay:z.number().int().min(1).max(31).nullable(),birthdayAllowed:z.boolean(),renewalAllowed:z.boolean(),version:z.number().int().min(0)}),
+ z.object({action:z.literal("contact"),studentId:id.optional(),phone:z.string().max(48),birthYear:z.number().int().min(1900).max(9999).nullable().optional(),birthMonth:z.number().int().min(1).max(12).nullable(),birthDay:z.number().int().min(1).max(31).nullable(),birthdayAllowed:z.boolean(),renewalAllowed:z.boolean(),version:z.number().int().min(0)}),
  z.object({action:z.literal("prepare"),studentId:id,purpose,eventDay:date,message:z.string().trim().min(1).max(1500)}),
  z.object({action:z.literal("sent"),draftId:z.string().uuid()})
 ]);
 const real="e.payload::jsonb->>'kind'='student' AND COALESCE(e.payload::jsonb->>'demo','false')='false'";
-type StudentRow=Omit<RelationshipStudent,"contact">&{phone:string|null;birthMonth:number|null;birthDay:number|null;birthdayConsentAt:string|null;renewalConsentAt:string|null;version:number|null;updatedAt:string|null};
+type StudentRow=Omit<RelationshipStudent,"contact">&{phone:string|null;birthYear:number|null;birthMonth:number|null;birthDay:number|null;birthdayConsentAt:string|null;renewalConsentAt:string|null;version:number|null;updatedAt:string|null};
 async function listStudents(db:Queryable,owner:string,sid:string|null){
  const rows=(await db.query<StudentRow>(`SELECT e.id,e.payload::jsonb->>'name' AS name,COALESCE(e.payload::jsonb->>'unit','') AS unit,
  CASE WHEN sub.id IS NOT NULL THEN sub.payload::jsonb->>'due' ELSE e.payload::jsonb->'membership'->>'due' END AS due,
  COALESCE(CASE WHEN sub.id IS NOT NULL THEN sub.payload::jsonb->>'status' ELSE e.payload::jsonb->'membership'->>'status' END='Pausado',false) AS paused,
- c.phone,c.birth_month AS "birthMonth",c.birth_day AS "birthDay",c.birthday_consent_at AS "birthdayConsentAt",c.renewal_consent_at AS "renewalConsentAt",c.version,c.updated_at AS "updatedAt"
+ c.phone,c.birth_year AS "birthYear",c.birth_month AS "birthMonth",c.birth_day AS "birthDay",c.birthday_consent_at AS "birthdayConsentAt",c.renewal_consent_at AS "renewalConsentAt",c.version,c.updated_at AS "updatedAt"
  FROM gym_entries e
  LEFT JOIN LATERAL (SELECT sc.id,sc.payload FROM club_records sc WHERE sc.owner=e.owner AND sc.payload::jsonb->>'kind'='subscription' AND sc.payload::jsonb->>'studentId'=e.id ORDER BY (sc.id='sub:'||e.id) DESC,sc.id LIMIT 1) sub ON true
  LEFT JOIN relationship_contacts c ON c.owner=e.owner AND c.student_id=e.id
  WHERE e.owner=$1 AND ${real} AND ($2::text IS NULL OR e.id=$2) ORDER BY name,e.id`,[owner,sid])).rows;
- return rows.map(({phone,birthMonth,birthDay,birthdayConsentAt,renewalConsentAt,version,updatedAt,...s}):RelationshipStudent=>({...s,contact:version===null?{...emptyContact}:{phone:phone||"",birthMonth,birthDay,birthdayConsentAt,renewalConsentAt,birthdayAllowed:!!birthdayConsentAt,renewalAllowed:!!renewalConsentAt,version,updatedAt}}))
+ return rows.map(({phone,birthYear,birthMonth,birthDay,birthdayConsentAt,renewalConsentAt,version,updatedAt,...s}):RelationshipStudent=>({...s,contact:version===null?{...emptyContact}:{phone:phone||"",birthYear,birthMonth,birthDay,birthdayConsentAt,renewalConsentAt,birthdayAllowed:!!birthdayConsentAt,renewalAllowed:!!renewalConsentAt,version,updatedAt}}))
 }
 async function member(db:Queryable,u:User,lock=false){
  return (await db.query<{student_id:string}>(`SELECT m.student_id FROM club_members m JOIN gym_entries e ON e.owner=m.owner AND e.id=m.student_id WHERE m.owner=$1 AND m.email=$2 AND m.enabled=1 AND ${real}`+(lock?" FOR SHARE OF m":""),[u.owner,u.email])).rows[0]?.student_id;
@@ -87,16 +87,18 @@ export async function POST(req:Request){
    const old=s.contact,phone=normalizePhone(v.phone);
    if(phone===null)throw new RelError("Informe um número com DDD ou código internacional (+).");
    if(!validBirthday(v.birthMonth,v.birthDay))throw new RelError("Informe um dia e mês de aniversário válidos, ou deixe ambos em branco.");
+   const year=v.birthMonth===null&&v.birthDay===null?null:v.birthYear===undefined?old.birthYear??null:v.birthYear;
+   if(!validBirthDate(v.birthMonth,v.birthDay,year,today()))throw new RelError("Confira o ano e a data de nascimento.");
    if(old.version!==v.version)throw new RelError("Preferências alteradas em outra tela. Atualize antes de salvar.",409);
    const changed=phone!==old.phone;
    if(u.role==="admin"&&((v.birthdayAllowed&&!old.birthdayAllowed)||(v.renewalAllowed&&!old.renewalAllowed)))throw new RelError("Somente o aluno pode autorizar mensagens, pelo portal.",403);
    if(u.role==="student"&&!phone&&(v.birthdayAllowed||v.renewalAllowed))throw new RelError("Informe o WhatsApp antes de autorizar.");
    const consent=(allowed:boolean,prev:string|null)=>!phone||!allowed||u.role==="admin"&&changed?null:!changed&&prev?prev:new Date().toISOString();
    const b=consent(v.birthdayAllowed,old.birthdayConsentAt),r=consent(v.renewalAllowed,old.renewalConsentAt);
-   if(!changed&&v.birthMonth===old.birthMonth&&v.birthDay===old.birthDay&&!!b===old.birthdayAllowed&&!!r===old.renewalAllowed){await c.query("COMMIT");return respond({ok:true,contact:old})}
+   if(!changed&&year===(old.birthYear??null)&&v.birthMonth===old.birthMonth&&v.birthDay===old.birthDay&&!!b===old.birthdayAllowed&&!!r===old.renewalAllowed){await c.query("COMMIT");return respond({ok:true,contact:old})}
    const version=old.version+1;
-   await c.query(`INSERT INTO relationship_contacts(owner,student_id,phone,birth_month,birth_day,birthday_consent_at,renewal_consent_at,version)
-   VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(owner,student_id) DO UPDATE SET phone=excluded.phone,birth_month=excluded.birth_month,birth_day=excluded.birth_day,birthday_consent_at=excluded.birthday_consent_at,renewal_consent_at=excluded.renewal_consent_at,version=excluded.version,updated_at=now()`,[u.owner,sid,phone,v.birthMonth,v.birthDay,b,r,version]);
+   await c.query(`INSERT INTO relationship_contacts(owner,student_id,phone,birth_month,birth_day,birthday_consent_at,renewal_consent_at,version,birth_year)
+   VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT(owner,student_id) DO UPDATE SET phone=excluded.phone,birth_month=excluded.birth_month,birth_day=excluded.birth_day,birth_year=excluded.birth_year,birthday_consent_at=excluded.birthday_consent_at,renewal_consent_at=excluded.renewal_consent_at,version=excluded.version,updated_at=now()`,[u.owner,sid,phone,v.birthMonth,v.birthDay,b,r,version,year]);
    await c.query("INSERT INTO relationship_contact_audit(owner,student_id,version,actor_id,actor_role,birthday_allowed,renewal_allowed,phone_last4,phone_changed) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",[u.owner,sid,version,u.id,u.role,!!b,!!r,phone.slice(-4),changed]);
    const saved=(await listStudents(c,u.owner,sid))[0].contact;
    await c.query("COMMIT");return respond({ok:true,contact:saved});

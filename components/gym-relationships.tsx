@@ -2,8 +2,8 @@
 import {useEffect,useRef,useState} from "react";
 import {Bell,CalendarDays,Check,CheckCircle2,ChevronLeft,ChevronRight,Clock3,Gift,History,MessageCircle,Phone,RefreshCw,Search,ShieldCheck,UserRound,Users,Wallet} from "lucide-react";
 import {Modal} from "./gym-forms";
-import {prettyDate} from "@/lib/gym";
-import {normalizePhone,validBirthday,hasPermission,eventKey,suggestedMessage,purposes,type ContactPreference,type ContactEvent,type Reminder,type RelationshipStudent,type RelationshipDashboard} from "@/lib/relationships";
+import {prettyDate,today} from "@/lib/gym";
+import {normalizePhone,validBirthday,validBirthDate,hasPermission,eventKey,suggestedMessage,purposes,type ContactPreference,type ContactEvent,type Reminder,type RelationshipStudent,type RelationshipDashboard} from "@/lib/relationships";
 
 async function api<T>(path="",body?:Record<string,unknown>){
  const r=await fetch("/api/relationships"+path,body?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)}:{cache:"no-store"});
@@ -17,8 +17,9 @@ const months=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Ago
 function ConsentBadge({allowed}:{allowed:boolean}){return <span className={"crm-badge "+(allowed?"yes":"no")}>{allowed?<ShieldCheck size={14}/>:<Clock3 size={14}/>} {allowed?"Autorizado":"Sem autorização"}</span>}
 function EventBadge({event}:{event?:ContactEvent}){return <span className={"crm-badge "+(event?.sentAt?"yes":event?"ready":"plain")}>{event?.sentAt?<CheckCircle2 size={14}/>:event?<MessageCircle size={14}/>:<Clock3 size={14}/>} {event?.sentAt?"Envio informado":event?"Preparado":"Pendente"}</span>}
 
-function ContactForm({contact,studentId,student,readOnly=false,onSaved}:{contact:ContactPreference;studentId:string;student:boolean;readOnly?:boolean;onSaved:(value:ContactPreference)=>void}){
+export function ContactForm({contact,studentId,student,readOnly=false,onSaved}:{contact:ContactPreference;studentId:string;student:boolean;readOnly?:boolean;onSaved:(value:ContactPreference)=>void}){
  const [phone,setPhone]=useState(contact.phone?"+"+contact.phone:""),[month,setMonth]=useState(contact.birthMonth),[day,setDay]=useState(contact.birthDay),[birthday,setBirthday]=useState(contact.birthdayAllowed),[renewal,setRenewal]=useState(contact.renewalAllowed),[busy,setBusy]=useState(false),[error,setError]=useState(""),[notice,setNotice]=useState("");
+ const [year,setYear]=useState(contact.birthYear?String(contact.birthYear):"");
  const [base,setBase]=useState(contact),lock=useRef(false);
  const normalized=normalizePhone(phone),changed=normalized!==base.phone,disabled=busy||readOnly;
  const allowedPhone=!!normalized;
@@ -27,15 +28,17 @@ function ContactForm({contact,studentId,student,readOnly=false,onSaved}:{contact
   e.preventDefault();if(lock.current||readOnly)return;
   if(normalized===null){setError("Informe um número com DDD, ou código internacional (+).");return}
   if(!validBirthday(month,day)){setError("Selecione dia e mês válidos, ou deixe os dois em branco.");return}
+  if(!validBirthDate(month,day,year?Number(year):null,today())){setError("Confira a data de nascimento. O ano é opcional.");return}
   if(!normalized&&(birthday||renewal)){setError("Informe o WhatsApp antes de autorizar.");return}
   lock.current=true;setBusy(true);setError("");setNotice("");
   try{
-   const result=await api<{contact:ContactPreference}>("",{action:"contact",studentId,phone,birthMonth:month,birthDay:day,birthdayAllowed:birthday,renewalAllowed:renewal,version:base.version});
-   setBase(result.contact);setPhone(result.contact.phone?"+"+result.contact.phone:"");setBirthday(result.contact.birthdayAllowed);setRenewal(result.contact.renewalAllowed);setMonth(result.contact.birthMonth);setDay(result.contact.birthDay);setNotice("Preferências salvas.");onSaved(result.contact);
+   const result=await api<{contact:ContactPreference}>("",{action:"contact",studentId,phone,birthMonth:month,birthDay:day,birthYear:year?Number(year):null,birthdayAllowed:birthday,renewalAllowed:renewal,version:base.version});
+   setBase(result.contact);setYear(result.contact.birthYear?String(result.contact.birthYear):"");setPhone(result.contact.phone?"+"+result.contact.phone:"");setBirthday(result.contact.birthdayAllowed);setRenewal(result.contact.renewalAllowed);setMonth(result.contact.birthMonth);setDay(result.contact.birthDay);setNotice("Preferências salvas.");onSaved(result.contact);
   }catch(e){setError((e as Error).message)}finally{setBusy(false);lock.current=false}
  }
  return <form className="crm-contact-form" onSubmit={save}>
   <div className="crm-fields"><label>WhatsApp com DDD<input type="tel" autoComplete="tel" maxLength={48} value={phone} disabled={disabled} placeholder="(16) 99999-9999" onChange={e=>changePhone(e.target.value)}/><small>{normalized?showPhone(normalized):"Opcional. Para outro país, use + e o código do país."}</small></label><div className="crm-birthday-fields"><label>Dia do aniversário<select value={day??""} disabled={disabled} onChange={e=>setDay(e.target.value?Number(e.target.value):null)}><option value="">Dia</option>{Array.from({length:31},(_,i)=><option key={i+1} value={i+1}>{i+1}</option>)}</select></label><label>Mês do aniversário<select value={month??""} disabled={disabled} onChange={e=>setMonth(e.target.value?Number(e.target.value):null)}><option value="">Mês</option>{months.map((m,i)=><option key={m} value={i+1}>{m}</option>)}</select></label></div></div>
+  <label className="rg-year">Ano de nascimento (opcional)<input inputMode="numeric" pattern="[0-9]{4}" maxLength={4} placeholder="AAAA" disabled={disabled} value={year} onChange={e=>{setYear(e.target.value);setNotice("")}}/></label>
   <div className="crm-consent-head"><ShieldCheck size={21}/><div><h3>Autorizações de contato</h3><p>{student?"Escolha quais mensagens deseja receber da Tribo do Corpo Academia neste número. Ao autorizar, confirme que você pode receber mensagens neste número. É opcional e pode ser alterado a qualquer momento.":"Somente o aluno pode conceder uma autorização no próprio portal. A administração pode revogá-la."}</p></div></div>
   <label className="crm-permission"><span className="crm-purpose-icon"><Gift size={20}/></span><span><strong>Mensagens de aniversário</strong><small>Felicitações personalizadas da academia.{base.birthdayConsentAt?" Autorizada em "+when(base.birthdayConsentAt)+".":""}</small></span><input type="checkbox" checked={birthday} disabled={disabled||!allowedPhone||!student&&(!base.birthdayAllowed||changed)} onChange={e=>{setBirthday(e.target.checked);setNotice("")}} aria-label="Autorizar mensagens de aniversário"/></label>
   <label className="crm-permission"><span className="crm-purpose-icon"><CalendarDays size={20}/></span><span><strong>Lembretes de renovação</strong><small>Informações sobre o vencimento e a renovação do seu plano.{base.renewalConsentAt?" Autorizada em "+when(base.renewalConsentAt)+".":""}</small></span><input type="checkbox" checked={renewal} disabled={disabled||!allowedPhone||!student&&(!base.renewalAllowed||changed)} onChange={e=>{setRenewal(e.target.checked);setNotice("")}} aria-label="Autorizar lembretes de renovação"/></label>

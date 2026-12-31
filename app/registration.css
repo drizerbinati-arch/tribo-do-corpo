@@ -1,0 +1,102 @@
+/* Ficha 360 e portal do aluno */
+.rg,.rv {min-width:0;color:var(--lv-text);font:500 14px/1.5 Inter,Arial,sans-serif;overflow-wrap:anywhere}
+.rg {display:grid;gap:15px;container:cadastro / inline-size}
+.rg-top,.rg-title,.rg-actions,.rg-bottom,.rg-info,.rg-save,.rg-box a,.rv-head,.rv-body label,.rv-body article,.rv-impact b {
+ display:flex;align-items:center;gap:9px
+}
+.rg-actions,.rg-top,.rg-bottom,.rg-info,.rg-title,.rg-save {flex-wrap:wrap}
+.rg-top,.rg-bottom,.rv-body article {justify-content:space-between}
+.rg-top>div:first-child {flex:1 1 170px}
+.jr .rg-top h3 {font-size:19px;line-height:1.3;margin-bottom:3px}
+.rg svg.lucide,.rv svg.lucide {width:17px;height:17px;flex:none}
+.rg-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.rg-box {border-radius:17px;border:1px solid var(--lv-line);padding:17px 19px;background:var(--lv-bg);min-width:0}
+.rg-title {margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--lv-line)}
+.rg-title>span {flex:none;display:grid;place-items:center;background:var(--lv-tint);color:var(--lv-red);width:34px;height:34px;border-radius:11px}
+.rg-box:nth-child(even) .rg-title>span {background:var(--lv-ok);color:var(--lv-good)}
+.rg-title h3 {flex:1 1 auto;line-height:1.25}
+.rg-box dl,.rg-form fieldset {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:14px 18px}
+.rg-box dt,.rg-top small,.rg-bottom small {font-size:12px;line-height:1.5;color:var(--lv-muted);font-weight:500}
+.rg-box dd {margin:2px 0 0;white-space:pre-line;font-weight:650;font-size:14px;color:var(--lv-text);font-variant-numeric:tabular-nums}
+.rg-box a {color:var(--lv-good);text-decoration:underline;text-underline-offset:3px;gap:5px;width:fit-content}
+.rg-blank {font-weight:450;color:var(--lv-muted)}
+.rg-wide {grid-column:1 / -1}
+.jr .rg :is(.rg-title,.rg-actions,.rg-info,.rg-bottom) button,.rv button {
+ display:inline-flex;align-items:center;justify-content:center;gap:6px;max-width:100%;cursor:pointer;
+ border:1px solid var(--lv-line);border-radius:11px;background:var(--lv-bg);color:var(--lv-text);
+ padding:9px 12px;min-height:41px;font:650 13px/1.35 Inter,Arial,sans-serif;box-shadow:none
+}
+.jr .rg .rg-title button {background:var(--lv-soft);border-color:transparent;min-height:35px;padding:7px 10px;font-size:12px}
+.jr .rg .rg-actions button.rg-edit,.jr .rg .rg-save button,.jr .rg .crm-form-actions button.lime {background:#c71233;border-color:transparent;color:#fff}
+.jr .rg .rg-actions [aria-pressed=true] {background:var(--lv-ok);color:var(--lv-good);border-color:currentColor}
+.jr .rg button:not(:disabled):hover,.rv button:not(:disabled):hover {border-color:var(--lv-red);box-shadow:0 2px 6px #0001}
+.rg :is(button,input,select,a):focus-visible,.rv :is(button,input):focus-visible {outline:3px solid var(--lv-good);outline-offset:2px}
+.jr .rg-info,.rv-impact {border-radius:13px;padding:13px 15px;background:var(--lv-soft);color:var(--lv-text);margin:0;font-size:13px}
+.rg-info[role=status] {background:var(--lv-ok);color:var(--lv-good)}
+.rg-form {padding:0 clamp(14px,4vw,26px)}
+.rg-form fieldset {padding:15px 0 18px;border:none}
+.rg-form legend,.rg-form fieldset h3 {font-weight:750;font-size:16px;color:var(--lv-text);padding-top:15px}
+.rg-form fieldset h3 {border-top:1px solid var(--lv-line)}
+.rg-form label,.crm-contact-form .rg-year {display:grid;gap:5px;align-content:start;min-width:0;color:var(--lv-text);font-size:13px;font-weight:650}
+.jr .rg-form :is(input,select),.crm-contact-form .rg-year input {display:block;min-width:0;width:100%;height:45px;padding:9px 12px;font-size:16px;background:var(--lv-bg);color:var(--lv-text);border:1px solid var(--lv-line);border-radius:11px}
+.rg-save {position:sticky;bottom:0;z-index:2;justify-content:flex-end;background:var(--lv-bg);border-top:1px solid var(--lv-line);padding:12px 0 max(14px,env(safe-area-inset-bottom))}
+.rg-save [role=alert] {color:var(--lv-red);flex:1 1 190px;font-weight:650}
+.rg [disabled] {cursor:default}
+.rg .crm-permission input[type=checkbox] {min-height:0;padding:0}
+@container cadastro (max-width:735px) {
+ .rg-grid {grid-template-columns:100%}
+ .rg-box {padding:14px}
+ .rg-title {gap:7px}
+}
+@container cadastro (max-width:430px) {
+ .rg-actions,.rg-bottom button {width:100%}
+ .rg-actions button {flex:1;padding:8px!important;min-height:44px!important}
+ .rg-box dl {gap:12px}
+ .rg-title h3 {font-size:15px}
+ .rg-title>span {width:29px;height:29px}
+ .rg-title button {min-height:40px!important}
+}
+@container cadastro (max-width:305px) {
+ .rg-box dl {grid-template-columns:100%}
+ .rg-title h3 {flex:1 1 70%}
+ .rg-title button {width:100%}
+}
+@media(max-width:510px){
+ .rg-form fieldset {grid-template-columns:100%;gap:12px}
+ .rg-save button {width:100%;justify-content:center}
+}
+/* Acompanhamento após mudança de carga ou regulagens */
+.rv {margin:0 auto 16px;width:min(100%,1250px);border-radius:16px;border:1px solid var(--lv-line);background:var(--lv-bg);overflow:hidden}
+.rv button.rv-head {display:flex;gap:12px;border:none;border-radius:0;justify-content:flex-start;text-align:left;width:100%;padding:14px 18px;background:var(--lv-bg);font-size:15px}
+.rv-head>svg:first-child {color:var(--lv-red);background:var(--lv-tint);padding:9px;width:39px!important;height:39px!important;border-radius:12px}
+.rv-head span {flex:1}
+.rv-head[aria-expanded=true]>svg:last-child {transform:rotate(180deg)}
+.rv small {display:block;line-height:1.5;color:var(--lv-muted);font-size:13px;font-weight:500}
+.rv-body {border-top:1px solid var(--lv-line);padding:16px 18px}
+.rv-body label {background:var(--lv-soft);color:var(--lv-muted);border:1px solid var(--lv-line);padding-left:12px;border-radius:11px;margin-bottom:8px}
+.rv-body label input {border:0;color:var(--lv-text);min-width:0;flex:1;padding:10px 6px;background:transparent;font-size:16px;min-height:44px}
+.rv-body article {padding:15px 0;border-top:1px solid var(--lv-line);flex-wrap:wrap}
+.rv-body article>div {flex:1 1 200px;min-width:0}
+.rv-body p,.rv-impact p {margin:3px 0 7px;color:var(--lv-muted);font-size:13px}
+.rv-body article:last-child {padding-bottom:0}
+.rv-body article small,.rv-impact b,.rv-focus-label {color:var(--lv-red)}
+.rv-impact {background:var(--lv-tint)}
+.rv-impact p {margin-bottom:0;color:var(--lv-text)}
+.exedit[data-review=true] {box-shadow:inset 3px 0 var(--lv-red)}
+.rv-target {scroll-margin-block:85px}
+.rv-target:focus {outline:2px solid var(--lv-red);outline-offset:4px;border-radius:9px}
+/* O mesmo formulário também é usado em Relacionamento e no portal. */
+.crm-contact-form :is(.crm-fields label,.crm-consent-head h3,.crm-permission,.crm-permission strong) {color:var(--lv-text)}
+.crm-contact-form :is(.crm-fields small,.crm-permission small,.crm-consent-head p,.helper) {color:var(--lv-muted)}
+.crm-contact-form .crm-consent-head {border-color:var(--lv-line)}
+.crm-contact-form .crm-consent-head>svg {color:var(--lv-good)}
+.crm-contact-form :is(.crm-permission,.crm-info) {background:var(--lv-soft);border-color:var(--lv-line);color:var(--lv-text)}
+.crm-contact-form .crm-permission .crm-purpose-icon {color:var(--lv-red);background:var(--lv-tint)}
+.crm-contact-form .crm-permission:has(:checked) {border-color:var(--lv-good)}
+.crm-contact-form .crm-permission input:focus-visible {outline:2px solid var(--lv-good);outline-offset:3px}
+.crm-contact-form .crm-permission strong {overflow-wrap:anywhere}
+.crm-contact-form .crm-fields :is(input,select) {font-size:16px}
+@media(max-width:460px){
+ .crm-contact-form .crm-permission {grid-template-columns:minmax(0,1fr) auto}
+ .crm-contact-form .crm-permission .crm-purpose-icon {display:none}
+}
