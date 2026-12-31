@@ -583,3 +583,19 @@ CREATE TABLE IF NOT EXISTS journey_events (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS journey_milestones ON journey_events(owner,student_id,kind) WHERE kind <> 'note';
 CREATE INDEX IF NOT EXISTS journey_recent ON journey_events(owner,student_id,created_at DESC);
+
+-- Fila de chamadas do salão. A ocupação continua em equipment_use.
+CREATE TABLE IF NOT EXISTS live_line (
+  owner text NOT NULL,
+  student text NOT NULL,
+  machine text NOT NULL,
+  ticket bigint GENERATED ALWAYS AS IDENTITY,
+  joined_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  expires_at timestamptz NOT NULL DEFAULT (clock_timestamp() + interval '30 minutes'),
+  call_at timestamptz,
+  PRIMARY KEY(owner,student),
+  UNIQUE(owner,ticket),
+  FOREIGN KEY(owner,student) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+  FOREIGN KEY(owner,machine) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS live_line_order ON live_line(owner,machine,ticket);

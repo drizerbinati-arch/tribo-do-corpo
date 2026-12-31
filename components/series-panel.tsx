@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
-import {LiveTools} from "./tribo-live";
+import {LiveTools,LineDuringSet} from "./tribo-live";
 import {Maximize2,Minimize2,ArrowRight,Check,ChevronRight,Clock3,History,MessageSquareText,Pencil,Play,ShieldCheck,Volume2,VolumeX,X} from "lucide-react";
 import {levels,prettyDate,type Feedback,type IllustrationProfile,type Plan,type Session,type Round} from "../lib/gym";
 import {describe,kgText,previousItem,type Exercise,type SaveSeries,type SeriesChange} from "../lib/training";
@@ -123,6 +123,7 @@ export function SeriesPanel(props:Props){
      {demo&&<ExerciseThumbnail name={e.name} movementId={e.movementId} station={station} profile={profile} onClick={()=>animate(true)}/>}
      {onClose&&<button className="td-dismiss" type="button" aria-label="Fechar séries" onClick={onClose}><X size={19}/></button>}
    </header>
+   {(focus||onClose)&&<LineDuringSet/>}
    {e.machineId&&<LiveTools key={e.machineId} machine={e.machineId} active={!!usageId} focus={focus||!!onClose}/>}
    {e.guide&&<p className="td-guide">{e.guide}</p>}
    {demo&&showMotion&&<MotionDialog name={e.name} movementId={e.movementId} station={station} profile={profile} guide={e.guide} onClose={()=>animate(false)}/>}

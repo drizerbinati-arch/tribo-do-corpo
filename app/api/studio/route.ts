@@ -114,6 +114,7 @@ export async function POST(req:Request){
       if(m.checks.length<500)m.checks.unshift({date:stamp,status:m.status,note:b.resolution});
      }
     }
+    if(m.status!=="Disponível")await db.query("DELETE FROM live_line WHERE owner=$1 AND machine=$2",[o,m.id]);
     await db.query("UPDATE gym_entries SET payload=$3,version=version+1 WHERE owner=$1 AND id=$2",[o,m.id,JSON.stringify(m)]);
    }
   }

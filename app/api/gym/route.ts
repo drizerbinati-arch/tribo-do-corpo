@@ -195,6 +195,9 @@ export async function POST(req: Request) {
       422,
     );
   }
+  if(result.meta.changes===1&&e.kind==="machine"&&e.status!=="Disponível"){
+    await database().query("DELETE FROM live_line WHERE owner=$1 AND machine=$2",[user,e.id]);
+  }
   return result.meta.changes === 1
     ? json({ version: body.version + 1 })
     : json(

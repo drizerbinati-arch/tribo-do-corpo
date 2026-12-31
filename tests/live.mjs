@@ -22,13 +22,13 @@ const auth=load("lib/portable-auth.ts"),gym=load("lib/gym.ts");
 const origin="https://academy.invalid",password="Example-only-test",day=gym.today(),due=gym.shift(day,5);
 process.env.APP_URL=origin;
 const sessions={};
-for(const [id,role] of [["admin","admin"],["other","admin"],["staff","admin"],["teacher","teacher"],["student","student"],["s2user","student"],["otherstudent","student"]]){
+for(const [id,role] of [["admin","admin"],["other","admin"],["staff","admin"],["teacher","teacher"],["student","student"],["s2user","student"],["otherstudent","student"],["s4user","student"]]){
  await query("INSERT INTO auth_users(id,email,password_hash,role) VALUES($1,$2,$3,$4)",[id,id+"@example.invalid",auth.hashPassword(password),role]);
  if(id==="staff"||id==="teacher")await query("INSERT INTO staff_accounts(user_id,owner,enabled,activated_at) VALUES($1,'admin',true,now())",[id]);
  sessions[id]=await auth.createSession({id});
 }
 const person=(id,name)=>({kind:"student",id,name,unit:"Principal",demo:false,membership:{plan:"Mensal",fee:150,status:"Ativo",due}});
-for(const [owner,student,email] of [["admin",person("s1","Aluno A"),"student"],["admin",person("s2","Aluno B"),"s2user"],["other",person("s3","Outro"),"otherstudent"]]){
+for(const [owner,student,email] of [["admin",person("s1","Aluno A"),"student"],["admin",person("s2","Aluno B"),"s2user"],["other",person("s3","Outro"),"otherstudent"],["admin",person("s4","Aluno D"),"s4user"]]){
  await query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1)",[owner,student.id,JSON.stringify(student)]);
  await query("INSERT INTO club_members(email,owner,student_id,enabled) VALUES($1,$2,$3,1)",[email+"@example.invalid",owner,student.id]);
 }
@@ -91,6 +91,63 @@ try{
  await query("UPDATE live_request SET expires=now()-interval '1 minute'");
  check(!(await request("s2user")).requests.length,"expiração");
  check((await call(live,{action:"help",machine:"m1"},"student",{origin:"https://other.invalid"})).status===403,"origem de outro site recusada");
+ // A fila é informativa e não muda a autorização de início por QR.
+ const club=load("app/api/club/route.ts");
+ const join={action:"join",machine:"m1"};
+ const mine=async who=>(await request(who)).lines.find(l=>l.machine==="m1")?.mine;
+ const end=async (who,usageId)=>{
+   const r=await call(club,{action:"end",usageId,sets:0,reps:"",exercise:"",kg:0,cancel:true},who);
+   assert.equal(r.status,200,JSON.stringify(r.body));
+ };
+ const begin=async who=>{
+   const r=await call(club,{action:"start",machineId:"m1",source:"Etiqueta"},who);
+   assert.equal(r.status,200,JSON.stringify(r.body));return r.body.id;
+ };
+ await request("teacher",join,403);
+ await request("otherstudent",join,404);
+ await request("student",join,403);
+ await request("s2user",join);
+ await request("s2user",join,409);
+ await request("s4user",join);
+ const first=await mine("s2user"),second=await mine("s4user");
+ check(first.position===1&&second.position===2&&!first.called,"ordem da fila por chegada");
+ check(!(await mine("student"))&&!(await request("other")).lines.length,"posição individual e academia isolada");
+ const summary=(await request("teacher")).lines[0];
+ check(summary.total===2&&!summary.mine&&!JSON.stringify(summary).includes("Aluno"),"equipe vê a demanda sem nomes");
+ await request("s4user",{action:"leave",ticket:first.ticket},409);
+ await end("student","use2");
+ check((await mine("s2user")).called&&!(await mine("s4user")).called,"liberação chama só o primeiro");
+ await request("s2user",{action:"leave",ticket:first.ticket});
+ check((await mine("s4user")).called,"saída antecipa o próximo aviso");
+ const used=await begin("s4user");
+ check(!(await mine("s4user")),"iniciar pelo QR retira da fila");
+ await request("student",join);
+ await request("s2user",join);
+ await end("s4user",used);
+ await query("UPDATE live_line SET call_at=call_at-interval '125 seconds'");
+ check(!(await mine("student"))&&(await mine("s2user")).called,"chamada não atendida passa ao próximo");
+ const busyUse=await begin("student");
+ check((await mine("s2user")).position===1&&!(await mine("s2user")).called,"se outro iniciar, o aluno mantém a vez");
+ await end("student",busyUse);
+ check((await mine("s2user")).called,"nova liberação gera nova chamada");
+ await query("UPDATE live_line SET expires_at=now()-interval '1 second'");
+ check(!(await request("s2user")).lines.length,"espera expirada deixa o painel");
+ await request("s2user",join,409);
+ const exercises=[{id:"puxada",name:"Puxada",machineId:"m1",sets:1,reps:"10",kg:12,rest:40}];
+ await query("INSERT INTO gym_entries VALUES('admin','serie1',$1,1)",[JSON.stringify({kind:"plan",id:"serie1",name:"A",studentId:"s1",exercises})]);
+ const usageId=await begin("student");
+ await query("UPDATE equipment_use SET started=$1 WHERE id=$2",[Date.now()-3600000,usageId]);
+ await request("s2user",join);
+ await request("s4user",join);
+ await query("UPDATE live_line SET expires_at=now()+interval '20 seconds' WHERE student='s2'");
+ const series={action:"series",planId:"serie1",exerciseId:"puxada",date:day,usageId};
+ const saved=await call(club,{...series,version:0,change:{op:"set",index:0,entry:{kg:12,reps:"10"}}},"student");
+ check(saved.status===200&&!(await mine("s2user")).called,"salvar a série mantém a fila em espera");
+ const finished=await call(club,{...series,version:saved.body.version,change:{op:"finish"}},"student");
+ check(finished.status===200&&(await mine("s2user")).called,"concluir as séries chama o próximo");
+ const nextTime=(await query("SELECT extract(epoch FROM(call_at-now())) AS t FROM live_line WHERE student='s4'")).rows[0].t;
+ check(nextTime>0&&nextTime<=20,"sem espera extra ao vencer o primeiro chamado");
+ console.log(n+" verificações do salão aprovadas");
 }finally{await db.close()}
 
 const {routeTo,closeFits}=load("lib/live-map.ts"),{makePiece,hit,initialRoom}=load("lib/floor-plan.ts");

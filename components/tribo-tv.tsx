@@ -11,9 +11,9 @@ import {TVMap} from "./tv-map";
 const clock=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const calendar=new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",weekday:"long",day:"2-digit",month:"long"});
 const colors={free:Check,busy:Users,off:Wrench};
-function Status({machine,occupied}:{machine:Station;occupied:Set<string>}) {
+function Status({machine,occupied}:{machine:Station&{waiting?:number};occupied:Set<string>}) {
   const current=status(machine,occupied),Icon=colors[current];
-  return <span className={"air-condition "+current}><Icon/>{current==="free"?"Livre":current==="busy"?"Em uso":machine.status}</span>
+  return <span className={"air-condition "+current}><Icon/>{current==="free"?"Livre":current==="busy"?"Em uso":machine.status}{!!machine.waiting&&<span className="air-queue">{machine.waiting} na fila</span>}</span>
 }
 function Wordmark(){
  return <div className="air-word"><img src="/tribo-do-corpo.webp" alt="Tribo do Corpo Academia" width="60" height="60"/><span>TRIBO <em>TV</em></span></div>

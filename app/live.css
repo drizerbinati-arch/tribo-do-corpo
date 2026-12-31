@@ -341,3 +341,36 @@
  .workspace .team-layout .personrow .grow {overflow-wrap:anywhere}
  .workspace .team-layout .student-row-actions {display:flex;flex-wrap:wrap}
 }
+
+/* Tribo Fila */
+@media screen{
+ .lv .line-card,.lv .line-join,.lv .line-report>div>div,.lv .line-actions,.lv .line-report>strong,.lv .line-join strong{display:flex;align-items:center;gap:12px}
+ .lv .line-card,.lv .line-join,.lv .line-report>div>div{background:var(--lv-bg);border:1px solid var(--lv-line);border-radius:16px;padding:14px;color:var(--lv-text);flex-wrap:wrap;text-align:left}
+ .lv .line-card{border-inline-start:4px solid var(--lv-red)}
+ .lv .line-sign{display:grid;place-items:center;background:var(--lv-tint);color:var(--lv-red);border-radius:14px;width:46px;height:46px;flex:none;font-size:20px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+ .lv .line-info,.lv .line-join>div,.lv .line-report>div>div>div:last-child{flex:1 1 132px}
+ .lv .line-info strong,.lv .line-join strong,.lv .line-report>strong{font-size:15px;color:var(--lv-text);line-height:1.35}
+ .lv .line-card p,.lv .line-card small,.lv .line-join small,.lv .line-report small{display:block;line-height:1.43;color:var(--lv-muted);font-size:13px;margin:3px 0 0}
+ .lv .line-card small{font-size:12px}
+ .lv .line-called{background:var(--lv-ok);border-inline-start-color:var(--lv-good)}
+ .lv .line-called .line-sign{color:white;background:#03705b}
+ .lv .line-called strong,.lv .line-called .line-time{color:var(--lv-good)}
+ .lv .line-time{font-weight:750;white-space:nowrap;font-variant-numeric:tabular-nums}
+ .lv .line-actions{gap:8px;flex-wrap:wrap}
+ .lv .line-compact{padding:10px 12px;margin:7px 0}
+ .lv .line-compact .line-sign{width:38px;height:38px}
+ .lv .line-report{border-top:1px solid var(--lv-line);padding:10px 0 3px;display:grid;gap:9px}
+ .lv .line-report>div{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+ .lv .line-report>div>div{flex-wrap:nowrap;padding:10px 12px;border-radius:12px;background:var(--lv-soft)}
+ .lv .line-report .line-sign{width:38px;height:38px;border-radius:11px}
+ .lv .line-report>strong,.lv .line-join strong{gap:7px}
+ .lv .line-report>strong svg,.lv .line-join strong svg{color:var(--lv-red)}
+ .lv .line-actions button,.lv .line-join button{min-height:44px}
+ .lv .line-actions button:focus-visible,.lv .line-join button:focus-visible{outline:3px solid #659dea;outline-offset:2px}
+}
+@media screen and (max-width:620px){
+ .lv .line-card,.lv .line-join{gap:10px;padding:12px}
+ .lv .line-actions{width:100%}
+ .lv .line-actions button,.lv .line-join>button{flex:auto}
+ .lv .line-join>button{width:100%}
+}

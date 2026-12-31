@@ -1,3 +1,4 @@
+import {releaseLine,startLine} from "@/lib/line-server";
 import {DB,database} from "@/db/portable";
 import {currentUser,sameOrigin,hashToken} from "@/lib/portable-auth";
 import {z} from "zod";
@@ -90,6 +91,7 @@ export async function POST(req:Request){
        }
        const started=await client.query("INSERT INTO equipment_use(owner,id,machine_id,student_id,started,ended,day,payload) VALUES($1,$2,$3,$4,$5,NULL,$6,$7) ON CONFLICT DO NOTHING",[s.owner,uid,machine.id,st.id,now,attendanceDay,JSON.stringify(payload)]);
        if(!started.rowCount)throw Error("unavailable");
+       await startLine(client,s.owner,machine.id,st.id);
        await client.query("INSERT INTO gym_entries(owner,id,payload,version) VALUES($1,$2,$3,1) ON CONFLICT DO NOTHING",[s.owner,presence.id,JSON.stringify(presence)]);
        await client.query("COMMIT");
        return respond({ok:true,id:uid});
@@ -173,6 +175,7 @@ export async function POST(req:Request){
            const ended=await client.query("UPDATE equipment_use SET ended=$1,payload=$2 WHERE owner=$3 AND id=$4 AND student_id=$5 AND ended IS NULL",
             [now,JSON.stringify({source:meta.source,planId,exerciseId,exercise:item.name,sets:item.sets,reps:item.reps,kg:item.kg}),s.owner,usageId,st.id]);
            if(!ended.rowCount)throw Error("changed");
+           await releaseLine(client,s.owner,usage.machine_id);
          }
        }
        const params=[s.owner,session.id,JSON.stringify(session)];
@@ -203,6 +206,7 @@ export async function POST(req:Request){
        await client.query("BEGIN")
        const result=await client.query("UPDATE equipment_use SET ended=$1,payload=$2 WHERE owner=$3 AND id=$4 AND student_id=$5 AND ended IS NULL",[now,JSON.stringify({source:u.source,exercise:exercise?.name||v.exercise,sets:v.sets,reps:v.reps,kg:v.kg,cancelled:!!v.cancel}),s.owner,u.id,st.id])
        if(!result.rowCount)throw Error("conflict")
+       await releaseLine(client,s.owner,u.machineId);
        if(!v.cancel&&plan&&exercise){
          const session=sessionFor(plan,u.day,data.filter((r):r is Machine=>r.kind==="machine"))
          const existing=await client.query("SELECT payload FROM gym_entries WHERE owner=$1 AND id=$2 FOR UPDATE",[s.owner,session.id])

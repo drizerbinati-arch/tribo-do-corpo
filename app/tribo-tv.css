@@ -221,3 +221,6 @@ html[data-tribo=dark] .st-tv-settings .st-card:nth-child(2) h3 svg{color:#65d9b4
  .air-title>div{display:flex;align-items:center;gap:.65em;color:var(--dim);font-size:.88em;white-space:nowrap;flex:none}
 }
 @container air (max-width:760px){.air-title>div>span:first-child:not(.air-count){display:none}}
+
+.air-condition:has(.air-queue){flex-wrap:wrap;gap:.3em}
+.air .air-queue{font-size:.91em;background:#384363;border-radius:1em;padding:.12em .55em;color:#f2f5ff;white-space:nowrap}

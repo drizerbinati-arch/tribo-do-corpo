@@ -81,7 +81,9 @@ try{
  check((await call(studio,close)).status===409,"impede fechamento repetido");
  await admin({...defect,kind:"preventive",due:next});dash=await admin();
  check(!dash.work[0].blocked&&dash.stations[0].status==="Disponível","agendamento sem bloqueio imediato");
+ await query("INSERT INTO live_line(owner,student,machine) VALUES('admin','s1','maq')");
  await admin({action:"block",machine:"maq",order:dash.work[0].id});
+ check(!(await query("SELECT * FROM live_line WHERE machine='maq'")).rowCount,"bloqueio de manutenção cancela a fila");
  check((await admin()).stations[0].status==="Em manutenção","início de preventiva bloqueia");
  await entry({kind:"checkin",studentId:"s1",id:"check",date:day});
  await entry({kind:"session",studentId:"s1",id:"workout",planId:"pl",date:day,items:[{...ex("a","maq"),done:true}]});
@@ -95,7 +97,11 @@ try{
  const tv=()=>call(screen,undefined,"anon",{bearer:paired.token});
  check((await call(screen,undefined,"anon")).status===401&&(await tv()).body.leaders.length===0,"tela fechada e ranking sem autorização");
  await admin({action:"consent",enabled:true,alias:"Atleta 1"},"student");
+ await entry({...machine,id:"maq2",name:"Bike 02"});
+ await query("INSERT INTO live_line(owner,student,machine) VALUES('admin','s1','maq2')");
  const shown=(await tv()).body;
+ const station=shown.stations.find(x=>x.id==="maq2");
+ check(station.waiting===1&&Object.keys(station).sort().join(",")==="area,id,name,status,waiting","TV recebe somente a contagem da fila");
  check(shown.leaders[0].alias==="Atleta 1"&&!JSON.stringify(shown).includes("Aluno A")&&!JSON.stringify(shown).includes("Oficina"),"TV sem dados privados");
  await admin({action:"consent",enabled:false,alias:""},"student");
  check((await tv()).body.leaders.length===0,"revogação de consentimento");

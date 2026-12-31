@@ -1,3 +1,4 @@
+import {publicLineCounts} from "./line-server";
 import {database} from "@/db/portable";
 import type {User} from "./portable-auth";
 import {memberStudent} from "./academy-account";
@@ -51,13 +52,14 @@ export async function missions(u:User):Promise<Missions>{
 }
 export async function screenData(owner:string,settings:{notice:string;promo:string;show_map:boolean}):Promise<Broadcast>{
  const db=database(),{day,minute}=academyClock();
- const [map,classes,records,permissions]=await Promise.all([
+ const [map,classes,records,permissions,counts]=await Promise.all([
   floor(owner),
   db.query(`SELECT name,day::text,start_min AS start FROM suite_classes WHERE owner=$1 AND status='open' AND (day>$2 OR (day=$2 AND start_min>=$3)) ORDER BY day,start_min LIMIT 4`,[owner,day,minute]),
   db.query("SELECT payload FROM club_records WHERE owner=$1 AND payload::jsonb->>'kind' IN ('challenge','settings','offer','subscription')",[owner]),
   db.query(`SELECT c.student_id,c.alias FROM studio_consent c JOIN auth_users u ON u.id=c.user_id AND u.role='student'
     JOIN club_members m ON m.owner=c.owner AND m.student_id=c.student_id AND m.enabled=1 AND m.email=u.email
-    WHERE c.owner=$1 AND c.enabled`,[owner])
+    WHERE c.owner=$1 AND c.enabled`,[owner]),
+  publicLineCounts(db,owner)
  ]);
  const club=records.rows.map(r=>JSON.parse(r.payload) as ClubRecord);
  const challenges=club.flatMap(r=>r.kind==="challenge"&&r.active&&r.start<=day&&r.end>=day?[{title:r.name,metric:r.metric,target:r.target,end:r.end}]:[]).slice(0,4);
@@ -75,6 +77,6 @@ export async function screenData(owner:string,settings:{notice:string;promo:stri
   for(const r of ranks)if(r.points>0&&aliases.has(r.studentId)&&leaders.length<5)leaders.push({alias:aliases.get(r.studentId)!,points:r.points});
  }
  let portal="";try{const link=new URL(process.env.APP_URL||"");if(link.protocol==="https:")portal=link.origin+"/aluno"}catch{}
- const stations=map.stations.map(({id,name,area,status})=>({id,name,area,status}));
+ const stations=map.stations.map(({id,name,area,status})=>({id,name,area,status,waiting:status==="Disponível"?(counts.get(id)??0):0}));
  return {day,stamp:Date.now(),portal,notice:settings.notice,promo:settings.promo,leaders,classes:classes.rows,challenges,stations,busy:map.busy,plan:settings.show_map?map.plan:null};
 }

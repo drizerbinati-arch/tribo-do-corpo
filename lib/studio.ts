@@ -8,7 +8,7 @@ export type Heat={id:string;starts:number;ms:number;complete:number;duration:num
 export type TimeLog={machine_id:string;started:string|number;ended:string|number|null;cancelled?:boolean};
 export type Sign={enabled:boolean;notice:string;promo:string;map:boolean;version:number};
 export type Studio={day:string;days:number;from:string;plan:Floor|null;busy:string[];stations:Device[];heat:Heat[];work:Service[];sign:Sign;canPair:boolean};
-export type Broadcast={day:string;stamp:number;plan:Floor|null;busy:string[];stations:Station[];notice:string;promo:string;leaders:{alias:string;points:number}[];classes:{name:string;day:string;start:number}[];challenges:{title:string;metric:string;target:number;end:string}[];portal:string};
+export type Broadcast={day:string;stamp:number;plan:Floor|null;busy:string[];stations:(Station&{waiting?:number})[];notice:string;promo:string;leaders:{alias:string;points:number}[];classes:{name:string;day:string;start:number}[];challenges:{title:string;metric:string;target:number;end:string}[];portal:string};
 export const emptyHeat=(id:string):Heat=>({id,starts:0,ms:0,complete:0,duration:0,hour:Array(24).fill(0)});
 // Split clipped usage at hourly boundaries. Operational dates follow São Paulo (UTC-3).
 export function heatReport(ids:string[],uses:TimeLog[],start:number,now:number){

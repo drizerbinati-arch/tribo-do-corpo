@@ -1,3 +1,4 @@
+import {cleanLine,joinLine,leaveLine,lines} from "@/lib/line-server";
 import {randomUUID} from "node:crypto";
 import {z} from "zod";
 import {database} from "@/db/portable";
@@ -9,7 +10,8 @@ import type {Ticket} from "@/lib/live";
 const machine=z.string().min(1).max(160),setting=z.string().trim().max(32);
 const schema=z.union([
  z.object({action:z.literal("fit"),machine,settings:z.object({seat:setting,backrest:setting,height:setting}).strict()}).strict(),
- z.object({action:z.enum(["help","share","watch"]),machine}).strict(),
+ z.object({action:z.enum(["help","share","watch","join"]),machine}).strict(),
+ z.object({action:z.literal("leave"),ticket:z.string().regex(/^\d{1,19}$/)}).strict(),
  z.object({action:z.enum(["take","done","accept","decline","dismiss"]),id:z.string().uuid()}).strict()
 ]);
 function fail(err:unknown){
@@ -44,7 +46,7 @@ export async function GET(req:Request){
    ...(!s?{student:r.person,mine:r.actor===user.id}:{incoming:r.student!==s})
   }));
   const fits=s?(await db.query("SELECT machine,seat,backrest,height FROM live_fit WHERE owner=$1 AND student=$2",[o,s])).rows:[];
-  return answer({requests,fits});
+  return answer({requests,fits,lines:await lines(db,o,s)});
  }catch(e){return fail(e)}
 }
 export async function POST(req:Request){
@@ -59,7 +61,11 @@ export async function POST(req:Request){
   if(!await activeSession(c,req,u))throw new Reject("Sessão expirada.",401);
   const s=await studentOf(c,u);
   await c.query("DELETE FROM live_request WHERE owner=$1 AND expires<=now()",[o]);
-  if("machine" in b){
+  if(b.action==="leave"){
+   if(!s)throw new Reject("Acesso restrito.",403);
+   await cleanLine(c,o);
+   if(!await leaveLine(c,o,s,b.ticket))throw new Reject("Esta fila já foi atualizada.");
+  }else if("machine" in b){
    if(!s)throw new Reject("Somente o aluno pode enviar pedidos.",403);
    const m=(await c.query("SELECT payload::jsonb->>'status' AS status FROM gym_entries WHERE owner=$1 AND id=$2 AND payload::jsonb->>'kind'='machine' FOR SHARE",[o,b.machine])).rows[0];
    if(!m)throw new Reject("Aparelho não encontrado.",404);
@@ -79,14 +85,19 @@ export async function POST(req:Request){
      if(plan?.state==="Pausado"||plan?.access==="false")throw new Reject("Aparelhos conectados indisponíveis neste plano.",403);
     }
     if(b.action!=="help"&&m.status!=="Disponível")throw new Reject("Aparelho indisponível.");
-    const existing=(await c.query("SELECT kind,state,usage_id FROM live_request WHERE owner=$1 AND student=$2 AND machine=$3",[o,s,b.machine])).rows[0];
-    if(existing?.usage_id===usage.id&&existing.state!=="done"&&!(existing.kind==="watch"&&b.action==="share"))throw new Reject("Já existe um pedido para este aparelho.");
-    const count=await c.query("SELECT id FROM live_request WHERE owner=$1 AND student=$2 AND kind<>'help'",[o,s]);
-    if(!existing&&b.action!=="help"&&count.rows.length>=4)throw new Reject("Encerre um dos quatro avisos ativos.");
-    await c.query(`INSERT INTO live_request(owner,id,student,machine,usage_id,kind,expires)
-     VALUES($1,$2,$3,$4,$5,$6,now()+interval '30 minutes')
-     ON CONFLICT(owner,student,machine) DO UPDATE SET id=excluded.id,usage_id=excluded.usage_id,kind=excluded.kind,
-     state='pending',created=now(),actor=NULL,expires=excluded.expires`,[o,randomUUID(),s,b.machine,usage.id,b.action]);
+    if(b.action==="join"){
+     await cleanLine(c,o);
+     if(!await joinLine(c,o,s,b.machine))throw new Reject("Você já está em uma fila. Saia dela antes de entrar em outra.");
+    }else{
+     const existing=(await c.query("SELECT kind,state,usage_id FROM live_request WHERE owner=$1 AND student=$2 AND machine=$3",[o,s,b.machine])).rows[0];
+     if(existing?.usage_id===usage.id&&existing.state!=="done"&&!(existing.kind==="watch"&&b.action==="share"))throw new Reject("Já existe um pedido para este aparelho.");
+     const count=await c.query("SELECT id FROM live_request WHERE owner=$1 AND student=$2 AND kind<>'help'",[o,s]);
+     if(!existing&&b.action!=="help"&&count.rows.length>=4)throw new Reject("Encerre um dos quatro avisos ativos.");
+     await c.query(`INSERT INTO live_request(owner,id,student,machine,usage_id,kind,expires)
+      VALUES($1,$2,$3,$4,$5,$6,now()+interval '30 minutes')
+      ON CONFLICT(owner,student,machine) DO UPDATE SET id=excluded.id,usage_id=excluded.usage_id,kind=excluded.kind,
+      state='pending',created=now(),actor=NULL,expires=excluded.expires`,[o,randomUUID(),s,b.machine,usage.id,b.action]);
+    }
    }
   }else{
    const t=(await c.query(`SELECT t.*,e.student_id AS occupant,e.ended FROM live_request t
