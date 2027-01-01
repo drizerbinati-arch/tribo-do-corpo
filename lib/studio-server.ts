@@ -15,7 +15,7 @@ export async function floor(owner:string){
  const q=database();
  const [rooms,devices,busy]=await Promise.all([
   q.query<{plan:Floor}>("SELECT plan FROM gym_floor_maps WHERE owner=$1",[owner]),
-  q.query<Station&{nextCheck:string}>("SELECT id,payload::jsonb->>'name' AS name,payload::jsonb->>'area' AS area,payload::jsonb->>'nextCheck' AS \"nextCheck\",payload::jsonb->>'status' AS status FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='machine' ORDER BY name,id",[owner]),
+  q.query<Station&{nextCheck:string}>("SELECT id,payload::jsonb->>'name' AS name,payload::jsonb->>'area' AS area,payload::jsonb->>'icon' AS icon,payload::jsonb->>'nextCheck' AS \"nextCheck\",payload::jsonb->>'status' AS status FROM gym_entries WHERE owner=$1 AND payload::jsonb->>'kind'='machine' ORDER BY name,id",[owner]),
   q.query("SELECT machine_id FROM equipment_use WHERE owner=$1 AND ended IS NULL",[owner])
  ]);
  return {plan:rooms.rows[0]?.plan??null,stations:devices.rows,busy:busy.rows.map(r=>r.machine_id as string)};
@@ -77,6 +77,6 @@ export async function screenData(owner:string,settings:{notice:string;promo:stri
   for(const r of ranks)if(r.points>0&&aliases.has(r.studentId)&&leaders.length<5)leaders.push({alias:aliases.get(r.studentId)!,points:r.points});
  }
  let portal="";try{const link=new URL(process.env.APP_URL||"");if(link.protocol==="https:")portal=link.origin+"/aluno"}catch{}
- const stations=map.stations.map(({id,name,area,status})=>({id,name,area,status,waiting:status==="Disponível"?(counts.get(id)??0):0}));
+ const stations=map.stations.map(({id,name,area,icon,status})=>({id,name,area,...(icon?{icon}:{}),status,waiting:status==="Disponível"?(counts.get(id)??0):0}));
  return {day,stamp:Date.now(),portal,theme:settings.theme??"dark",notice:settings.notice,promo:settings.promo,leaders,classes:classes.rows,challenges,stations,busy:map.busy,plan:settings.show_map?map.plan:null};
 }

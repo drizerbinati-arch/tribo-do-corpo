@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {useSyncExternalStore,useEffect,useMemo,useRef,useState,type ReactNode} from "react";
 import {Sun,Moon,Monitor,ArrowLeft,ArrowRight,CalendarDays,Check,CircleUserRound,Clock3,Dumbbell,Flame,Maximize,Medal,Megaphone,Minimize,MonitorPlay,Pause,Play,Radio,RefreshCw,ScanLine,Trophy,Unplug,Users,WifiOff,Wrench} from "lucide-react";
 import QRCode from "qrcode";
@@ -52,7 +53,7 @@ function Equipment({d,turn,pages}:{d:Broadcast;turn:number;pages:ReturnType<type
     {room&&<TVMap room={room} rows={rows} occupied={occupied} offset={offset}/>}
     <div className="air-list" data-count={rows.length}>
     {rows.map((m,i)=><div key={m.id} className="air-device">
-     {room?<span className={"air-index "+status(m,occupied)}>{i+offset+1}</span>:<MachineMark shape={preset(m)[0]}/>}
+     {room?<span className={"air-index "+status(m,occupied)}>{i+offset+1}</span>:<Apparatus m={m}/>}
      <div><b title={m.name}>{m.name}</b><Status machine={m} occupied={occupied}/></div>
     </div>)}
     </div>

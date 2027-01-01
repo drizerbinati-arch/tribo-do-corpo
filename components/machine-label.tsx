@@ -1,10 +1,12 @@
 "use client";
+import {glyphUrl} from "@/lib/apparatus";
 import {useEffect,useRef,useState} from "react";
 import {Radio,Copy,Download,ScanLine,X} from "lucide-react";
 import type {Machine} from "../lib/gym";
 import {machineURL,nfcReader,readNfc,stationCode,stationId} from "../lib/machine-access";
 
-async function labelGraphic(url:string,name:string,code:string){
+async function labelGraphic(url:string,machine:Machine,code:string){
+ const name=machine.name;
  const q=await import("qrcode");
  const qr=document.createElement("canvas");
  await q.default.toCanvas(qr,url,{width:690,margin:4,errorCorrectionLevel:"Q",color:{dark:"#0b1727",light:"#ffffff"}});
@@ -15,7 +17,9 @@ async function labelGraphic(url:string,name:string,code:string){
  ctx.fillStyle="#c52338";ctx.fillRect(0,163,1000,10);
  ctx.fillStyle="#fff";ctx.textAlign="center";ctx.font="italic bold 65px Arial, sans-serif";ctx.fillText("TRIBO DO CORPO",500,93);
  ctx.font="bold 27px Arial, sans-serif";ctx.fillText("A C A D E M I A",500,134);
- ctx.fillStyle="#172336";ctx.font="bold 60px Arial, sans-serif";ctx.fillText(name,500,263,920);
+ ctx.fillStyle="#172336";ctx.font="bold 60px Arial, sans-serif";const icon=new Image();icon.src=glyphUrl(machine);
+ try{await icon.decode();ctx.drawImage(icon,42,177,110,110);ctx.fillText(name,554,256,775)}
+ catch{ctx.fillText(name,500,263,920)}
  ctx.drawImage(qr,155,288);
  ctx.fillStyle="#b61d30";ctx.font="bold 46px Arial, sans-serif";ctx.fillText("Leia o QR ou aproxime o celular",500,1030,930);
  ctx.fillStyle="#46566c";ctx.font="34px Arial, sans-serif";ctx.fillText("Confirme o aparelho e inicie seu treino.",500,1090,920);
@@ -42,7 +46,7 @@ export function Label({machine,origin}:{machine:Machine;origin?:string}){
    try{
      const url=machineURL(machine.id,origin||location.origin);
      if(new URL(url).protocol!=="https:"){notify("Configure APP_URL com o domínio HTTPS da academia antes de gerar as etiquetas.");return}
-     const img=await labelGraphic(url,machine.name,code);
+     const img=await labelGraphic(url,machine,code);
      if(gen.current===id){set({...img,url});notify("")}
    }catch{if(gen.current===id)notify("Falha ao preparar a etiqueta. Feche e tente novamente.")}
  }

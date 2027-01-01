@@ -162,6 +162,7 @@ export function settingText(x:Setting){
  return x.part+" "+(x.unit==="posição"?"nº ":"")+numPT(x.value)+(x.unit==="posição"?"":x.unit==="°"?"°":" cm");
 }
 const machine = z.object({
+  icon:z.enum(["esteira", "spinning", "reclinada", "eliptico", "bike", "escada", "remo", "hack", "leg-horizontal", "leg", "flexora-mesa", "flexora", "extensora", "adutora", "abdutora", "panturrilha", "gluteo", "smith", "rack", "inclinado", "supino", "banco", "scott", "peck", "peito", "ombros", "cross", "remada", "puxada", "polia", "barra-fixa", "abdominal", "halter", "anilha", "kettlebell", "colchonete", "estacao"]).optional(),
   imageKey:z.string().uuid().optional(),
   specs:specsSchema.optional(),
   kind: z.literal("machine"),

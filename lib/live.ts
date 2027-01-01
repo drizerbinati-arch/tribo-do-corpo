@@ -2,7 +2,7 @@ import type {Setting} from "./gym";
 export type Fit={positions?:Setting[];seat:string;backrest:string;height:string};
 export type Kind="help"|"share"|"watch";
 export type Ticket={
- id:string;machine:string;name:string;area:string;kind:Kind;created:string;
+ id:string;machine:string;name:string;area:string;icon?:string;kind:Kind;created:string;
  state:"pending"|"taken"|"accepted"|"declined"|"done"|"free"|"ended"|"blocked";
  student?:string;mine?:boolean;incoming?:boolean;
 };

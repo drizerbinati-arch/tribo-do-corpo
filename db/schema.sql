@@ -650,3 +650,55 @@ CREATE TABLE IF NOT EXISTS catalog_photos (
  owner text NOT NULL REFERENCES auth_users(id), category text NOT NULL CHECK(category IN ('machine','product')),
  item text NOT NULL, revision uuid NOT NULL UNIQUE, image bytea NOT NULL, PRIMARY KEY(owner,category,item)
 );
+
+-- Loja 2.0. Saldo dos lotes faz parte do estoque existente, não se soma a ele.
+ALTER TABLE suite_products ADD COLUMN IF NOT EXISTS category text NOT NULL DEFAULT 'Geral';
+ALTER TABLE suite_products ADD COLUMN IF NOT EXISTS cost integer NOT NULL DEFAULT 0;
+ALTER TABLE suite_products ADD COLUMN IF NOT EXISTS promo integer NOT NULL DEFAULT 0;
+ALTER TABLE suite_products ADD COLUMN IF NOT EXISTS reward_cost integer NOT NULL DEFAULT 0;
+ALTER TABLE suite_products ADD COLUMN IF NOT EXISTS vendor text;
+CREATE TABLE IF NOT EXISTS store_rules(
+ owner text PRIMARY KEY REFERENCES auth_users(id), rules jsonb NOT NULL, version int NOT NULL DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS store_limits(
+ owner text NOT NULL, student_id text NOT NULL, credit int NOT NULL CHECK(credit>=0),
+ changed_by text NOT NULL REFERENCES auth_users(id), changed_at timestamptz DEFAULT now(),
+ PRIMARY KEY(owner,student_id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS store_favorites(
+ owner text NOT NULL, student_id text NOT NULL, product uuid NOT NULL,
+ PRIMARY KEY(owner,student_id,product), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id) ON DELETE CASCADE,
+ FOREIGN KEY(owner,product) REFERENCES suite_products(owner,id) ON DELETE CASCADE
+);
+CREATE TABLE IF NOT EXISTS store_lots(
+ owner text NOT NULL, product uuid NOT NULL, code text NOT NULL, qty int NOT NULL CHECK(qty>=0), expires date NOT NULL,
+ PRIMARY KEY(owner,product,code), FOREIGN KEY(owner,product) REFERENCES suite_products(owner,id)
+);
+CREATE TABLE IF NOT EXISTS store_shifts(
+ owner text NOT NULL, id uuid NOT NULL, actor text NOT NULL REFERENCES auth_users(id),
+ opened timestamptz NOT NULL DEFAULT now(), closed timestamptz, opening int NOT NULL, counted int, expected bigint,
+ PRIMARY KEY(owner,id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS store_open_shift ON store_shifts(owner,actor) WHERE closed IS NULL;
+CREATE TABLE IF NOT EXISTS store_orders(
+ owner text NOT NULL REFERENCES auth_users(id), id uuid NOT NULL, actor text NOT NULL REFERENCES auth_users(id),
+ student_id text, unit_id uuid, channel text NOT NULL CHECK(channel IN ('pix','pickup','counter','tab')),
+ stage text NOT NULL CHECK(stage IN ('pending','open','paid','ready','done','cancelled','returned')),
+ created_at timestamptz NOT NULL DEFAULT now(), day date NOT NULL, paid date, delivered timestamptz,
+ items jsonb NOT NULL, allocations jsonb NOT NULL, total int NOT NULL CHECK(total>=0), discount int NOT NULL, cost bigint NOT NULL,
+ spent int NOT NULL, earned int NOT NULL, coupon text, pix text, reason text, tender jsonb, cashier text, payment_group uuid,
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,student_id) REFERENCES gym_entries(owner,id), FOREIGN KEY(owner,unit_id) REFERENCES suite_units(owner,id)
+);
+CREATE INDEX IF NOT EXISTS store_account ON store_orders(owner,student_id,stage,created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS store_birthday ON store_orders(owner,student_id,coupon) WHERE stage NOT IN ('cancelled','returned');
+CREATE TABLE IF NOT EXISTS store_tenders(
+ owner text NOT NULL, id uuid NOT NULL, payment_group uuid NOT NULL, shift_id uuid NOT NULL, finance_id text NOT NULL,
+ method text NOT NULL, amount int NOT NULL CHECK(amount<>0), reference text, day date NOT NULL,
+ PRIMARY KEY(owner,id), FOREIGN KEY(owner,shift_id) REFERENCES store_shifts(owner,id), FOREIGN KEY(owner,finance_id) REFERENCES finance_entries(owner,id),
+ UNIQUE(owner,reference)
+);
+CREATE INDEX IF NOT EXISTS store_tender_shift ON store_tenders(owner,shift_id);
+CREATE TABLE IF NOT EXISTS store_operations(
+ owner text NOT NULL, id uuid NOT NULL, actor text NOT NULL REFERENCES auth_users(id), action text NOT NULL, target text,
+ digest text NOT NULL, created_at timestamptz NOT NULL DEFAULT now(), PRIMARY KEY(owner,id)
+);

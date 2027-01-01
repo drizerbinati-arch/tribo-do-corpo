@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {TriboArt,MachineMark} from "./tribo-art";
 import {useEffect,useCallback,useRef,useState,type FormEvent,type ReactNode} from "react";
 import {Sun,Moon,Monitor,Megaphone,Activity,AlertTriangle,ArrowRight,BarChart3,CalendarDays,Camera,Check,ChevronLeft,ChevronRight,Clock3,Copy,Dumbbell,ExternalLink,Flame,History,MapPin,MonitorPlay,Maximize2,Plus,RefreshCw,Search,Settings2,ShieldCheck,Timer,Trash2,Wrench,X} from "lucide-react";
@@ -53,7 +54,7 @@ function HeatPanel({data:d,days,selectDays,goMap}:{data:Studio;days:number;selec
   <div className="st-card st-demand"><h3><BarChart3/>Demanda</h3>
    <label className="st-search"><Search/><input type="search" aria-label="Buscar aparelho" placeholder="Aparelho ou área" value={filter} onChange={e=>search(e.target.value)}/></label>
    <div className="st-segments">{["Tempo","Usos","Ociosos"].map(a=><button key={a} aria-pressed={mode===a} onClick={()=>sort(a)}>{a}</button>)}</div>
-   <div className="st-device-list">{list.map(h=><button key={h.id} aria-pressed={h.id===picked} onClick={()=>select(picked===h.id?"":h.id)}><MachineMark shape={assigned(h.id)?.items.find(x=>x.machine===h.id)?.shape??preset(stations.get(h.id)!)[0]}/><span><b>{name(h.id)}</b><small>{h.starts} usos · {h.complete?elapsed(h.duration/h.complete)+" em média":"sem média"}</small></span><strong>{elapsed(h.ms)}</strong><i><i style={{background:ramp[intensity(h.ms/max)],width:100*h.ms/max+"%"}}/></i></button>)}{!list.length&&<p>Nenhum aparelho encontrado.</p>}</div>
+   <div className="st-device-list">{list.map(h=><button key={h.id} aria-pressed={h.id===picked} onClick={()=>select(picked===h.id?"":h.id)}><Apparatus m={stations.get(h.id)??{name:name(h.id)}}/><span><b>{name(h.id)}</b><small>{h.starts} usos · {h.complete?elapsed(h.duration/h.complete)+" em média":"sem média"}</small></span><strong>{elapsed(h.ms)}</strong><i><i style={{background:ramp[intensity(h.ms/max)],width:100*h.ms/max+"%"}}/></i></button>)}{!list.length&&<p>Nenhum aparelho encontrado.</p>}</div>
   </div>
  </div>
  <div className="st-card"><div className="st-row"><div><h3><Activity/>Uso por horário</h3><p>{picked?name(picked):"Todos os aparelhos"} · Horário de Brasília</p></div>{picked&&<button onClick={()=>select("")}>Ver todos<X/></button>}</div>
@@ -128,7 +129,7 @@ function Maintenance({data:d,write,loading}:Context){
  <label className="st-search"><Search/><input type="search" placeholder="Buscar nome ou área" aria-label="Buscar equipamento" value={filter} onChange={e=>search(e.target.value)}/></label>
  <div className="st-segments">{["Todos","Atenção","Agendados"].map(a=><button key={a} aria-pressed={mode===a} onClick={()=>{view(a);focus("")}}>{a}</button>)}</div>
  {day&&<button onClick={()=>focus("")}>{dateText(day)}<X/></button>}
- <div className="st-device-list">{list.map(k=><button key={k.id} aria-pressed={k===m} onClick={()=>chooseMachine(k.id)}><MachineMark shape={preset(k)[0]}/><span><b>{k.name}</b><small>{clockDue(k)?"Limite de horas atingido":dueFor(k,d.work)?"Revisão "+dateText(dueFor(k,d.work)):k.area}</small></span>{attention(k)?<AlertTriangle/>:<ChevronRight/>}</button>)}{!list.length&&<p>Nenhum aparelho neste filtro.</p>}</div>
+ <div className="st-device-list">{list.map(k=><button key={k.id} aria-pressed={k===m} onClick={()=>chooseMachine(k.id)}><Apparatus m={k}/><span><b>{k.name}</b><small>{clockDue(k)?"Limite de horas atingido":dueFor(k,d.work)?"Revisão "+dateText(dueFor(k,d.work)):k.area}</small></span>{attention(k)?<AlertTriangle/>:<ChevronRight/>}</button>)}{!list.length&&<p>Nenhum aparelho neste filtro.</p>}</div>
  </div>
  {m?<div className="st-card st-machine">
  <div className="st-row"><div><small>{m.area}</small><h3>{m.name}</h3></div><span className={"st-pill "+(m.status==="Disponível"?"green":"amber")}>{m.status}</span></div>

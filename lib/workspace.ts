@@ -48,7 +48,7 @@ export function liveAgenda(list:Appointment[],day:string,minute:number,professio
 
 // Um aparelho pode constar em mais de um exercício. A prévia usa o primeiro pendente.
 export function machineDirectory(
-  machines:Pick<Machine,"id"|"name"|"area"|"status"|"imageKey">[],
+  machines:Pick<Machine,"id"|"name"|"area"|"status"|"icon"|"imageKey">[],
   occupied:string[],plan:Plan|undefined,session:Session|undefined,
   search:string,free:boolean,onlyPlan:boolean
 ){

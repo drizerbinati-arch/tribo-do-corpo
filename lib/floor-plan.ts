@@ -1,5 +1,5 @@
 // All dimensions and positions are in metres. Device coordinates refer to the footprint centre.
-export type Station={specs?:{width?:number;depth?:number;height?:number};id:string;name:string;area:string;status:"Disponível"|"Em revisão"|"Em manutenção"};
+export type Station={icon?:string;specs?:{width?:number;depth?:number;height?:number};id:string;name:string;area:string;status:"Disponível"|"Em revisão"|"Em manutenção"};
 export const silhouettes=["press","bench","cable","bike","treadmill","rack","row","station"] as const;
 export type Silhouette=typeof silhouettes[number];
 export const shapeLabels:Record<Silhouette,string>={press:"Leg press",bench:"Banco / supino",cable:"Polia",bike:"Bicicleta",treadmill:"Esteira",rack:"Halteres",row:"Remada",station:"Máquina"};

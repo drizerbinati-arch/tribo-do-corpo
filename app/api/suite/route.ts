@@ -46,7 +46,7 @@ async function insights(c:Q,o:string,from:string,to:string,unitName:string|null)
  const finance=await one(c,`SELECT COALESCE(SUM(CASE WHEN direction='income' THEN amount_cents ELSE 0 END),0)::bigint AS income,COALESCE(SUM(CASE WHEN direction='expense' THEN amount_cents ELSE 0 END),0)::bigint AS expense FROM finance_entries WHERE owner=$1 AND NOT cancelled AND settled_on BETWEEN $2::date AND $3::date`,[o,from,to]);
  const lead=await one(c,`SELECT COUNT(*)::int AS total,COUNT(*) FILTER (WHERE stage='won')::int AS won FROM suite_leads WHERE owner=$1 AND created_at>=($2::date::timestamp AT TIME ZONE 'America/Sao_Paulo') AND created_at<(($3::date+1)::timestamp AT TIME ZONE 'America/Sao_Paulo') AND ($4::text IS NULL OR unit_id IN (SELECT id FROM suite_units WHERE owner=$1 AND name=$4))`,[o,from,to,unitName]);
  const visits=await one(c,`SELECT COUNT(*) FILTER (WHERE exited_at IS NULL)::int AS inside FROM access_visits WHERE owner=$1 AND student_id=ANY($2::text[])`,[o,ids]);
- const sales=await one(c,`SELECT COALESCE(SUM(total_cents),0)::bigint AS cents,COUNT(*)::int AS count FROM suite_sales WHERE owner=$1 AND day BETWEEN $2::date AND $3::date AND ($4::text IS NULL OR unit_id IN (SELECT id FROM suite_units WHERE owner=$1 AND name=$4))`,[o,from,to,unitName]);
+ const sales=await one(c,`SELECT COALESCE(SUM(total_cents),0)::bigint AS cents,COUNT(*)::int AS count FROM (SELECT owner,total_cents,day,unit_id FROM suite_sales UNION ALL SELECT owner,total,paid,unit_id FROM store_orders WHERE stage IN ('paid','ready','done') AND total>0) history WHERE owner=$1 AND day BETWEEN $2::date AND $3::date AND ($4::text IS NULL OR unit_id IN (SELECT id FROM suite_units WHERE owner=$1 AND name=$4))`,[o,from,to,unitName]);
  return {total:selected.length,active:selected.filter(s=>s.membership?.status==="Ativo"&&s.membership?.due>=today()).length,atRisk:selected.filter(s=>s.risk.startsWith("Ausência")).length,attendance,receipts,finance,lead,visits,sales};
 }
 async function backupStatus(){
@@ -179,12 +179,13 @@ export async function POST(req:Request){
   }else if(v.action==="productCreate")await c.query("INSERT INTO suite_products(owner,id,sku,name,price_cents,min_stock) VALUES($1,$2,$3,$4,$5,$6)",[o,v.id,v.sku.toUpperCase(),v.name,v.priceCents,v.minStock]);
   else if(v.action==="productEdit"){if(!(await c.query("UPDATE suite_products SET name=$3,price_cents=$4,min_stock=$5,active=$6,version=version+1 WHERE owner=$1 AND id=$2 AND version=$7",[o,v.id,v.name,v.priceCents,v.minStock,v.active,v.version])).rowCount)reject("Produto alterado.");
   }else if(v.action==="stock"){
-   if(!(await c.query("UPDATE suite_products SET stock=stock+$3,version=version+1 WHERE owner=$1 AND id=$2 AND stock+$3 BETWEEN 0 AND 1000000",[o,v.productId,v.quantity])).rowCount)reject("Saldo insuficiente ou produto inexistente.");
+   if(!(await c.query("UPDATE suite_products SET stock=stock+$3,version=version+1 WHERE owner=$1 AND id=$2 AND stock+$3 BETWEEN COALESCE((SELECT SUM(qty) FROM store_lots WHERE owner=$1 AND product=$2),0) AND 1000000",[o,v.productId,v.quantity])).rowCount)reject("Saldo insuficiente ou produto inexistente.");
    await c.query("INSERT INTO suite_stock(owner,id,product_id,quantity,reason,actor_id) VALUES($1,$2,$3,$4,$5,$6)",[o,v.id,v.productId,v.quantity,v.reason,u.id]);
   }else if(v.action==="sale"){
    const prior=await one(c,"SELECT product_id::text,quantity,unit_cents,method,student_id,unit_id::text FROM suite_sales WHERE owner=$1 AND id=$2",[o,v.id]);
    if(prior){if(prior.product_id!==v.productId||prior.quantity!==v.quantity||prior.unit_cents!==v.priceCents||prior.method!==v.method||prior.student_id!==v.studentId||prior.unit_id!==v.unitId)reject("Referência da venda já utilizada.");await c.query("COMMIT");return json({ok:true,replayed:true})}
    if(v.studentId)await validStudent(c,o,v.studentId);await validUnit(c,o,v.unitId);
+   if(await one(c,"SELECT 1 FROM store_lots WHERE owner=$1 AND product=$2 AND qty>0",[o,v.productId]))reject("Use o novo PDV para vendas por lote.");
    const item=await one(c,"SELECT name,price_cents,stock,active FROM suite_products WHERE owner=$1 AND id=$2 FOR UPDATE",[o,v.productId]);
    if(!item?.active||item.price_cents!==v.priceCents||item.stock<v.quantity)reject("Preço, disponibilidade ou estoque mudou. Atualize.");
    const total=item.price_cents*v.quantity;if(total>100000000)reject("Valor de venda excede o limite.");

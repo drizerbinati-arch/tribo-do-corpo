@@ -1,3 +1,4 @@
+import {Apparatus} from "@/components/apparatus";
 import {useId} from "react";
 import type {Room, Station} from "@/lib/floor-plan";
 import {status} from "@/lib/tv";
@@ -23,7 +24,7 @@ export function TVMap({room,rows,occupied,offset}:{room:Room;rows:Station[];occu
         <rect x={-p.w/2} y={-p.h/2} width={p.w} height={p.h} rx={machine?unit*.14:0}
           className={machine?"air-base":undefined} fill={machine?"#2b384a":p.kind==="wall"||p.kind==="column"?"#8a9aae":p.kind==="door"?"#bcd9ff":p.kind==="zone"?p.color:"#515f70"}
           fillOpacity={p.kind==="zone"?.22:p.kind==="aisle"?.34:1} stroke={m?"currentColor":"none"} strokeWidth={unit*.06}/>
-        {machine&&<g opacity={m ? .95 : .6} transform={'translate('+-p.w/2+' '+-p.h/2+') scale('+p.w/48+' '+p.h/48+')'}><MachineMark inline shape={p.shape}/></g>}
+        {machine&&<g opacity={m ? .95 : .6} transform={'translate('+-p.w/2+' '+-p.h/2+') scale('+p.w/48+' '+p.h/48+')'}>{m?<Apparatus inline m={m}/>:<MachineMark inline shape={p.shape}/>}</g>}
       </g>
     })}
     {items.map(p=>{

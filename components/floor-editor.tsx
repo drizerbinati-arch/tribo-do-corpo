@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {ArrowRight,Check,ChevronDown,ChevronRight,Columns2,DoorOpen,Download,Dumbbell,Focus,Layers3,LockKeyhole,LockKeyholeOpen,MapPinned,MousePointer2,Move,PanelTop,Plus,Redo2,RotateCcw,RotateCw,Route,Ruler,Save,Search,Shapes,SquareDashed,Square,Trash2,TriangleAlert,Undo2,X} from "lucide-react";
 import {angleOf,analyze,clampToRoom,colors,eqName,fixtures,initialRoom,inRoom,makePiece,place,qty,round,shapeLabels,silhouettes,startFloor,type Floor,type Piece,type Point,type Room,type Snapshot,type Station} from "@/lib/floor-plan";
@@ -180,7 +181,7 @@ export function FloorEditor({initial,editor,stations,busy,save,onNew,onSelect,gu
    <div className="fl-list">
    {results.map(m=>{const loc=positions.get(m.id);return <button key={m.id} type="button" draggable={editor&&!loc} onDragStart={e=>e.dataTransfer.setData("application/x-tribo","m:"+m.id)} onClick={()=>loc?visit(loc.r,loc.item):insert("m:"+m.id)}
     aria-label={(loc?"Localizar ":"Adicionar ")+m.name} title={loc?"Localizar em "+loc.r.name:"Clique para adicionar ou arraste para o mapa"}>
-    <Thumb m={m}/><span><strong>{m.name}</strong><small>{loc?loc.r.name+" · "+status(m):m.area||"Sem setor"}</small></span>{loc?<Focus/>:<Plus/>}
+    <Apparatus m={m}/><span><strong>{m.name}</strong><small>{loc?loc.r.name+" · "+status(m):m.area||"Sem setor"}</small></span>{loc?<Focus/>:<Plus/>}
    </button>})}
    {!results.length&&<p>{search?"Nenhum aparelho encontrado.":editor?"Cadastre um aparelho para posicioná-lo aqui.":"Nenhum aparelho na planta."}</p>}
    </div>

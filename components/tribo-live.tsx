@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {rangeLabel,settingText,validSetting,type Specs} from "@/lib/gym";
 import {createContext,useCallback,useContext,useEffect,useRef,useState,type ReactNode} from "react";
 import {ListOrdered,ArrowRight,BellRing,Check,Hand,Headphones,RefreshCw,Settings2,Users,X} from "lucide-react";
@@ -210,7 +211,7 @@ export function StaffFeed({feed,admin,home,snapshot}:{feed:Feed;admin:boolean;ho
   <Fault feed={feed}/>
   {home?<LineReport feed={feed}/>:!!feed.data.lines?.length&&<details><summary>Filas de aparelhos ({feed.data.lines.length})</summary><LineReport feed={feed}/></details>}
   {requests.map(t=><div key={t.id}><div className="lv-ticket">
-   <MachineMark shape={preset({id:t.machine,name:t.name,area:t.area,status:"Disponível"})[0]}/>
+   <Apparatus m={t}/>
    <div><strong>{t.student} · {t.name}</strong><p>{t.area} · {new Date(t.created).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})} · {t.state==="pending"?"Aguardando":t.mine?"Com você":"Com a equipe"}</p><button className="lv-locate" type="button" aria-expanded={target===t.id} onClick={()=>locate(target===t.id?"":t.id)}>{target===t.id?"Ocultar planta":"Localizar no mapa"}</button></div>
    {(t.state==="pending"||t.mine||admin)&&<button type="button" disabled={sending} className="lv-accent" onClick={()=>void write({action:t.state==="pending"?"take":"done",id:t.id})}>{t.state==="pending"?"Atender":"Concluir"}</button>}
   </div>{target===t.id&&<Locate snapshot={snapshot} machine={t.machine}/>}</div>)}

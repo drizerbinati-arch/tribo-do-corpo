@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {LiveTools} from "./tribo-live";
 import {TriboArt,Medal} from "./tribo-art";
 import {useEffect,useState} from "react";
@@ -35,7 +36,7 @@ export function TrainingGuide({first,next,waiting,stations,busy,showMotion,jump,
  const motion=motionFor(next.name,machine?.name,next.movementId);
  const state=machine?(machine.id===own?"Em uso por você":machine.status!=="Disponível"?machine.status:busy.includes(machine.id)?"Em uso":"Livre"):next.machineId?"Sem cadastro":"Peso livre";
  return <section className="st st-guide">
-  <div className="st-row"><span className="st-badge"><Route/></span><div className="st-grow"><small>TRIBO SMART · {alt?"ALTERNATIVA":"PRÓXIMO EXERCÍCIO"}</small><h3>{next.name}</h3></div><span className={"st-pill "+(locked?"amber":"green")}>{state}</span></div>
+  <div className="st-row">{machine?<Apparatus m={machine}/>:<span className="st-badge"><Route/></span>}<div className="st-grow"><small>TRIBO SMART · {alt?"ALTERNATIVA":"PRÓXIMO EXERCÍCIO"}</small><h3>{next.name}</h3></div><span className={"st-pill "+(locked?"amber":"green")}>{state}</span></div>
   {waiting&&<p className="st-explain">{alt?<>Você pode adiantar este exercício com autorização do professor. <b>{first.name}</b> continua pendente.</>:"Aguarde a liberação do aparelho ou converse com o professor."}</p>}
   {waiting&&first?.machineId&&busy.includes(first.machineId)&&own!==first.machineId&&<LiveTools key={first.machineId} machine={first.machineId} busy/>}
   <div className="st-guide-data"><b>{next.sets} × {next.reps}</b><span>{kgText(next.kg)} previstos</span><span>Descanso de {next.rest}s</span></div>

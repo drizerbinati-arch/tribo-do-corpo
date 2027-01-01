@@ -31,7 +31,7 @@ export async function GET(req:Request){
   const db=database(),o=user.owner,s=await studentOf(db,user);
   // Os alunos nunca recebem identificadores ou nomes dos demais usuários.
   const rows=await db.query(`SELECT t.id,t.kind,t.machine,t.created,t.state,t.student,t.actor,
-   u.ended, m.payload::jsonb->>'name' AS name,m.payload::jsonb->>'area' AS area,
+   u.ended, m.payload::jsonb->>'name' AS name,m.payload::jsonb->>'area' AS area,m.payload::jsonb->>'icon' AS icon,
    m.payload::jsonb->>'status' AS status, p.payload::jsonb->>'name' AS person,
    EXISTS(SELECT 1 FROM equipment_use e WHERE e.owner=t.owner AND e.machine_id=t.machine AND e.ended IS NULL) AS busy
    FROM live_request t JOIN equipment_use u ON u.owner=t.owner AND u.id=t.usage_id
@@ -42,7 +42,7 @@ export async function GET(req:Request){
    "t.kind='help' AND u.ended IS NULL AND t.state IN ('pending','taken')"}
    ORDER BY t.created`,s?[o,s]:[o]);
   const requests:Ticket[]=rows.rows.map(r=>({
-   id:r.id,name:r.name,area:r.area,machine:r.machine,created:r.created,kind:r.kind,
+   id:r.id,name:r.name,area:r.area,icon:r.icon||undefined,machine:r.machine,created:r.created,kind:r.kind,
    state:r.kind==="help"?(r.ended===null?r.state:"done"):r.status!=="Disponível"?"blocked":r.ended===null?r.state:r.busy?"ended":"free",
    ...(!s?{student:r.person,mine:r.actor===user.id}:{incoming:r.student!==s})
   }));

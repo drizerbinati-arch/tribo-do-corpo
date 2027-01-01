@@ -1,4 +1,5 @@
 "use client";
+import {Apparatus} from "@/components/apparatus";
 import {Illustration,usePageHistory} from "@/components/smart-ui";
 import {LiveProvider,LiveTools,LiveNotices} from "@/components/tribo-live";
 import {VisualOptions} from "@/components/visual-options";
@@ -64,7 +65,7 @@ const portalNav:NavigationItem<PortalTab>[]=[
  {group:"Minha conta",key:"Segurança",label:"Segurança",icon:Fingerprint,description:"Login por digital e chaves de acesso"},
  {group:"Minha conta",key:"Meu plano",label:"Meu plano",icon:CalendarDays,description:"Assinatura e benefícios"}
 ];
-type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status"|"specs"|"imageKey">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
+type Portal={admin:boolean;offlineScope?:string;publicOrigin?:string;student:Student;teachers?:string[];rows:Row[];machines:Pick<Machine,"id"|"name"|"area"|"status"|"specs"|"icon"|"imageKey">[];usage:Usage[];occupied:string[];sub?:Subscription;offer?:Offer;settings:Settings;ranking:{position:number;name:string;points:number;isMe:boolean}[];challenges:Challenge[];awards:{month:string;position:number;prize:string;delivered:boolean}[]};
 function MachineBrief({student,plan,exercise:e,station}:{station:string;student:Student;plan:Plan;exercise:Plan["exercises"][number]}){
  const [motion,setMotion]=useState(false);
  const profile=workoutProfile(student.illustrationProfile,plan.illustrationProfile);
@@ -409,14 +410,14 @@ export default function StudentPortal(){
    {(search||free||onlyPlan)&&<button className="textbtn" onClick={()=>{setSearch("");setFree(false);setOnlyPlan(false)}}>Limpar filtros</button>}
  </div>
  <div className="fit-grid machine-list">{directory.rows.map(({machine:m,available,state:label,preview,assigned,finished})=>{
-   const motion=preview&&motionFor(preview.name,m.name,preview.movementId);
+
    return <button key={m.id} className="card fit-station" disabled={!available&&m.status!=="Disponível"} onClick={()=>{
        selectMachine(m.id);
        if(plan&&preview&&!finished&&assigned.length===1)setChoice(JSON.stringify([plan.id,preview.id]));
      }}>
      <span className="fit-between"><small>{m.area} · {stationCode(m.id)}</small><span className={"pill "+(available?"green":"orange")}>{label}</span></span>
      <span className="machine-info">
-       <span className="machine-sketch" aria-hidden="true"><Illustration rev={m.imageKey} alt={m.name}>{motion?<MotionDrawing motion={motion} profile={previewProfile} decorative progress={.6}/>:<MachineMark shape={preset(m)[0]}/>}</Illustration></span>
+       <span className="machine-sketch" aria-hidden="true"><Illustration rev={m.imageKey} alt={m.name}><Apparatus m={m}/></Illustration></span>
        <span><strong>{m.name}</strong>
        {preview&&<small>{preview.name===m.name?preview.sets+" × "+preview.reps+" · "+fmt(preview.kg,1)+" kg":preview.name}{assigned.length>1?" +"+(assigned.length-1):""}</small>}
        {preview&&<span className={"machine-plan"+(finished?" finished":"")}>{finished&&<Check size={13}/>}{plan?.name}{finished?" · concluído":""}</span>}</span>

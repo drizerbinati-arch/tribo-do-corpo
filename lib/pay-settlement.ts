@@ -10,7 +10,7 @@ export async function settlePay(c:PoolClient,owner:string,id:string,inv:PayRow,a
  if(inv.status!=="open"||paidOn>today()||amount!==inv.amount_cents)throw new PayFault("Valor, situação ou data incompatíveis.");
  const m=await membership(c,owner,inv.student_id,true);
  if(!m?.m||!m.consistent||m.m.status==="Pausado"||m.m.due!==inv.due||Math.round(m.m.fee*100)!==inv.amount_cents||nextBilling(inv.due,m.period)!==inv.next_due)throw new PayFault("Plano alterado; revise o recebimento com o financeiro.");
- if((await c.query("SELECT 1 FROM pay_invoices WHERE owner=$1 AND bank_reference=$2",[owner,ref])).rowCount)throw new PayFault("Referência já conciliada.");
+ if((await c.query("SELECT 1 FROM pay_invoices WHERE owner=$1 AND bank_reference=$2 UNION ALL SELECT 1 FROM store_tenders WHERE owner=$1 AND reference=$2",[owner,ref])).rowCount)throw new PayFault("Referência já conciliada.");
  const receipt={kind:"payment",id:"payment:renew:"+inv.student_id+":"+inv.due,studentId:inv.student_id,amount:inv.amount_cents/100,method:"Pix",date:paidOn,reference:"Tribo Pay "+inv.txid+(source==="asaas"?" · Asaas":"")+" · Vencimento "+inv.due+" · Próximo "+inv.next_due};
  if(!(await c.query("INSERT INTO club_records(owner,id,payload) VALUES($1,$2,$3) ON CONFLICT DO NOTHING",[owner,receipt.id,JSON.stringify(receipt)])).rowCount)throw new PayFault("Já existe recebimento para este vencimento.");
  m.student.membership={...m.m,status:"Ativo",due:inv.next_due};

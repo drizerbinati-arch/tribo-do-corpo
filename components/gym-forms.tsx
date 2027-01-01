@@ -1,4 +1,5 @@
 "use client";
+import {ChooseApparatus} from "@/components/apparatus";
 import {ImageInput,imagePath} from "@/components/smart-ui";
 import {Impact} from "./plan-review";
 import {conflicts} from "@/lib/plan-review";
@@ -182,6 +183,7 @@ export function MachineForm({
   save,
   busy,
 }: { value?: Machine;entries?:Entry[];save:(item:Machine,photo?:string)=>Promise<boolean>;busy:boolean }) {
+  const [icon,chooseIcon]=useState(value?.icon||""),[machineName,renameMachine]=useState(value?.name||"");
   const [photo,changePhoto]=useState<string>(),[upload,uploading]=useState(false);
   const [technical,configure]=useState(()=>fromSpecs(value?.specs));
   const technicalResult=parseSpecs(technical);
@@ -200,7 +202,7 @@ export function MachineForm({
     if(parsed.error){ev.currentTarget.querySelector<HTMLElement>(".mc-error")?.scrollIntoView({block:"center"});return}
     const check = { date: today(), status, note: fv(f, "note") };
     await save({
-      kind: "machine",imageKey:value?.imageKey,
+      kind: "machine",icon:(icon||undefined) as Machine["icon"],imageKey:value?.imageKey,
       id: value?.id || crypto.randomUUID(),
       name: fv(f, "name"),
       area: fv(f, "area"),
@@ -213,7 +215,6 @@ export function MachineForm({
   return (
     <form onSubmit={submit} className="mc-editor">
       <div className="formgrid">
-        <ImageInput value={photo??imagePath(value?.imageKey)} pending={uploading} change={changePhoto} label="Imagem do aparelho"/>
         <div role="group" className="wide mc-jump" aria-label="Seções do aparelho">
         {(["Medidas","Carga","Regulagens","Manutenção"] as const).map((label,i)=><button type="button" key={label} onClick={ev=>{
           const form=ev.currentTarget.form;
@@ -223,13 +224,15 @@ export function MachineForm({
         }}>{label}</button>)}</div>
         <label className="wide">
           Nome do aparelho
-          <input
+          <input onChange={e=>renameMachine(e.target.value)}
             name="name"
             required
             maxLength={90}
             defaultValue={value?.name}
           />
         </label>
+        <ChooseApparatus m={{name:machineName,icon}} choose={chooseIcon} photo={!!(photo??value?.imageKey)}/>
+        <ImageInput value={photo??imagePath(value?.imageKey)} pending={uploading} change={changePhoto} label="Imagem do aparelho"/>
         <label>
           Grupo muscular / área
           <input
